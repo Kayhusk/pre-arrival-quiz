@@ -1,0 +1,28 @@
+/* The desk and the manager, on the shared base in style.css.
+   A pale sea, and an ivory card for every guest who needs something. Everything else lies quietly on the sea.
+   The rules speak in serif, the app in sans, what a guest believed in terracotta, as on the guest's pages. */
+
+.staff-page { --band: #143938; --band-ink: #fff6da; --band-soft: #b9d5cc; --wrong: #b84b2e; --gap: #4169b0; --rest: #dfe3d6; font-size: 1.0625rem; }
+@media (prefers-color-scheme: dark) { .staff-page { --band: #06171a; --wrong: #e2683f; --gap: #6a96d6; --rest: #2b4948; } }
+
+.band { background: var(--band); color: var(--band-ink); }
+.band > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 2rem; align-items: baseline; max-width: 80rem; margin: 0 auto; padding: 0.75rem 2rem 1.375rem; }
+.band nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-bottom: 0.75rem; font-size: 0.9375rem; }
+.band nav > * { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--band-soft); text-decoration: none; }
+.band nav a:hover { color: var(--band-ink); text-decoration: underline; }
+.band nav [aria-current] { color: var(--band-ink); font-weight: 650; box-shadow: inset 0 -2px #f79553; }
+.band :focus-visible { outline-color: var(--band-ink); }
+.band h1 { font-size: 2.125rem; font-weight: 560; }
+.band > div::before { content: ""; order: 1; flex: 0 0 100%; }
+.band h1, .sum { order: 2; }
+.band nav:first-child { flex: 1 0 auto; }
+.band nav + nav { max-width: 100%; }
+.band h1 { flex: 1 1 24rem; }
+.sum { font-size: 1.1875rem; font-weight: 550; }
+
+.staff { max-width: 80rem; margin: 0 auto; padding: 1.25rem 2rem 3rem; }
+.subject { display: block; flex: none; }
+.staff summary { width: fit-content; max-width: 100%; }
+.belief { color: var(--alarm); font-weight: 550; }
+.says { font: 450 1.125rem/1.38 var(--serif); text-wrap: pretty; }
+.says + .says { margin-top: 0.375rem; }

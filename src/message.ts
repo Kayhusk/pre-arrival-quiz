@@ -1,3 +1,6 @@
+import {getBuilding} from './config.ts';
+import {arrivalDay} from './dates.ts';
+import type {Arrival,Attempt,Quiz,DeskRow} from './model.ts';
 import type { Issue } from './model.ts';
 import { ruleEvidence } from './evidence.ts';
 
@@ -37,4 +40,16 @@ export function guestMessage({ hello, arriving, past, rules, settle, issues, bla
   const opening = !settle ? 'Good to know for your stay' : past ? 'About your stay' : `Before you arrive ${arriving}`;
   const closing = !settle ? '' : list.every(topic => topic.everyone) ? 'Questions? Just reply here.' : past ? 'Please reply here and we will sort it out.' : 'Please reply here and we will sort it out before you come.';
   return [`${hello} ${opening}:`, ...written(list), `We didn't ask about everything. All the house rules: ${rules}`, closing].filter(Boolean).join('\n\n');
+}
+
+export function deskMessage({arrival,attempt,quiz,state,issues,settleIssues,quizPaused,date,stands}:{arrival:Arrival;attempt:Attempt|null;quiz:Quiz|null;state:DeskRow['state'];issues:Issue[];settleIssues:Issue[];quizPaused:boolean;date:string;stands:(text:string)=>boolean}) {
+  const buildingId=arrival.buildingId,building=getBuilding(buildingId);
+      const arriving = arrivalDay(arrival.arrivalDate, date), past = arrival.arrivalDate < date, hello = `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}.`;
+      let message = '';
+      if (state === 'none') {
+        message = past ? `${hello} Please read the house rules: /rules/${buildingId}` : arrival.arrivalDate === date || !quiz || (quizPaused && !attempt) ? `${hello} Before you arrive, please read the house rules: /rules/${buildingId}` : `${hello} Here are ${quiz.questions.length} short questions about the house, so we can sort things out before you arrive ${arriving}: /guest/${arrival.token}`;
+      } else if (issues.length) {
+        message = guestMessage({ hello, arriving, past, rules: `/rules/${buildingId}`, settle: state === 'settle', issues: state === 'settle' ? settleIssues : issues, blank: attempt!.result!.questions.every(q => q.leftOpen), stands });
+      }
+  return message;
 }

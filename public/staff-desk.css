@@ -1,0 +1,49 @@
+/* The desk: one section for each day, the nearest first */
+.day { margin-top: 1.75rem; }
+.day > h2 { font-size: 1.625rem; font-weight: 600; }
+.day > h2 span { margin-left: 0.375rem; color: var(--soft); font: 450 1rem var(--sans); }
+.day > ul { margin-top: 0.75rem; }
+
+.arrival { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 2rem; align-items: start; }
+.arrival { scroll-margin-top: 1rem; }
+.staff > .notice + .hint { margin-top: 0.75rem; }
+.staff > .notice + .notice { margin-top: 0.5rem; }
+#fresh:not([hidden]) { position: fixed; inset: auto 0 1rem; z-index: 2; display: flex; gap: 1rem; align-items: center; width: fit-content; max-width: calc(100% - 2rem); margin: 0 auto; padding: 0.5rem 0.5rem 0.5rem 1.25rem; background: var(--band); color: var(--band-ink); border: 1px solid var(--band-soft); border-radius: 0.75rem; }
+#fresh button { color: inherit; background: transparent; border-color: var(--band-soft); }
+.gone { margin-top: 0.5rem; padding-left: 0.75rem; border-left: 3px solid var(--edge); }
+.gone p { font-size: 0.9375rem; font-weight: 600; }
+.gone .says { opacity: 0.85; }
+.belief.knew { color: var(--soft); }
+.did { grid-column: 1 / -1; padding: 0.625rem 0.875rem; margin-bottom: 0.75rem; background: var(--pick); border-radius: 0.5rem; font-weight: 600; }
+.did:focus { outline: none; }
+.arrival h3 { font-size: 1.3125rem; }
+.arrival .who p { margin-top: 0.125rem; }
+.do, .do form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.cases, .extra { grid-column: 1 / -1; }
+.extra { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
+.extra details { max-width: 100%; }
+.extra details[open] { flex-basis: 100%; padding-bottom: 0.75rem; }
+.extra summary, .nothing summary { padding: 0.6875rem 0; font-size: 0.9375rem; font-weight: 600; }
+
+.card { padding: 1.25rem 1.5rem 0.5rem; background: var(--paper); border-radius: 0.875rem; }
+.card + .card { margin-top: 0.75rem; }
+.line { padding: 0.875rem 1.5rem; border-top: 1px solid var(--line); }
+.card + .line { margin-top: 0.75rem; }
+.line:not(.card + .line):first-child { border-top: 0; }
+
+/* Each rule stands beside the next one, with its own drawing */
+.cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.125rem 2rem; margin-top: 0.875rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.extra .cases { margin-top: 0; padding-top: 0.5rem; border-top: 0; }
+.cases > li { display: flex; gap: 0.875rem; max-width: 34rem; }
+.cases h4 { margin: 0; font: 650 1.0625rem/1.35 var(--sans); }
+.cases .belief { margin: 0.125rem 0 0.375rem; }
+
+.message { width: 100%; max-width: 46rem; resize: vertical; field-sizing: content; }
+.nothing > summary { margin-left: 1.5rem; color: var(--soft); }
+.later { margin-top: 2rem; border-top: 1px solid var(--line); }
+.later > summary { padding: 1rem 0; font-size: 1.0625rem; }
+.later .day:first-of-type { margin-top: 0.5rem; }
+.calm { margin-top: 1rem; }
+#copy-status:not(:empty) { position: sticky; bottom: 0; margin-top: 1rem; padding: 0.75rem 1.5rem; background: var(--wall); font-weight: 600; }
+.staff > .small { margin-top: 2rem; }
+.staff > .foot { margin-top: 0.5rem; }

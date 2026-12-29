@@ -1,0 +1,110 @@
+import {config, getBuilding} from './config.ts';
+import {ruleEvidence} from './evidence.ts';
+import type {Answers, Attempt, Quiz} from './model.ts';
+import {beforeAndSince} from './learning.ts';
+import type {RuleCount} from './learning.ts';
+import type {Store} from './store.ts';
+
+export async function manager(this: Store, buildingId: string) {
+    getBuilding(buildingId);
+    const current = await this.rules(buildingId);
+    const counted = (await this.db.query<{count:string;first:string|null;last:string|null}>('SELECT count(*), min(arrival_date) AS first, max(arrival_date) AS last FROM arrivals WHERE building_id=$1',[buildingId])).rows[0];
+    const byRule = new Map<string, ReturnType<typeof managerRule>>();
+    const earlier = new Map<string, { shown: number; didntKnow: number }>();
+    const byQuiz = new Map<string, Map<string, RuleCount>>();
+    let firstAttempts = 0, earlierAttempts = 0;
+    // A cached quiz is not evidence that its rules still apply.
+    if (!current.cached) {
+      const attempts = await this.db.query<Pick<Attempt,'quizId'|'result'|'answers'>>(
+        `SELECT quiz_id AS "quizId", result, answers FROM attempts
+         WHERE number=1 AND submitted_at IS NOT NULL AND arrival_id IN (SELECT id FROM arrivals WHERE building_id=$1)
+         ORDER BY submitted_at DESC, id`, [buildingId]);
+      const versions = new Map<string, Quiz>();
+      for (const attempt of attempts.rows) {
+        const quiz = versions.get(attempt.quizId) ?? await this.quiz(attempt.quizId);
+        versions.set(quiz.id, quiz);
+        const active = quiz.rulesHash === current.hash;
+        if (active) firstAttempts++;
+        else earlierAttempts++;
+        // Count a guest once per rule, even if a quiz asks about it twice.
+        const outcomes = new Map<string, 'right'|'wrong'|'incomplete'|'unsure'|'leftOpen'>();
+        for (const [index, question] of quiz.questions.entries()) {
+          const id = question.ruleId;
+          const scored = attempt.result!.questions.find(q => q.questionId === question.id)!;
+          const outcome = scored.unsure ? 'unsure' : scored.leftOpen ? 'leftOpen'
+            : scored.wrongOptionIds.length ? 'wrong' : scored.missedOptionIds.length ? 'incomplete' : 'right';
+          if (!outcomes.has(id) || outcomes.get(id) === 'right' || outcome === 'wrong') outcomes.set(id, outcome);
+          if (!active) continue;
+          const row = byRule.get(id) ?? managerRule(question, quiz.weights[index]);
+          byRule.set(id, row);
+          countChoices(row, question, attempt.answers[question.id]);
+        }
+        for (const [id, outcome] of outcomes) {
+          if (active) {
+            const row = byRule.get(id)!;
+            row.shown++;
+            if (outcome !== 'right') row[outcome]++;
+            const versionsOf = byQuiz.get(id) ?? new Map<string, RuleCount>(), again = quiz.generation?.learned?.find(l => l.asked && l.ruleId === id);
+            const count = versionsOf.get(quiz.id) ?? { madeAt: quiz.recordedAt, shown: 0, didntKnow: 0, picks: Object.create(null) as Record<string, number>, ...(again && { again: { shown: again.shown, didntKnow: again.didntKnow } }) };
+            count.shown++;
+            if (outcome !== 'right') count.didntKnow++;
+            for (const question of quiz.questions.filter(q => q.ruleId === id)) for (const wrong of attempt.result!.questions.find(q => q.questionId === question.id)!.wrongOptionIds) {
+              const text = question.options.find(o => o.id === wrong)!.text;
+              count.picks[text] = (count.picks[text] ?? 0) + 1;
+            }
+            byQuiz.set(id, versionsOf.set(quiz.id, count));
+          } else {
+            const before = earlier.get(id) ?? { shown: 0, didntKnow: 0 };
+            before.shown++;
+            if (outcome !== 'right') before.didntKnow++;
+            earlier.set(id, before);
+          }
+        }
+      }
+    }
+    const rules = [...byRule.values()].map(({variants, ...row}) => {
+      const questions = [...variants.values()].sort((a,b) => b.shown-a.shown);
+      const mostCommonWrongPick = Object.entries(row.picks).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+      const matches = (o: ManagerQuestion['options'][number]) => !o.correct && o.picked > 0 && o.text === mostCommonWrongPick;
+      const example = questions.find(q => q.options.some(matches)) ?? questions[0];
+      return { ...row, prompt: example.prompt, quotes: example.quotes, questions, mostCommonWrongPick,
+        mostCommonWrongQuote: example.options.find(matches)?.quote ?? null,
+        before: earlier.get(row.ruleId) ?? null, again: beforeAndSince([...byQuiz.get(row.ruleId)!.values()]), few: row.shown < config.smallSampleSize,
+        didntKnow: row.wrong + row.incomplete + row.unsure + row.leftOpen };
+    }).sort((a,b) => b.didntKnow-a.didntKnow || b.wrong-a.wrong || b.weight-a.weight || a.ruleId.localeCompare(b.ruleId));
+    return { rulesAvailable: !current.cached, rulesHash: current.hash, rulesReadAt: current.recordedAt, firstAttempts, earlierAttempts, totalArrivals: Number(counted.count),
+      firstDay: counted.first, lastDay: counted.last, rules };
+  }
+
+type ManagerQuestion = {
+  prompt: string; shown: number; unsure: number; leftOpen: number; quotes: string[];
+  options: { text: string; correct: boolean; quote: string; picked: number }[];
+};
+
+function managerRule(question: Quiz['questions'][number], weight: number) {
+  return {
+    ruleId: question.ruleId, section: question.section, weight,
+    shown: 0, wrong: 0, incomplete: 0, unsure: 0, leftOpen: 0,
+    picks: Object.create(null) as Record<string, number>, variants: new Map<string, ManagerQuestion>()
+  };
+}
+
+function countChoices(row: ReturnType<typeof managerRule>, question: Quiz['questions'][number], answer: Answers[string]) {
+  // Local IDs can change between quizzes. Match the prompt, ordered choices and answer key.
+  const options = question.options.map(o => ({
+    text: o.text, correct: question.correctOptionIds.includes(o.id), quote: o.quote, picked: 0
+  }));
+  const key = JSON.stringify([question.prompt, options.map(o => [o.text, o.correct])]);
+  const variant = row.variants.get(key) ?? {
+    prompt: question.prompt, quotes: ruleEvidence(question), options, shown: 0, unsure: 0, leftOpen: 0
+  };
+  row.variants.set(key, variant);
+  variant.shown++;
+  if (answer.unsure) variant.unsure++;
+  else if (answer.leftOpen) variant.leftOpen++;
+  else for (const [index, option] of question.options.entries()) {
+    if (!answer.optionIds.includes(option.id)) continue;
+    variant.options[index].picked++;
+    if (!variant.options[index].correct) row.picks[option.text] = (row.picks[option.text] ?? 0) + 1;
+  }
+}

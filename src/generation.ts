@@ -1,50 +1,25 @@
-import {randomInt,randomUUID} from 'node:crypto';
-import {AppError,config,quizSettings} from './config.ts';
-import type {AiClients,ChoiceReply,Usage} from './ai-clients.ts';
-import {candidateSchema,outputSchema} from './generation-request.ts';
+import {runWriterRound} from './generation-round.ts';
+import {randomUUID} from 'node:crypto';
+import {AppError, config, quizSettings} from './config.ts';
+import type {AiClients} from './ai-clients.ts';
+import {candidateSchema} from './generation-request.ts';
 import type {Candidate} from './generation-request.ts';
-import type {Quiz,Question} from './model.ts';
+import type {Quiz, Question} from './model.ts';
 import {GenerationStore} from './generation-store.ts';
 import type {RuleSource} from './rule-source.ts';
 import {sourceHash} from './rules.ts';
-import {normalizeQuote} from './quizzes.ts';
 import {chooseCandidates} from './selection.ts';
 import {bounded} from './deadline.ts';
-import {wholeSourceSentences} from './source-sentences.ts';
-import {assignRuleIds,sameRule} from './rule-identity.ts';
-import {askAgain,missedRules,type Learned} from './learning.ts';
+import {assignRuleIds, sameRule} from './rule-identity.ts';
+import {askAgain, missedRules} from './learning.ts';
 import type {Store} from './store.ts';
-import {providerCall,type CallRecord} from './provider-call.ts';
+import {providerCall} from './provider-call.ts';
 import {partsNotTold} from './rules-page.ts';
-
-const flat=(s:string)=>normalizeQuote(s).replaceAll('*','').toLowerCase();
-export const numbers=(s:string)=>[...flat(s).matchAll(/\$?\d+(?::\d\d)?(?:\.\d+)?/g)].map(m=>m[0].replace('$','').replace(/:00$/,''));
-export function candidateProblems(input:unknown,page:string):string[] {
-  const shape=candidateSchema.safeParse(input);
-  if(!shape.success) return ['Question does not match the required form.'];
-  const q=shape.data,out:string[]=[];
-  if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(q.rule)||!q.section.trim()||!q.applies.trim()||!q.question.trim()) out.push('Missing rule, heading, condition or question.');
-  if(q.everyone&&/^if\b/i.test(q.applies.trim())) out.push('A rule for every guest cannot have a conditional heading.');
-  if(q.options.length!==4||new Set(q.options.map(o=>flat(o.text))).size!==4||q.options.some(o=>!o.text.trim())) out.push('Four different nonempty options are required.');
-  const right=q.options.filter(o=>o.right).length;
-  if(right<1||right>config.maxCorrectOptions) out.push('One or two right options are required.');
-  if(q.sentences.length<1||q.sentences.length>3) out.push('One to three complete source sentences are required.');
-  const whole=wholeSourceSentences(page);
-  for(const s of q.sentences) if(!s.trim()||!whole.some(sentence=>normalizeQuote(sentence)===normalizeQuote(s))) out.push('A complete source sentence is missing from the rules page.');
-  for(const o of q.options) {
-    if(!o.quote.trim()||!flat(page).includes(flat(o.quote))) out.push('An option quote is missing from the rules page.');
-    if(o.right) for(const n of numbers(o.text)) if(![o.quote,q.question].flatMap(numbers).includes(n)) out.push(`The right option's number ${n} is absent from its quote and question.`);
-  }
-  return [...new Set(out)];
-}
-export function wantedProbability(reply:ChoiceReply,wanted:string) {
-  const values=Object.values(reply.probabilities);
-  if(Object.keys(reply.probabilities).sort().join(',')!=='contradicts,says_nothing,supports'||values.some(p=>!Number.isFinite(p)||p<0||p>1)||Math.abs(values.reduce((a,b)=>a+b,0)-1)>0.02) return 0;
-  return reply.probabilities[wanted]??0;
-}
-export type CheckedCandidate={candidate:Candidate;question:Question;verdicts:ChoiceReply[];arrivalVerdict:ChoiceReply};
-export type Rejection={rule:string;reasons:string[];candidate:unknown;verdicts?:ChoiceReply[]};
-export type GenerationReport={sourceUrl:string;rulesHash?:string;settings:Record<string,unknown>;written:number;accepted:number;selected:number;rejections:Rejection[];calls:CallRecord[];warnings?:string[];/** How the questions were chosen, and the rules and counts it learned from. */strategy?:'by risk'|'by risk and past mistakes';learned?:Learned[];durationMs:number;error?:string;message?:string;fallbackQuizId?:string|null;cost:{knownUsd:number;complete:boolean;kind:'contains-estimates'};checked?:CheckedCandidate[]};
+import {flat, candidateProblems, wantedProbability} from './generation-checks.ts';
+import type {CheckedCandidate, Rejection, GenerationReport} from './generation-types.ts';
+import {toQuestion} from './generation-question.ts';
+export {candidateProblems,numbers,wantedProbability} from './generation-checks.ts';
+export type {CheckedCandidate,Rejection,GenerationReport} from './generation-types.ts';
 
 type Counts=(buildingId:string)=>ReturnType<Store['manager']>;
 export class QuizGeneration {
@@ -112,58 +87,7 @@ export class QuizGeneration {
           }).filter((r,i,all)=>all.findIndex(other=>other.rule===r.rule)===i);
         };
         for(let round=0;round<2;round++) {
-          const runRound=async(signal:AbortSignal)=>{
-          const recover=recovery();
-          const count=round===0?config.generation.candidateCount:Math.max(config.minQuestions-checked.length,missing().length,recover.length,notAsked().length,1)+config.generation.refillExtra;
-          const retryRules=notAsked().map(a=>({...a.forWriter,rule:round?`${a.forWriter.rule}-2`:a.forWriter.rule}));
-          const writer=await providerCall('writer',report.calls,signal,s=>this.clients.write(rules.text,count,checked.map(c=>c.candidate.rule),missing(),s,recover,retryRules),value=>{
-            const shape=outputSchema.safeParse(value.output);
-            if(!shape.success||shape.data.questions.length>count) throw new AppError(502,'writer_form','The writer returned an incomplete or malformed quiz. No unchecked questions were used.');
-          });
-          update();
-          const parsed=outputSchema.safeParse(writer.output);
-          if(!parsed.success||parsed.data.questions.length>count) throw new AppError(502,'writer_form','The writer returned an incomplete or malformed quiz. No unchecked questions were used.');
-          report.written+=parsed.data.questions.length;
-          await this.jobs.checkpoint(id,report);
-          // Bound concurrency, while retaining deterministic candidate order and a complete rejection record.
-          const candidates=parsed.data.questions;
-          for(let from=0;from<candidates.length;from+=config.generation.judgeConcurrency) {
-            const batch=await Promise.all(candidates.slice(from,from+config.generation.judgeConcurrency).map(async candidate=>{
-              const reasons=candidateProblems(candidate,rules.text),verdicts:ChoiceReply[]=[];
-              if(checked.some(c=>c.candidate.rule===candidate.rule)) reasons.push('This rule is already covered.');
-              try {
-              if(!reasons.length) {
-                for(const option of candidate.options) {
-                  const verdict=await providerCall('judge',report.calls,signal,s=>this.clients.relation(rules.text,candidate.question,option.text,s),value=>{
-                    if(wantedProbability(value,'supports')===0&&wantedProbability(value,'contradicts')===0&&wantedProbability(value,'says_nothing')===0) throw new AppError(502,'judge_form','The answer check was malformed.');
-                  });
-                  verdicts.push(verdict);
-                  const wanted=option.right?'supports':'contradicts';
-                  if(wantedProbability(verdict,wanted)<config.generation.relationThreshold) reasons.push(`Option ${verdicts.length}: ${wanted} below ${config.generation.relationThreshold}.`);
-                }
-              }
-              if(reasons.length) return {kind:'rejected' as const,candidate,reasons,verdicts};
-              const arrivalVerdict=await providerCall('judge',report.calls,signal,s=>this.clients.about(candidate.sentences,s),value=>{
-              // A malformed classification cannot silently turn an action rule into information.
-                if(Object.keys(value.probabilities).sort().join(',')!==['bring','arrange','let_in','arrival_facts','behaviour','leaving','charges'].sort().join(',')||!Object.values(value.probabilities).every(p=>Number.isFinite(p)&&p>=0&&p<=1)||Math.abs(Object.values(value.probabilities).reduce((a,b)=>a+b,0)-1)>0.02) throw new AppError(502,'judge_form','The rule check returned an invalid classification.');
-              });
-              const before=['bring','arrange','let_in'].reduce((sum,k)=>sum+(arrivalVerdict.probabilities[k]??0),0)>=config.generation.beforeArrivalThreshold;
-              const question=toQuestion(candidate,before);
-              return {kind:'checked' as const,candidate,question,verdicts,arrivalVerdict};
-              } catch(error) {
-                if(signal.aborted) throw error;
-                return {kind:'rejected' as const,candidate,reasons:['Not judged: the checker failed twice.'],verdicts};
-              }
-            }));
-            for(const entry of batch) {
-              if(entry.kind==='rejected') report.rejections.push({rule:entry.candidate.rule,reasons:entry.reasons,candidate:entry.candidate,verdicts:entry.verdicts});
-              else if(checked.some(c=>sameRule(c.question,entry.question,rules.text))) report.rejections.push({rule:entry.candidate.rule,reasons:['Asks about the same rule.'],candidate:entry.candidate,verdicts:entry.verdicts});
-              else checked.push(entry);
-            }
-            signal.throwIfAborted();report.accepted=checked.length;update(); await this.jobs.checkpoint(id,report);
-          }
-          await findRetests(signal);
-          };
+          const runRound=(signal:AbortSignal)=>runWriterRound({clients:this.clients,jobs:this.jobs,id,report,checked,rules,round,recovery,missing,notAsked,findRetests,update},signal);
           const available=config.generation.totalTimeoutMs-(performance.now()-ticking)-config.generation.activationReserveMs;
           if(available<=0) {
             if(checked.length<config.minQuestions) throw new AppError(504,'generation_timeout','The time limit was reached before enough questions were checked.');
@@ -204,12 +128,4 @@ export class QuizGeneration {
       return {id,status:'failed' as const,quizId:null,report};
     }
   }
-}
-
-function toQuestion(candidate:Candidate,beforeArrival:boolean):Question {
-  const shuffled=candidate.options.slice();
-  for(let i=shuffled.length-1;i>0;i--) {const j=randomInt(i+1);[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
-  return {id:candidate.rule,ruleId:candidate.rule,prompt:candidate.question,section:candidate.section,condition:candidate.applies,beforeArrival,everyone:candidate.everyone,
-    options:shuffled.map((o,i)=>({id:String.fromCharCode(97+i),text:o.text,quote:o.quote})),correctOptionIds:shuffled.flatMap((o,i)=>o.right?[String.fromCharCode(97+i)]:[]),
-    quotes:candidate.sentences,topics:candidate.topics,consequences:candidate.consequences};
 }
