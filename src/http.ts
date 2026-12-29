@@ -8,6 +8,9 @@ import { isOpen } from './model.ts';
 import type { Attempt, Quiz } from './model.ts';
 import * as views from './views.ts';
 import * as staff from './staff.ts';
+import { readRules } from './rules.ts';
+import { generationPanel } from './generation-view.ts';
+import {publicGenerationRun} from './generation-public.ts';
 
 function json(res: ServerResponse, data: unknown, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); }
 function html(res: ServerResponse, data: string, status = 200) { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(data); }
@@ -32,7 +35,7 @@ async function objectBody(req: IncomingMessage): Promise<Record<string, unknown>
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new AppError(400, 'object_required', 'Use a JSON object.');
   return data as Record<string, unknown>;
 }
-async function formBody(req: IncomingMessage) {
+export async function formBody(req: IncomingMessage) {
   if (!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')) throw new AppError(415, 'form_required', 'Use the form on this page.');
   return new URLSearchParams(await body(req));
 }
@@ -45,24 +48,37 @@ function goOn(quiz: Quiz, attempt: Attempt): string {
   return open >= 0 ? `?q=${open}&open=1` : '/check';
 }
 
+/** There is no quiz to start at the moment. That is no fault of the guest's, so it gets a page of its own. */
+const notNow = (error: unknown) => error instanceof AppError && ['rules_changed', 'quiz_unavailable'].includes(error.code);
+
 export function handler(store: Store, origin: string) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     let path = req.url ?? '/';
-    const method = req.method;
+    const method = req.method==='HEAD'?'GET':req.method;
     try {
       if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) throw new AppError(400,'invalid_path','Use a path in this app.');
       const url = new URL(path, origin);
       path = url.pathname;
       if (method !== 'GET' && req.headers.origin && req.headers.origin !== origin) throw new AppError(403, 'origin_rejected', 'Use this app to send your answers.');
+      if(method==='GET'&&path==='/robots.txt') {res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});res.end('User-agent: *\nDisallow: /\n');return;}
       if (method === 'GET' && ['/style.css', '/staff.css', '/app.js', '/icon.svg', '/subjects.svg', '/harbor.svg', '/street.svg', '/fonts/dm-sans.woff2', '/fonts/source-serif-4-normal.woff2', '/fonts/source-serif-4-italic.woff2'].includes(path)) {
         const contents = await readFile(`public${path}`);
         res.writeHead(200, { 'Content-Type': path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.js') ? 'text/javascript; charset=utf-8' : path.endsWith('.woff2') ? 'font/woff2' : 'image/svg+xml' }); res.end(contents); return;
       }
-      if (method === 'GET' && path === '/api/health') { await store.db.query('SELECT 1'); json(res, { status: 'ok', mode: 'recorded-poc', database: store.databaseKind }); return; }
+      if (method === 'GET' && path === '/api/health') { await store.db.query('SELECT 1'); json(res, { status: 'ok', mode: store.generation?.ready()?'live':'recorded', database: store.databaseKind }); return; }
+      let liveMatch=/^\/api\/buildings\/([^/]+)\/quizzes$/.exec(path);
+      if(liveMatch&&store.generation) {
+        const id=getBuilding(liveMatch[1]).id;
+        if(method==='GET') { json(res,{ready:store.generation.ready(),run:publicGenerationRun(await store.generation.jobs.latest(id))});return; }
+        if(method==='POST') { await objectBody(req);const result=await store.generation.make(id);json(res,publicGenerationRun(result),result.status==='active'?201:502);return; }
+      }
+      liveMatch=/^\/raw-rules\/([^/]+)$/.exec(path);
+      if(method==='GET'&&liveMatch) {const text=readRules(getBuilding(liveMatch[1]).id);res.writeHead(200,{'Content-Type':'text/markdown; charset=utf-8'});res.end(text);return;}
       if (method === 'GET' && path === '/api/buildings') { json(res, { buildings: config.buildings.map(({ id,name,desk }) => ({ id,name,desk })) }); return; }
       if (method === 'POST' && path === '/api/arrivals') {
         const data = await objectBody(req);
@@ -118,14 +134,21 @@ export function handler(store: Store, origin: string) {
       if (match) {
         const arrival = await store.arrival(match[1]);
         if (method === 'POST' && match[2]) {
-          const data = await formBody(req); const attempt = await store.start(arrival.token, data.get('retake') === '1');
+          const data = await formBody(req); let attempt;
+          try { attempt = await store.start(arrival.token, data.get('retake') === '1'); }
+          catch (error) { if (notNow(error)) { redirect(res, `/guest/${arrival.token}`); return; } throw error; }
           const quiz=await store.quiz(attempt.quizId);
           redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}${attempt.submittedAt ? '' : goOn(quiz, attempt)}`); return;
         }
         if (method === 'GET' && !match[2]) {
           const attempt = await store.latest(arrival.id);
           if (attempt?.submittedAt) { redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}`); return; }
-          html(res, views.start(arrival, attempt?await store.quiz(attempt.quizId):await store.availableQuiz(arrival.buildingId), attempt, store.now())); return;
+          try {
+            const rules = await store.rules(arrival.buildingId);
+            html(res, views.start(arrival, attempt ? await store.quiz(attempt.quizId) : await store.availableQuiz(arrival.buildingId, rules), attempt, store.now(), rules.text));
+          }
+          catch (error) { if (notNow(error)) html(res, views.waitingPage(arrival, (error as AppError).code, store.now())); else throw error; }
+          return;
         }
       }
       match = /^\/guest\/([^/]+)\/attempts\/([^/]+)(\/(answer|submit|check))?$/.exec(path);
@@ -134,7 +157,7 @@ export function handler(store: Store, origin: string) {
         let attempt = await store.attempt(token, id); const quiz = await store.quiz(attempt.quizId);
         const base = `/guest/${token}/attempts/${id}`;
         if (method === 'GET' && !match[3]) {
-          if (attempt.submittedAt) { const rules=await store.rules(arrival.buildingId); html(res, views.resultPage(arrival, attempt, quiz, {rulesHash:rules.cached?'unavailable':rules.hash}, url.searchParams.get('note') === 'late', store.now())); }
+          if (attempt.submittedAt) { const rules=await store.rules(arrival.buildingId); html(res, views.resultPage(arrival, attempt, quiz, {rulesText:rules.text}, url.searchParams.get('note') === 'late', store.now())); }
           else if (!url.searchParams.has('q')) redirect(res, base + goOn(quiz, attempt));
           else {
             const q = Number(url.searchParams.get('q'));
@@ -145,7 +168,7 @@ export function handler(store: Store, origin: string) {
         }
         // Every sent form is answered with a redirect, so the browser's Back never meets a sent form.
         if (method === 'GET' && match[4] === 'check') {
-          if (attempt.submittedAt) redirect(res, base); else html(res, views.checkPage(arrival, attempt, quiz));
+          if (attempt.submittedAt) redirect(res, base); else html(res, views.checkPage(arrival, attempt, quiz, url.searchParams.get('note') === 'elsewhere'));
           return;
         }
         if (method === 'POST' && (match[4] === 'answer' || match[4] === 'submit')) {
@@ -174,13 +197,26 @@ export function handler(store: Store, origin: string) {
             redirect(res, next < 0 ? `${base}/check` : `${base}?q=${next}&open=1`); return;
           }
           if (go !== 'send') { redirect(res, `${base}?q=${Math.max(0, Math.min(quiz.questions.length-1, index+(go === 'back' ? -1 : 1)))}`); return; }
-          try { await store.submit(token, id, attempt.revision, data.get('confirmUnanswered') === '1'); redirect(res, base); }
-          catch (error) { if (error instanceof AppError && error.code === 'unanswered') redirect(res, `${base}/check`); else throw error; }
+          try { await store.submit(token, id, match[4] === 'submit' ? revision(data.get('revision')) : attempt.revision, data.get('confirmUnanswered') === '1'); redirect(res, base); }
+          catch (error) {
+            if (error instanceof AppError && error.code === 'stale_revision') redirect(res, `${base}/check?note=elsewhere`);
+            else if (error instanceof AppError && error.code === 'unanswered') redirect(res, `${base}/check`);
+            else throw error;
+          }
           return;
         }
       }
       if (method === 'GET' && path === '/desk') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.deskPage(id, await store.desk(id), origin, store.now(), { guest: url.searchParams.get('guest') ?? '', did: url.searchParams.get('did') ?? '' })); return; }
-      if (method === 'GET' && path === '/manager') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.managerPage(id, await store.manager(id), store.now())); return; }
+      if (method === 'GET' && path === '/manager') {
+        const id = url.searchParams.get('building') ?? config.buildings[0].id;
+        const report=await store.manager(id),current=await store.currentQuiz(id).catch(()=>null),page=staff.managerPage(id,report,store.now(),current);
+        const panel=store.generation?generationPanel(id,store.generation.ready(),current,await store.generation.jobs.latest(id),store.generation.unavailableReason(),report,url.searchParams.get('made')==='1'):'';
+        html(res,page.replace('<main class="staff" id="content">',start=>start+panel));return;
+      }
+      if(method==='POST'&&path==='/manager/quizzes'&&store.generation) {
+        const data=await formBody(req),id=getBuilding(data.get('buildingId')??'').id;
+        const result=await store.generation.make(id);redirect(res,`/manager?building=${id}${result.status==='active'?'&made=1':''}#quiz-making`);return;
+      }
       if (method === 'POST' && path === '/desk/actions') {
         const data = await formBody(req); const buildingId = data.get('buildingId') ?? ''; getBuilding(buildingId);
         const guest = encodeURIComponent(data.get('arrivalId') ?? ''); let did = data.get('state') ?? '';

@@ -2,11 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { Store } from '../src/store.ts';
+import { Store } from './store-fixture.ts';
 import type { Quiz } from '../src/model.ts';
 import { resultPage, h } from '../src/views.ts';
 import { deskPage, managerPage } from '../src/staff.ts';
 import { readRules } from '../src/rules.ts';
+import { config } from '../src/config.ts';
+import { dayInZone } from '../src/dates.ts';
 
 const allRight = (quiz: Quiz) => Object.fromEntries(quiz.questions.map(q => [q.id, { optionIds: q.correctOptionIds, unsure: false }]));
 const testClock=()=>new Date('2026-12-29T17:00:00Z');
@@ -153,5 +155,48 @@ test('snapshots, saved picks and frozen weights survive close and a fresh databa
     assert.deepEqual((await store.attempt(arrival.token, first.id)).answers, saved.answers);
     assert.deepEqual((await store.quiz(first.quizId)).weights, quiz.weights);
     assert.equal((await store.start(arrival.token)).id, first.id);
+  } finally { await store.close(); }
+});
+
+test('the desk offers to sort something out only if there is something to sort out', async () => {
+  const store = new Store('memory://',undefined,testClock); await store.init();
+  try {
+    const ending = async (guestName: string, missed: string[]) => {
+      const arrival = await store.createArrival({buildingId:'pine-court',guestName,arrivalDate:'2026-12-30'});
+      const attempt = await store.start(arrival.token), answers = allRight(await store.quiz(attempt.quizId));
+      for (const id of missed) { assert(answers[id]); answers[id] = {optionIds:[],unsure:true}; }
+      const saved = await store.save(arrival.token,attempt.id,0,answers); await store.submit(arrival.token,attempt.id,saved.revision,true);
+      return (await store.desk('pine-court')).find(r=>r.arrival.id===arrival.id)!.message.split('\n\n').at(-1);
+    };
+    assert.equal(await ending('Only arrival',['arrival']),'Questions? Just reply here.');
+    assert.equal(await ending('Arrival and dog',['arrival','dogs']),'Please reply here and we will sort it out before you come.');
+    assert.equal(await ending('Only dog',['dogs']),'Please reply here and we will sort it out before you come.');
+  } finally { await store.close(); }
+});
+
+test('the desk asks the database the same few questions for one guest and for thirty', async () => {
+  const store = new Store('memory://'); await store.init();
+  try {
+    const count = async () => {
+      let asked = 0; const query = store.db.query;
+      store.db.query = ((...args: Parameters<typeof query>) => { asked++; return query.apply(store.db, args); }) as typeof query;
+      try { return { rows: await store.desk('harbor-lofts'), asked }; } finally { store.db.query = query; }
+    };
+    const book = async (i: number) => {
+      const arrival = await store.createArrival({ buildingId: 'harbor-lofts', guestName: `Guest ${i}`, arrivalDate: dayInZone(config.buildings[0].timeZone, new Date()) });
+      if (i % 3 === 0) return;
+      if (i % 3 === 1) await store.mark(arrival.id, null, 'settled', 'AB', 0);
+      const attempt = await store.start(arrival.token); await store.submit(arrival.token, attempt.id, 0, true);
+      if (i % 3 === 2) await store.mark(arrival.id, attempt.id, 'sent', '', 0);
+    };
+    await book(1); const one = await count();
+    for (let i = 2; i <= 30; i++) await book(i);
+    const thirty = await count();
+    assert.equal(thirty.rows.length, 30); assert.equal(thirty.asked, one.asked); assert(one.asked <= 4);
+    const of = (i: number) => thirty.rows.find(r => r.arrival.guestName === `Guest ${i}`)!;
+    // Settled before the answers came: open again, with the new answers. Sent: stays sent. No answers: nothing carried over.
+    assert(of(1).reopened && of(1).state === 'settle' && !of(1).actions.settledAt && of(1).actions.revision === 0);
+    assert(!of(2).reopened && of(2).actions.messageSentAt && of(2).actions.revision === 1);
+    assert(of(3).attempt === null && of(3).state === 'none' && !of(3).actions.messageSentAt);
   } finally { await store.close(); }
 });

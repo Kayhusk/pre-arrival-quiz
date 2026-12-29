@@ -2,15 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { once } from 'node:events';
-import { Store } from '../src/store.ts';
+import { Store } from './store-fixture.ts';
 import { handler } from '../src/http.ts';
 import { recordedQuizzes } from '../src/quizzes.ts';
 import { hostedHandler,protectedHandler } from '../src/hosted.ts';
 import { seedDemo } from '../src/demo.ts';
+import {config,checkedSettings} from '../src/config.ts';
 
 async function app(accessCode?: string, now = '2026-12-29T17:00:00Z') {
   const store = new Store('memory://',undefined,()=>new Date(now)); await store.init();
-  const serve=accessCode === undefined ? handler(store, 'http://127.0.0.1:0') : hostedHandler(store,'http://127.0.0.1:0',accessCode);
+  const serve=accessCode === undefined ? handler(store, 'http://127.0.0.1:0') : hostedHandler(store,'http://127.0.0.1:0',accessCode,'code');
   const server = createServer((req,res)=>{
     // Vercel documents request.body as a lazy getter; native streams must work without accessing it.
     Object.defineProperty(req,'body',{get(){throw new Error('The optional helper was accessed.');}});
@@ -25,10 +26,25 @@ const form = (data: URLSearchParams) => ({ method: 'POST', redirect: 'manual' as
 
 test('an unauthenticated hosted request never initializes the database',async()=>{
   let loads=0;
-  const server=createServer(protectedHandler(async()=>{loads++;throw new Error('Database must stay asleep.');},'https://demo.example','unit-test-code'));
+  const server=createServer(protectedHandler(async()=>{loads++;throw new Error('Database must stay asleep.');},'https://demo.example','unit-test-code-for-demo-only','code'));
   server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');
   try {for(const path of ['/','/api/health','/style.css']) assert.equal((await fetch(`http://127.0.0.1:${address.port}${path}`)).status,401);assert.equal(loads,0);}
   finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
+});
+
+test('only reviewed config opens hosting; open pages, files and API retain origin checks and noindex',async()=>{
+  assert(['code','open'].includes(config.hostedAccess));
+  for(const hostedAccess of [undefined,'OPEN','anything']) assert.throws(()=>checkedSettings({...config,hostedAccess}),/Hosted access/);
+  assert.throws(()=>checkedSettings({...config,hostedDailyQuizLimit:undefined}),/daily quiz limit/);
+  assert.throws(()=>checkedSettings({...config,hostedAccess:'open',hostedDailyQuizLimit:0}),/daily quiz limit/);
+  const store=new Store('memory://',undefined,()=>new Date('2026-12-29T17:00:00Z'));await store.init();
+  let loads=0;const server=createServer(protectedHandler(async()=>{loads++;return store;},'http://127.0.0.1:0','','open'));
+  server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');const base=`http://127.0.0.1:${address.port}`;
+  try {
+    for(const path of ['/','/style.css','/api/health','/robots.txt']) {const response=await fetch(base+path);assert.equal(response.status,200);assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow, noarchive');assert(!response.headers.has('www-authenticate'));}
+    assert.equal(loads,4);assert((await (await fetch(base+'/robots.txt')).text()).includes('Disallow: /'));
+    const foreign=await fetch(base+'/api/arrivals',{...json({buildingId:'pine-court',guestName:'Wrong origin',arrivalDate:'2026-12-30'}),headers:{'content-type':'application/json',origin:'https://outside.example'}});assert.equal(foreign.status,403);assert.equal((await store.manager('pine-court')).totalArrivals,0);
+  } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await store.close();}
 });
 
 test('a raw backslash path answers 400 and leaves the app serving',async()=>{
@@ -56,11 +72,11 @@ test('one demo command fills both desks and repeats without duplicate guests or 
 });
 
 test('hosted demo password protects pages, files and APIs, including writes; empty code stays closed', async () => {
-  const instance = await app('test-code');
+  const instance = await app('test-code-local-only');
   try {
     for (const path of ['/','/style.css','/api/health','/api/manager','/api/desk','/rules/pine-court']) {
-      const refused = await fetch(instance.base+path); assert.equal(refused.status,401); assert(refused.headers.has('www-authenticate'));
-      const allowed = await fetch(instance.base+path,{headers:{authorization:'Basic '+Buffer.from('demo:test-code').toString('base64')}});
+      const refused = await fetch(instance.base+path); assert.equal(refused.status,401); assert(!refused.headers.has('www-authenticate'));
+      const allowed = await fetch(instance.base+path,{headers:{authorization:'Basic '+Buffer.from('demo:test-code-local-only').toString('base64')}});
       assert.equal(allowed.status,200,path);
     }
     assert.equal((await fetch(instance.base+'/api/arrivals',json({buildingId:'pine-court',guestName:'Unauthenticated',arrivalDate:'2026-12-30'}))).status,401);
@@ -85,6 +101,12 @@ test('malformed paths cannot kill the server; stale forms stay linked to their o
     const stale=await fetch(instance.base+path+'/answer',form(changed)); assert.equal(stale.status,303); assert.equal(stale.headers.get('location'),path+'?q=0&note=elsewhere');
     const savedQuestion=await (await fetch(instance.base+stale.headers.get('location'))).text(); assert(savedQuestion.includes('This question was changed on another page. Check it and go on.')); assert(savedQuestion.includes('Question 1 of 8'));
     const saved=await instance.store.attempt(arrival.token,attempt.id);
+    const oldCheck=await fetch(instance.base+path+'/submit',form(new URLSearchParams({revision:'0',confirmUnanswered:'1'})));
+    assert.equal(oldCheck.status,303);assert.equal(oldCheck.headers.get('location'),path+'/check?note=elsewhere');
+    assert.equal((await instance.store.attempt(arrival.token,attempt.id)).submittedAt,null);
+    const refreshedCheck=await (await fetch(instance.base+oldCheck.headers.get('location'))).text();
+    assert(refreshedCheck.includes('Your answers changed on another page. Check the saved answers before sending.'));
+    assert(refreshedCheck.includes(`name="revision" value="${saved.revision}"`));
     await instance.store.submit(arrival.token,attempt.id,saved.revision,true);
     const locked=await fetch(instance.base+path+'/answer',form(data));
     assert.equal(locked.status,303); assert.equal(locked.headers.get('location'),path+'?note=late');
@@ -203,8 +225,37 @@ test('every page reads the same clock, and a wrong booking goes back to the form
     const desk = await page('/desk?building=pine-court'); assert(desk.includes('<h2>Tomorrow') && desk.includes('before you arrive tomorrow, Tue, Mar 2'));
     assert((await page('/manager?building=pine-court')).includes('every arrival on Tue, Mar 2.'));
     await instance.store.submit(token,attempt.id,0,true);
-    assert((await page(`${link}/attempts/${attempt.id}`)).includes('Tell the concierge before you arrive on Tue, Mar 2.'));
+    assert((await page(`${link}/attempts/${attempt.id}`)).includes('tell the concierge what you plan to do, before you arrive on Tue, Mar 2.'));
     assert.equal((await fetch(instance.base+'/arrivals',form(new URLSearchParams({buildingId:'nowhere',guestName:'Ana',arrivalDate:'2027-03-02'})))).status,404);
+  } finally { await instance.close(); }
+});
+
+test('somebody with a link but no quiz to start gets a true sentence and a way on', async () => {
+  const instance = await app();
+  try {
+    const arrival = await instance.store.createArrival({buildingId:'pine-court',guestName:'Not started',arrivalDate:'2026-12-30'}), link = `/guest/${arrival.token}`;
+    const read = instance.store.source; instance.store.source = id => read(id)+'\nA new line.';
+    const pressed = await fetch(instance.base+link+'/start',form(new URLSearchParams())); assert.equal(pressed.status,303); assert.equal(pressed.headers.get('location'),link);
+    const waiting = await fetch(instance.base+link), page = await waiting.text(); assert.equal(waiting.status,200);
+    assert(page.includes('Not started, you arrive tomorrow') && page.includes('so our questions are on hold') && page.includes(`href="/rules/pine-court?guest=${arrival.token}"`));
+    assert(!page.includes('did not finish') && !page.includes('<form'));
+    instance.store.source = read; assert((await (await fetch(instance.base+link)).text()).includes('<form'));
+    await instance.store.db.query("DELETE FROM current_quizzes WHERE building_id='pine-court'");
+    assert((await (await fetch(instance.base+link)).text()).includes('There are no questions for this house yet.'));
+    const desk = await (await fetch(instance.base+'/desk?building=pine-court')).text(); assert(desk.includes('Not started') && desk.includes('Copy house rules') && !desk.includes('has changed'));
+  } finally { await instance.close(); }
+});
+
+test('the desk can ask for itself again: same address, same page, until something changed', async () => {
+  const instance = await app();
+  try {
+    const arrival = await instance.store.createArrival({buildingId:'pine-court',guestName:'Other tab',arrivalDate:'2026-12-30'});
+    const main = async () => { const page = await (await fetch(instance.base+'/desk?building=pine-court')).text(); assert(page.includes('id="fresh" role="status" hidden')); return page.slice(page.indexOf('<main'),page.indexOf('</main>')); };
+    const before = await main(); assert.equal(await main(),before);
+    const attempt = await instance.store.start(arrival.token); await instance.store.submit(arrival.token,attempt.id,0,true);
+    assert.notEqual(await main(),before);
+    assert(!(await (await fetch(instance.base+'/manager?building=pine-court')).text()).includes('id="fresh"'));
+    assert.match((await fetch(instance.base+'/')).headers.get('content-security-policy')!,/connect-src 'self'/);
   } finally { await instance.close(); }
 });
 
@@ -212,6 +263,7 @@ test('bad inputs stay clear failures and foreign origins cannot post forms', asy
   const instance = await app();
   try {
     const home = await fetch(instance.base+'/');
+    const head=await fetch(instance.base+'/',{method:'HEAD'});assert.equal(head.status,home.status);assert.equal(head.headers.get('content-type'),home.headers.get('content-type'));assert.equal(await head.text(),'');
     assert.equal(home.headers.get('referrer-policy'), 'same-origin', 'plain form POSTs need an origin while capability paths stay private outside this app');
     assert.equal((await fetch(instance.base+'/api/arrivals',{...json({buildingId:'harbor-lofts',guestName:'Same origin',arrivalDate:'2026-12-30'}),headers:{'content-type':'application/json',origin:'http://127.0.0.1:0'}})).status,201);
     assert.equal((await fetch(instance.base+'/api/arrivals',json({buildingId:'harbor-lofts',guestName:'Demo',arrivalDate:'2026-99-99'}))).status,400);

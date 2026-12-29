@@ -1,0 +1,5712 @@
+[
+  {
+    "id": "harbor-lofts-live-dea3707b-5385-4a0a-a2de-3a95f25f6e0b",
+    "weights": [
+      1,
+      1.1,
+      1.2100000000000002,
+      1.3310000000000004,
+      1.4641000000000004,
+      1.6105100000000006,
+      1.7715610000000008,
+      1.9487171000000012
+    ],
+    "questions": [
+      {
+        "id": "security-deposit",
+        "prompt": "You plan to leave your unit undamaged. What happens with the security deposit?",
+        "quotes": [
+          "A **$250 security deposit** is held on your card at check-in and released within **7 days** after check-out if no damage is found."
+        ],
+        "ruleId": "security-deposit",
+        "topics": [
+          "deposits",
+          "check-in"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "$100 is held on your card when you check in",
+            "quote": "A **$250 security deposit** is held on your card at check-in"
+          },
+          {
+            "id": "b",
+            "text": "$250 is held on your card when you check in",
+            "quote": "A **$250 security deposit** is held on your card at check-in"
+          },
+          {
+            "id": "c",
+            "text": "Nothing is held on your card unless you damage something",
+            "quote": "is held on your card at check-in"
+          },
+          {
+            "id": "d",
+            "text": "The hold is released within 7 days after you check out",
+            "quote": "released within **7 days** after check-out if no damage is found"
+          }
+        ],
+        "section": "Deposits and damages",
+        "everyone": true,
+        "condition": "When you check in",
+        "consequences": [
+          "money"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "b",
+          "d"
+        ]
+      },
+      {
+        "id": "smoking-and-vaping",
+        "prompt": "You feel like a cigarette or a vape while you're in your unit. What applies?",
+        "quotes": [
+          "Smoking and vaping are not allowed anywhere in the building, including balconies.",
+          "The cleaning fee for smoking is **$300**."
+        ],
+        "ruleId": "no-smoking",
+        "topics": [
+          "other"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "You can vape in your unit next to an open window",
+            "quote": "Smoking and vaping are not allowed anywhere in the building"
+          },
+          {
+            "id": "b",
+            "text": "You face a $300 cleaning fee for smoking on your balcony",
+            "quote": "including balconies. The cleaning fee for smoking is **$300**"
+          },
+          {
+            "id": "c",
+            "text": "You can't vape in any room of your unit",
+            "quote": "Smoking and vaping are not allowed anywhere in the building"
+          },
+          {
+            "id": "d",
+            "text": "You can smoke on your balcony with the door closed",
+            "quote": "not allowed anywhere in the building, including balconies"
+          }
+        ],
+        "section": "Smoking and pets",
+        "everyone": false,
+        "condition": "If you or someone with you smokes or vapes",
+        "consequences": [
+          "money"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "b",
+          "c"
+        ]
+      },
+      {
+        "id": "garage-parking",
+        "prompt": "You want to park in the building's garage. What should you plan for?",
+        "quotes": [
+          "A spot must be booked in advance and costs **$18 per night**; it is not included in the reservation.",
+          "Vehicles taller than **2.0 m** do not fit in the garage.",
+          "A car parked in the garage without a booking is towed at the owner's expense."
+        ],
+        "ruleId": "garage-booking",
+        "topics": [
+          "parking"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "You need a vehicle no taller than 2.0 m",
+            "quote": "Vehicles taller than **2.0 m** do not fit in the garage"
+          },
+          {
+            "id": "b",
+            "text": "You park first and pay $18 per night at check-out",
+            "quote": "A car parked in the garage without a booking is towed"
+          },
+          {
+            "id": "c",
+            "text": "You book a spot in advance for $18 per night",
+            "quote": "A spot must be booked in advance and costs **$18 per night**"
+          },
+          {
+            "id": "d",
+            "text": "You use the one free spot included in your reservation",
+            "quote": "it is not included in the reservation"
+          }
+        ],
+        "section": "Parking",
+        "everyone": false,
+        "condition": "If you are coming by car",
+        "consequences": [
+          "towing",
+          "money"
+        ],
+        "beforeArrival": true,
+        "correctOptionIds": [
+          "a",
+          "c"
+        ]
+      },
+      {
+        "id": "door-code",
+        "prompt": "You need a door code to get in. What can you expect?",
+        "quotes": [
+          "Your door code arrives by SMS **two hours before check-in**.",
+          "It stops working at check-out time.",
+          "The building door and the elevator need the same code."
+        ],
+        "ruleId": "door-code",
+        "topics": [
+          "check-in"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "It also works for the building door and the elevator",
+            "quote": "The building door and the elevator need the same code"
+          },
+          {
+            "id": "b",
+            "text": "It keeps working until midnight on the day you check out",
+            "quote": "It stops working at check-out time"
+          },
+          {
+            "id": "c",
+            "text": "It comes by email the day before check-in",
+            "quote": "arrives by SMS **two hours before check-in**"
+          },
+          {
+            "id": "d",
+            "text": "It comes by text message two hours before check-in",
+            "quote": "arrives by SMS **two hours before check-in**"
+          }
+        ],
+        "section": "Check-in and check-out",
+        "everyone": true,
+        "condition": "When you arrive",
+        "consequences": [
+          "lockout"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "a",
+          "d"
+        ]
+      },
+      {
+        "id": "early-check-in",
+        "prompt": "You get to town at 1:00 PM on arrival day. When can you go into your unit?",
+        "quotes": [
+          "Check-in opens at **4:00 PM**.",
+          "Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned."
+        ],
+        "ruleId": "early-check-in",
+        "topics": [
+          "check-in"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "Earlier, if the front desk confirms in writing that day",
+            "quote": "Early check-in is possible only if the front desk confirms it in writing the same day"
+          },
+          {
+            "id": "b",
+            "text": "From 3:00 PM, when check-in opens",
+            "quote": "Check-in opens at **4:00 PM**"
+          },
+          {
+            "id": "c",
+            "text": "From 4:00 PM, when check-in opens",
+            "quote": "Check-in opens at **4:00 PM**"
+          },
+          {
+            "id": "d",
+            "text": "Earlier, if the front desk says yes over the phone",
+            "quote": "only if the front desk confirms it in writing"
+          }
+        ],
+        "section": "Check-in and check-out",
+        "everyone": false,
+        "condition": "If you would like to get into your unit early",
+        "consequences": [
+          "lockout"
+        ],
+        "beforeArrival": true,
+        "correctOptionIds": [
+          "a",
+          "c"
+        ]
+      },
+      {
+        "id": "late-check-out",
+        "prompt": "You would like to keep your unit until 1:00 PM on your last day. What do you do?",
+        "quotes": [
+          "Check-out is at **11:00 AM**.",
+          "Late check-out costs **$40 per hour** and must be requested before 8:00 PM the night before.",
+          "It stops working at check-out time."
+        ],
+        "ruleId": "late-check-out",
+        "topics": [
+          "other"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "Ask before 8:00 PM the night before and pay $40 per hour",
+            "quote": "Late check-out costs **$40 per hour** and must be requested before 8:00 PM the night before"
+          },
+          {
+            "id": "b",
+            "text": "Ask before 8:00 PM the night before and pay nothing extra",
+            "quote": "Late check-out costs **$40 per hour**"
+          },
+          {
+            "id": "c",
+            "text": "Ask before 10:00 AM on your last day and pay $40 per hour",
+            "quote": "must be requested before 8:00 PM the night before"
+          },
+          {
+            "id": "d",
+            "text": "Nothing, because you have your unit until 1:00 PM anyway",
+            "quote": "Check-out is at **11:00 AM**"
+          }
+        ],
+        "section": "Check-in and check-out",
+        "everyone": false,
+        "condition": "If you would like to leave later on your last day",
+        "consequences": [
+          "money",
+          "lockout"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "a"
+        ]
+      },
+      {
+        "id": "noise-complaints",
+        "prompt": "Neighbors complain about noise from your unit twice during your stay. What happens?",
+        "quotes": [
+          "Two noise complaints in one stay end the stay without a refund."
+        ],
+        "ruleId": "quiet-hours",
+        "topics": [
+          "noise"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "Your stay ends, and your unused nights are refunded",
+            "quote": "end the stay without a refund"
+          },
+          {
+            "id": "b",
+            "text": "You get a final warning before a third complaint",
+            "quote": "Two noise complaints in one stay end the stay"
+          },
+          {
+            "id": "c",
+            "text": "You pay a noise fee and keep your unit",
+            "quote": "Two noise complaints in one stay end the stay"
+          },
+          {
+            "id": "d",
+            "text": "Your stay ends, and you get no refund",
+            "quote": "Two noise complaints in one stay end the stay without a refund"
+          }
+        ],
+        "section": "Noise",
+        "everyone": false,
+        "condition": "During your stay",
+        "consequences": [
+          "losing-stay",
+          "money"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "d"
+        ]
+      },
+      {
+        "id": "quiet-hours",
+        "prompt": "You're playing music in your unit on a Saturday. Which quiet hours apply?",
+        "quotes": [
+          "Quiet hours are **10:00 PM to 8:00 AM** every day.",
+          "Between quiet hours, music and TV must not be heard from the hallway.",
+          "Two noise complaints in one stay end the stay without a refund."
+        ],
+        "ruleId": "quiet-hours-3a38a02d5b9b",
+        "topics": [
+          "noise"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "Midnight to 8:00 AM, because it's the weekend",
+            "quote": "**10:00 PM to 8:00 AM** every day"
+          },
+          {
+            "id": "b",
+            "text": "10:00 PM to 6:00 AM, with an earlier end on weekends",
+            "quote": "**10:00 PM to 8:00 AM** every day"
+          },
+          {
+            "id": "c",
+            "text": "10:00 PM to 8:00 AM, the same as every other day",
+            "quote": "**10:00 PM to 8:00 AM** every day"
+          },
+          {
+            "id": "d",
+            "text": "11:00 PM to 7:00 AM, the same as every other day",
+            "quote": "**10:00 PM to 8:00 AM** every day"
+          }
+        ],
+        "section": "Noise",
+        "everyone": false,
+        "condition": "During your stay",
+        "consequences": [
+          "losing-stay"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "c"
+        ]
+      }
+    ],
+    "rulesHash": "aa98882b223e1d2ff7d976d4622f5d4c8b0c3f1602c5c7505c2e701a48bca168",
+    "rulesText": "# Harbor Lofts — House Rules\nWelcome to Harbor Lofts, a 24-unit building near the river walk. These rules apply to every guest and every person you invite in. Reading them takes five minutes and saves you a phone call at midnight.\n## Check-in and check-out\n- Check-in opens at **4:00 PM**. Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned.\n- Check-out is at **11:00 AM**. Late check-out costs **$40 per hour** and must be requested before 8:00 PM the night before.\n- Your door code arrives by SMS **two hours before check-in**. It stops working at check-out time.\n- The building door and the elevator need the same code. Do not share it with delivery drivers; use the lobby locker instead.\n## Guests and visitors\n- The maximum occupancy printed on your booking is the legal maximum for the unit, including children.\n- Visitors are welcome between **9:00 AM and 10:00 PM**. Anyone staying past 10:00 PM counts as a guest and must be registered at the front desk with an ID.\n- Parties and events are not allowed in any unit or on the roof terrace.\n## Noise\n- Quiet hours are **10:00 PM to 8:00 AM** every day.\n- Between quiet hours, music and TV must not be heard from the hallway.\n- Two noise complaints in one stay end the stay without a refund.\n## Parking\n- The building has **8 parking spots** in the garage on level B1. A spot must be booked in advance and costs **$18 per night**; it is not included in the reservation.\n- Vehicles taller than **2.0 m** do not fit in the garage.\n- Street parking is metered from 8:00 AM to 8:00 PM, Monday to Saturday, and free on Sundays.\n- A car parked in the garage without a booking is towed at the owner's expense.\n## Smoking and pets\n- Smoking and vaping are not allowed anywhere in the building, including balconies. The cleaning fee for smoking is **$300**.\n- Pets are not allowed, except registered service animals with documentation sent before arrival.\n## Deposits and damages\n- A **$250 security deposit** is held on your card at check-in and released within **7 days** after check-out if no damage is found.\n- Report anything broken on the day you arrive using the link in your welcome message; anything reported later is assumed to have happened during your stay.\n- Lost key cards cost **$25** each.\n## Trash and recycling\n- Trash goes down the chute on each floor. Glass and cardboard go to the blue bins on level B1, never in the chute.\n- Do not leave bags in the hallway; the building has been fined for it.\n## Amenities\n- The gym on the ground floor is open **6:00 AM to 11:00 PM** with your door code.\n- The roof terrace closes at **10:00 PM** and has no lighting after that.\n- Wi-Fi: network **HarborLofts-Guest**, password in your welcome message. Do not plug your own router into the wall port.\n## Emergencies\n- For a building emergency call the front desk at the number in your welcome message; it is answered 24 hours a day.\n- Fire exits are at both ends of every hallway. Do not use the elevator during a fire alarm.\n",
+    "buildingId": "harbor-lofts",
+    "generation": {
+      "cost": {
+        "kind": "contains-estimates",
+        "complete": true,
+        "knownUsd": 0.15501994700000005
+      },
+      "calls": [
+        {
+          "model": "claude-opus-5-6",
+          "usage": {
+            "costUsd": 0.153932,
+            "costKind": "estimate",
+            "inputTokens": 3118,
+            "outputTokens": 7073
+          },
+          "attempt": 1,
+          "service": "writer",
+          "stopReason": "end_turn"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024528,
+            "costKind": "reported",
+            "inputTokens": 1168,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002457,
+            "costKind": "reported",
+            "inputTokens": 1170,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024465,
+            "costKind": "reported",
+            "inputTokens": 1165,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024717,
+            "costKind": "reported",
+            "inputTokens": 1177,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024717,
+            "costKind": "reported",
+            "inputTokens": 1177,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024549,
+            "costKind": "reported",
+            "inputTokens": 1169,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024486,
+            "costKind": "reported",
+            "inputTokens": 1166,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024591,
+            "costKind": "reported",
+            "inputTokens": 1171,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024696,
+            "costKind": "reported",
+            "inputTokens": 1176,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024528,
+            "costKind": "reported",
+            "inputTokens": 1168,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024486,
+            "costKind": "reported",
+            "inputTokens": 1166,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024528,
+            "costKind": "reported",
+            "inputTokens": 1168,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024696,
+            "costKind": "reported",
+            "inputTokens": 1176,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024507,
+            "costKind": "reported",
+            "inputTokens": 1167,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024528,
+            "costKind": "reported",
+            "inputTokens": 1168,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002457,
+            "costKind": "reported",
+            "inputTokens": 1170,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011361,
+            "costKind": "reported",
+            "inputTokens": 541,
+            "outputTokens": 74
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000010836,
+            "costKind": "reported",
+            "inputTokens": 516,
+            "outputTokens": 75
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011802,
+            "costKind": "reported",
+            "inputTokens": 562,
+            "outputTokens": 74
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011256,
+            "costKind": "reported",
+            "inputTokens": 536,
+            "outputTokens": 75
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024612,
+            "costKind": "reported",
+            "inputTokens": 1172,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002457,
+            "costKind": "reported",
+            "inputTokens": 1170,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024549,
+            "costKind": "reported",
+            "inputTokens": 1169,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024864,
+            "costKind": "reported",
+            "inputTokens": 1184,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024549,
+            "costKind": "reported",
+            "inputTokens": 1169,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002457,
+            "costKind": "reported",
+            "inputTokens": 1170,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024654,
+            "costKind": "reported",
+            "inputTokens": 1174,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024906,
+            "costKind": "reported",
+            "inputTokens": 1186,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024591,
+            "costKind": "reported",
+            "inputTokens": 1171,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024612,
+            "costKind": "reported",
+            "inputTokens": 1172,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024591,
+            "costKind": "reported",
+            "inputTokens": 1171,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024801,
+            "costKind": "reported",
+            "inputTokens": 1181,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002457,
+            "costKind": "reported",
+            "inputTokens": 1170,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024591,
+            "costKind": "reported",
+            "inputTokens": 1171,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002457,
+            "costKind": "reported",
+            "inputTokens": 1170,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024801,
+            "costKind": "reported",
+            "inputTokens": 1181,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011256,
+            "costKind": "reported",
+            "inputTokens": 536,
+            "outputTokens": 73
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011193,
+            "costKind": "reported",
+            "inputTokens": 533,
+            "outputTokens": 75
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00001155,
+            "costKind": "reported",
+            "inputTokens": 550,
+            "outputTokens": 74
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024612,
+            "costKind": "reported",
+            "inputTokens": 1172,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024612,
+            "costKind": "reported",
+            "inputTokens": 1172,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024759,
+            "costKind": "reported",
+            "inputTokens": 1179,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024759,
+            "costKind": "reported",
+            "inputTokens": 1179,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024759,
+            "costKind": "reported",
+            "inputTokens": 1179,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024654,
+            "costKind": "reported",
+            "inputTokens": 1174,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024759,
+            "costKind": "reported",
+            "inputTokens": 1179,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000024717,
+            "costKind": "reported",
+            "inputTokens": 1177,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011907,
+            "costKind": "reported",
+            "inputTokens": 567,
+            "outputTokens": 75
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011592,
+            "costKind": "reported",
+            "inputTokens": 552,
+            "outputTokens": 75
+          },
+          "attempt": 1,
+          "service": "judge"
+        }
+      ],
+      "checked": [
+        {
+          "kind": "checked",
+          "question": {
+            "id": "noise-complaints",
+            "prompt": "Neighbors complain about noise from your unit twice during your stay. What happens?",
+            "quotes": [
+              "Two noise complaints in one stay end the stay without a refund."
+            ],
+            "ruleId": "quiet-hours",
+            "topics": [
+              "noise"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "Your stay ends, and your unused nights are refunded",
+                "quote": "end the stay without a refund"
+              },
+              {
+                "id": "b",
+                "text": "You get a final warning before a third complaint",
+                "quote": "Two noise complaints in one stay end the stay"
+              },
+              {
+                "id": "c",
+                "text": "You pay a noise fee and keep your unit",
+                "quote": "Two noise complaints in one stay end the stay"
+              },
+              {
+                "id": "d",
+                "text": "Your stay ends, and you get no refund",
+                "quote": "Two noise complaints in one stay end the stay without a refund"
+              }
+            ],
+            "section": "Noise",
+            "everyone": false,
+            "condition": "During your stay",
+            "consequences": [
+              "losing-stay",
+              "money"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "d"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024528,
+                "costKind": "reported",
+                "inputTokens": 1168,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024549,
+                "costKind": "reported",
+                "inputTokens": 1169,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024528,
+                "costKind": "reported",
+                "inputTokens": 1168,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024528,
+                "costKind": "reported",
+                "inputTokens": 1168,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "noise-complaints",
+            "topics": [
+              "noise"
+            ],
+            "applies": "During your stay",
+            "options": [
+              {
+                "text": "You get a final warning before a third complaint",
+                "quote": "Two noise complaints in one stay end the stay",
+                "right": false
+              },
+              {
+                "text": "Your stay ends, and your unused nights are refunded",
+                "quote": "end the stay without a refund",
+                "right": false
+              },
+              {
+                "text": "Your stay ends, and you get no refund",
+                "quote": "Two noise complaints in one stay end the stay without a refund",
+                "right": true
+              },
+              {
+                "text": "You pay a noise fee and keep your unit",
+                "quote": "Two noise complaints in one stay end the stay",
+                "right": false
+              }
+            ],
+            "section": "Noise",
+            "everyone": false,
+            "question": "Neighbors complain about noise from your unit twice during your stay. What happens?",
+            "sentences": [
+              "Two noise complaints in one stay end the stay without a refund."
+            ],
+            "consequences": [
+              "losing-stay",
+              "money"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000010836,
+              "costKind": "reported",
+              "inputTokens": 516,
+              "outputTokens": 75
+            },
+            "choice": "behaviour",
+            "confidence": 0.84,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 0.02,
+              "leaving": 0.12,
+              "behaviour": 0.86,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "garage-parking",
+            "prompt": "You want to park in the building's garage. What should you plan for?",
+            "quotes": [
+              "A spot must be booked in advance and costs **$18 per night**; it is not included in the reservation.",
+              "Vehicles taller than **2.0 m** do not fit in the garage.",
+              "A car parked in the garage without a booking is towed at the owner's expense."
+            ],
+            "ruleId": "garage-booking",
+            "topics": [
+              "parking"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "You need a vehicle no taller than 2.0 m",
+                "quote": "Vehicles taller than **2.0 m** do not fit in the garage"
+              },
+              {
+                "id": "b",
+                "text": "You park first and pay $18 per night at check-out",
+                "quote": "A car parked in the garage without a booking is towed"
+              },
+              {
+                "id": "c",
+                "text": "You book a spot in advance for $18 per night",
+                "quote": "A spot must be booked in advance and costs **$18 per night**"
+              },
+              {
+                "id": "d",
+                "text": "You use the one free spot included in your reservation",
+                "quote": "it is not included in the reservation"
+              }
+            ],
+            "section": "Parking",
+            "everyone": false,
+            "condition": "If you are coming by car",
+            "consequences": [
+              "towing",
+              "money"
+            ],
+            "beforeArrival": true,
+            "correctOptionIds": [
+              "a",
+              "c"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002457,
+                "costKind": "reported",
+                "inputTokens": 1170,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024591,
+                "costKind": "reported",
+                "inputTokens": 1171,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024528,
+                "costKind": "reported",
+                "inputTokens": 1168,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002457,
+                "costKind": "reported",
+                "inputTokens": 1170,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "garage-parking",
+            "topics": [
+              "parking"
+            ],
+            "applies": "If you are coming by car",
+            "options": [
+              {
+                "text": "You book a spot in advance for $18 per night",
+                "quote": "A spot must be booked in advance and costs **$18 per night**",
+                "right": true
+              },
+              {
+                "text": "You park first and pay $18 per night at check-out",
+                "quote": "A car parked in the garage without a booking is towed",
+                "right": false
+              },
+              {
+                "text": "You use the one free spot included in your reservation",
+                "quote": "it is not included in the reservation",
+                "right": false
+              },
+              {
+                "text": "You need a vehicle no taller than 2.0 m",
+                "quote": "Vehicles taller than **2.0 m** do not fit in the garage",
+                "right": true
+              }
+            ],
+            "section": "Parking",
+            "everyone": false,
+            "question": "You want to park in the building's garage. What should you plan for?",
+            "sentences": [
+              "A spot must be booked in advance and costs **$18 per night**; it is not included in the reservation.",
+              "Vehicles taller than **2.0 m** do not fit in the garage.",
+              "A car parked in the garage without a booking is towed at the owner's expense."
+            ],
+            "consequences": [
+              "towing",
+              "money"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011802,
+              "costKind": "reported",
+              "inputTokens": 562,
+              "outputTokens": 74
+            },
+            "choice": "arrange",
+            "confidence": 0.96,
+            "probabilities": {
+              "bring": 0.03,
+              "let_in": 0,
+              "arrange": 0.97,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 0,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "door-code",
+            "prompt": "You need a door code to get in. What can you expect?",
+            "quotes": [
+              "Your door code arrives by SMS **two hours before check-in**.",
+              "It stops working at check-out time.",
+              "The building door and the elevator need the same code."
+            ],
+            "ruleId": "door-code",
+            "topics": [
+              "check-in"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "It also works for the building door and the elevator",
+                "quote": "The building door and the elevator need the same code"
+              },
+              {
+                "id": "b",
+                "text": "It keeps working until midnight on the day you check out",
+                "quote": "It stops working at check-out time"
+              },
+              {
+                "id": "c",
+                "text": "It comes by email the day before check-in",
+                "quote": "arrives by SMS **two hours before check-in**"
+              },
+              {
+                "id": "d",
+                "text": "It comes by text message two hours before check-in",
+                "quote": "arrives by SMS **two hours before check-in**"
+              }
+            ],
+            "section": "Check-in and check-out",
+            "everyone": true,
+            "condition": "When you arrive",
+            "consequences": [
+              "lockout"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "a",
+              "d"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024465,
+                "costKind": "reported",
+                "inputTokens": 1165,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024486,
+                "costKind": "reported",
+                "inputTokens": 1166,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024486,
+                "costKind": "reported",
+                "inputTokens": 1166,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024507,
+                "costKind": "reported",
+                "inputTokens": 1167,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "door-code",
+            "topics": [
+              "check-in"
+            ],
+            "applies": "When you arrive",
+            "options": [
+              {
+                "text": "It comes by email the day before check-in",
+                "quote": "arrives by SMS **two hours before check-in**",
+                "right": false
+              },
+              {
+                "text": "It comes by text message two hours before check-in",
+                "quote": "arrives by SMS **two hours before check-in**",
+                "right": true
+              },
+              {
+                "text": "It also works for the building door and the elevator",
+                "quote": "The building door and the elevator need the same code",
+                "right": true
+              },
+              {
+                "text": "It keeps working until midnight on the day you check out",
+                "quote": "It stops working at check-out time",
+                "right": false
+              }
+            ],
+            "section": "Check-in and check-out",
+            "everyone": true,
+            "question": "You need a door code to get in. What can you expect?",
+            "sentences": [
+              "Your door code arrives by SMS **two hours before check-in**.",
+              "It stops working at check-out time.",
+              "The building door and the elevator need the same code."
+            ],
+            "consequences": [
+              "lockout"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011256,
+              "costKind": "reported",
+              "inputTokens": 536,
+              "outputTokens": 75
+            },
+            "choice": "arrival_facts",
+            "confidence": 0.95,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0.01,
+              "arrange": 0,
+              "charges": 0,
+              "leaving": 0.03,
+              "behaviour": 0,
+              "arrival_facts": 0.96
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "early-check-in",
+            "prompt": "You get to town at 1:00 PM on arrival day. When can you go into your unit?",
+            "quotes": [
+              "Check-in opens at **4:00 PM**.",
+              "Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned."
+            ],
+            "ruleId": "early-check-in",
+            "topics": [
+              "check-in"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "Earlier, if the front desk confirms in writing that day",
+                "quote": "Early check-in is possible only if the front desk confirms it in writing the same day"
+              },
+              {
+                "id": "b",
+                "text": "From 3:00 PM, when check-in opens",
+                "quote": "Check-in opens at **4:00 PM**"
+              },
+              {
+                "id": "c",
+                "text": "From 4:00 PM, when check-in opens",
+                "quote": "Check-in opens at **4:00 PM**"
+              },
+              {
+                "id": "d",
+                "text": "Earlier, if the front desk says yes over the phone",
+                "quote": "only if the front desk confirms it in writing"
+              }
+            ],
+            "section": "Check-in and check-out",
+            "everyone": false,
+            "condition": "If you would like to get into your unit early",
+            "consequences": [
+              "lockout"
+            ],
+            "beforeArrival": true,
+            "correctOptionIds": [
+              "a",
+              "c"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024717,
+                "costKind": "reported",
+                "inputTokens": 1177,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024717,
+                "costKind": "reported",
+                "inputTokens": 1177,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024696,
+                "costKind": "reported",
+                "inputTokens": 1176,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 0.97,
+              "probabilities": {
+                "supports": 0.02,
+                "contradicts": 0.98,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024696,
+                "costKind": "reported",
+                "inputTokens": 1176,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 0.98,
+              "probabilities": {
+                "supports": 0.99,
+                "contradicts": 0.01,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "early-check-in",
+            "topics": [
+              "check-in"
+            ],
+            "applies": "If you would like to get into your unit early",
+            "options": [
+              {
+                "text": "From 4:00 PM, when check-in opens",
+                "quote": "Check-in opens at **4:00 PM**",
+                "right": true
+              },
+              {
+                "text": "From 3:00 PM, when check-in opens",
+                "quote": "Check-in opens at **4:00 PM**",
+                "right": false
+              },
+              {
+                "text": "Earlier, if the front desk says yes over the phone",
+                "quote": "only if the front desk confirms it in writing",
+                "right": false
+              },
+              {
+                "text": "Earlier, if the front desk confirms in writing that day",
+                "quote": "Early check-in is possible only if the front desk confirms it in writing the same day",
+                "right": true
+              }
+            ],
+            "section": "Check-in and check-out",
+            "everyone": false,
+            "question": "You get to town at 1:00 PM on arrival day. When can you go into your unit?",
+            "sentences": [
+              "Check-in opens at **4:00 PM**.",
+              "Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned."
+            ],
+            "consequences": [
+              "lockout"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011361,
+              "costKind": "reported",
+              "inputTokens": 541,
+              "outputTokens": 74
+            },
+            "choice": "arrange",
+            "confidence": 0.81,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0.13,
+              "arrange": 0.84,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 0,
+              "arrival_facts": 0.03
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "security-deposit",
+            "prompt": "You plan to leave your unit undamaged. What happens with the security deposit?",
+            "quotes": [
+              "A **$250 security deposit** is held on your card at check-in and released within **7 days** after check-out if no damage is found."
+            ],
+            "ruleId": "security-deposit",
+            "topics": [
+              "deposits",
+              "check-in"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "$100 is held on your card when you check in",
+                "quote": "A **$250 security deposit** is held on your card at check-in"
+              },
+              {
+                "id": "b",
+                "text": "$250 is held on your card when you check in",
+                "quote": "A **$250 security deposit** is held on your card at check-in"
+              },
+              {
+                "id": "c",
+                "text": "Nothing is held on your card unless you damage something",
+                "quote": "is held on your card at check-in"
+              },
+              {
+                "id": "d",
+                "text": "The hold is released within 7 days after you check out",
+                "quote": "released within **7 days** after check-out if no damage is found"
+              }
+            ],
+            "section": "Deposits and damages",
+            "everyone": true,
+            "condition": "When you check in",
+            "consequences": [
+              "money"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "b",
+              "d"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024612,
+                "costKind": "reported",
+                "inputTokens": 1172,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024549,
+                "costKind": "reported",
+                "inputTokens": 1169,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024612,
+                "costKind": "reported",
+                "inputTokens": 1172,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 0.98,
+              "probabilities": {
+                "supports": 0.99,
+                "contradicts": 0.01,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024591,
+                "costKind": "reported",
+                "inputTokens": 1171,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "security-deposit",
+            "topics": [
+              "deposits",
+              "check-in"
+            ],
+            "applies": "When you check in",
+            "options": [
+              {
+                "text": "$100 is held on your card when you check in",
+                "quote": "A **$250 security deposit** is held on your card at check-in",
+                "right": false
+              },
+              {
+                "text": "Nothing is held on your card unless you damage something",
+                "quote": "is held on your card at check-in",
+                "right": false
+              },
+              {
+                "text": "$250 is held on your card when you check in",
+                "quote": "A **$250 security deposit** is held on your card at check-in",
+                "right": true
+              },
+              {
+                "text": "The hold is released within 7 days after you check out",
+                "quote": "released within **7 days** after check-out if no damage is found",
+                "right": true
+              }
+            ],
+            "section": "Deposits and damages",
+            "everyone": true,
+            "question": "You plan to leave your unit undamaged. What happens with the security deposit?",
+            "sentences": [
+              "A **$250 security deposit** is held on your card at check-in and released within **7 days** after check-out if no damage is found."
+            ],
+            "consequences": [
+              "money"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011256,
+              "costKind": "reported",
+              "inputTokens": 536,
+              "outputTokens": 73
+            },
+            "choice": "charges",
+            "confidence": 1,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 1,
+              "leaving": 0,
+              "behaviour": 0,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "smoking-and-vaping",
+            "prompt": "You feel like a cigarette or a vape while you're in your unit. What applies?",
+            "quotes": [
+              "Smoking and vaping are not allowed anywhere in the building, including balconies.",
+              "The cleaning fee for smoking is **$300**."
+            ],
+            "ruleId": "no-smoking",
+            "topics": [
+              "other"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "You can vape in your unit next to an open window",
+                "quote": "Smoking and vaping are not allowed anywhere in the building"
+              },
+              {
+                "id": "b",
+                "text": "You face a $300 cleaning fee for smoking on your balcony",
+                "quote": "including balconies. The cleaning fee for smoking is **$300**"
+              },
+              {
+                "id": "c",
+                "text": "You can't vape in any room of your unit",
+                "quote": "Smoking and vaping are not allowed anywhere in the building"
+              },
+              {
+                "id": "d",
+                "text": "You can smoke on your balcony with the door closed",
+                "quote": "not allowed anywhere in the building, including balconies"
+              }
+            ],
+            "section": "Smoking and pets",
+            "everyone": false,
+            "condition": "If you or someone with you smokes or vapes",
+            "consequences": [
+              "money"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "b",
+              "c"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002457,
+                "costKind": "reported",
+                "inputTokens": 1170,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024654,
+                "costKind": "reported",
+                "inputTokens": 1174,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024591,
+                "costKind": "reported",
+                "inputTokens": 1171,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002457,
+                "costKind": "reported",
+                "inputTokens": 1170,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "smoking-and-vaping",
+            "topics": [
+              "other"
+            ],
+            "applies": "If you or someone with you smokes or vapes",
+            "options": [
+              {
+                "text": "You can smoke on your balcony with the door closed",
+                "quote": "not allowed anywhere in the building, including balconies",
+                "right": false
+              },
+              {
+                "text": "You face a $300 cleaning fee for smoking on your balcony",
+                "quote": "including balconies. The cleaning fee for smoking is **$300**",
+                "right": true
+              },
+              {
+                "text": "You can vape in your unit next to an open window",
+                "quote": "Smoking and vaping are not allowed anywhere in the building",
+                "right": false
+              },
+              {
+                "text": "You can't vape in any room of your unit",
+                "quote": "Smoking and vaping are not allowed anywhere in the building",
+                "right": true
+              }
+            ],
+            "section": "Smoking and pets",
+            "everyone": false,
+            "question": "You feel like a cigarette or a vape while you're in your unit. What applies?",
+            "sentences": [
+              "Smoking and vaping are not allowed anywhere in the building, including balconies.",
+              "The cleaning fee for smoking is **$300**."
+            ],
+            "consequences": [
+              "money"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011193,
+              "costKind": "reported",
+              "inputTokens": 533,
+              "outputTokens": 75
+            },
+            "choice": "behaviour",
+            "confidence": 0.79,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 0.18,
+              "leaving": 0,
+              "behaviour": 0.82,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "late-check-out",
+            "prompt": "You would like to keep your unit until 1:00 PM on your last day. What do you do?",
+            "quotes": [
+              "Check-out is at **11:00 AM**.",
+              "Late check-out costs **$40 per hour** and must be requested before 8:00 PM the night before.",
+              "It stops working at check-out time."
+            ],
+            "ruleId": "late-check-out",
+            "topics": [
+              "other"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "Ask before 8:00 PM the night before and pay $40 per hour",
+                "quote": "Late check-out costs **$40 per hour** and must be requested before 8:00 PM the night before"
+              },
+              {
+                "id": "b",
+                "text": "Ask before 8:00 PM the night before and pay nothing extra",
+                "quote": "Late check-out costs **$40 per hour**"
+              },
+              {
+                "id": "c",
+                "text": "Ask before 10:00 AM on your last day and pay $40 per hour",
+                "quote": "must be requested before 8:00 PM the night before"
+              },
+              {
+                "id": "d",
+                "text": "Nothing, because you have your unit until 1:00 PM anyway",
+                "quote": "Check-out is at **11:00 AM**"
+              }
+            ],
+            "section": "Check-in and check-out",
+            "everyone": false,
+            "condition": "If you would like to leave later on your last day",
+            "consequences": [
+              "money",
+              "lockout"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "a"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024864,
+                "costKind": "reported",
+                "inputTokens": 1184,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024906,
+                "costKind": "reported",
+                "inputTokens": 1186,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 0.94,
+              "probabilities": {
+                "supports": 0.04,
+                "contradicts": 0.96,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024801,
+                "costKind": "reported",
+                "inputTokens": 1181,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024801,
+                "costKind": "reported",
+                "inputTokens": 1181,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "late-check-out",
+            "topics": [
+              "other"
+            ],
+            "applies": "If you would like to leave later on your last day",
+            "options": [
+              {
+                "text": "Ask before 8:00 PM the night before and pay $40 per hour",
+                "quote": "Late check-out costs **$40 per hour** and must be requested before 8:00 PM the night before",
+                "right": true
+              },
+              {
+                "text": "Ask before 10:00 AM on your last day and pay $40 per hour",
+                "quote": "must be requested before 8:00 PM the night before",
+                "right": false
+              },
+              {
+                "text": "Ask before 8:00 PM the night before and pay nothing extra",
+                "quote": "Late check-out costs **$40 per hour**",
+                "right": false
+              },
+              {
+                "text": "Nothing, because you have your unit until 1:00 PM anyway",
+                "quote": "Check-out is at **11:00 AM**",
+                "right": false
+              }
+            ],
+            "section": "Check-in and check-out",
+            "everyone": false,
+            "question": "You would like to keep your unit until 1:00 PM on your last day. What do you do?",
+            "sentences": [
+              "Check-out is at **11:00 AM**.",
+              "Late check-out costs **$40 per hour** and must be requested before 8:00 PM the night before.",
+              "It stops working at check-out time."
+            ],
+            "consequences": [
+              "money",
+              "lockout"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.00001155,
+              "costKind": "reported",
+              "inputTokens": 550,
+              "outputTokens": 74
+            },
+            "choice": "leaving",
+            "confidence": 0.94,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0,
+              "arrange": 0.05,
+              "charges": 0,
+              "leaving": 0.95,
+              "behaviour": 0,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "quiet-hours",
+            "prompt": "You're playing music in your unit on a Saturday. Which quiet hours apply?",
+            "quotes": [
+              "Quiet hours are **10:00 PM to 8:00 AM** every day.",
+              "Between quiet hours, music and TV must not be heard from the hallway.",
+              "Two noise complaints in one stay end the stay without a refund."
+            ],
+            "ruleId": "quiet-hours-3a38a02d5b9b",
+            "topics": [
+              "noise"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "Midnight to 8:00 AM, because it's the weekend",
+                "quote": "**10:00 PM to 8:00 AM** every day"
+              },
+              {
+                "id": "b",
+                "text": "10:00 PM to 6:00 AM, with an earlier end on weekends",
+                "quote": "**10:00 PM to 8:00 AM** every day"
+              },
+              {
+                "id": "c",
+                "text": "10:00 PM to 8:00 AM, the same as every other day",
+                "quote": "**10:00 PM to 8:00 AM** every day"
+              },
+              {
+                "id": "d",
+                "text": "11:00 PM to 7:00 AM, the same as every other day",
+                "quote": "**10:00 PM to 8:00 AM** every day"
+              }
+            ],
+            "section": "Noise",
+            "everyone": false,
+            "condition": "During your stay",
+            "consequences": [
+              "losing-stay"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "c"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024612,
+                "costKind": "reported",
+                "inputTokens": 1172,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024759,
+                "costKind": "reported",
+                "inputTokens": 1179,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024759,
+                "costKind": "reported",
+                "inputTokens": 1179,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024759,
+                "costKind": "reported",
+                "inputTokens": 1179,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "quiet-hours",
+            "topics": [
+              "noise"
+            ],
+            "applies": "During your stay",
+            "options": [
+              {
+                "text": "Midnight to 8:00 AM, because it's the weekend",
+                "quote": "**10:00 PM to 8:00 AM** every day",
+                "right": false
+              },
+              {
+                "text": "11:00 PM to 7:00 AM, the same as every other day",
+                "quote": "**10:00 PM to 8:00 AM** every day",
+                "right": false
+              },
+              {
+                "text": "10:00 PM to 8:00 AM, the same as every other day",
+                "quote": "**10:00 PM to 8:00 AM** every day",
+                "right": true
+              },
+              {
+                "text": "10:00 PM to 6:00 AM, with an earlier end on weekends",
+                "quote": "**10:00 PM to 8:00 AM** every day",
+                "right": false
+              }
+            ],
+            "section": "Noise",
+            "everyone": false,
+            "question": "You're playing music in your unit on a Saturday. Which quiet hours apply?",
+            "sentences": [
+              "Quiet hours are **10:00 PM to 8:00 AM** every day.",
+              "Between quiet hours, music and TV must not be heard from the hallway.",
+              "Two noise complaints in one stay end the stay without a refund."
+            ],
+            "consequences": [
+              "losing-stay"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011592,
+              "costKind": "reported",
+              "inputTokens": 552,
+              "outputTokens": 75
+            },
+            "choice": "behaviour",
+            "confidence": 1,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 1,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "evening-visitors",
+            "prompt": "Friends come over for dinner and want to stay until 11:30 PM. What applies?",
+            "quotes": [
+              "The maximum occupancy printed on your booking is the legal maximum for the unit, including children.",
+              "Visitors are welcome between **9:00 AM and 10:00 PM**.",
+              "Anyone staying past 10:00 PM counts as a guest and must be registered at the front desk with an ID."
+            ],
+            "ruleId": "evening-visitors",
+            "topics": [
+              "other"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "They're fine if you give the front desk their names, without ID",
+                "quote": "must be registered at the front desk with an ID"
+              },
+              {
+                "id": "b",
+                "text": "They only need to register if they sleep in your unit",
+                "quote": "Anyone staying past 10:00 PM counts as a guest and must be registered"
+              },
+              {
+                "id": "c",
+                "text": "They must register with an ID to stay past 10:00 PM",
+                "quote": "Anyone staying past 10:00 PM counts as a guest and must be registered at the front desk with an ID"
+              },
+              {
+                "id": "d",
+                "text": "They can stay as visitors until midnight without registering",
+                "quote": "Anyone staying past 10:00 PM counts as a guest and must be registered"
+              }
+            ],
+            "section": "Guests and visitors",
+            "everyone": false,
+            "condition": "If you are having people over",
+            "consequences": [
+              "none"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "c"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024612,
+                "costKind": "reported",
+                "inputTokens": 1172,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024759,
+                "costKind": "reported",
+                "inputTokens": 1179,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024654,
+                "costKind": "reported",
+                "inputTokens": 1174,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 0.98,
+              "probabilities": {
+                "supports": 0.01,
+                "contradicts": 0.99,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024717,
+                "costKind": "reported",
+                "inputTokens": 1177,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "evening-visitors",
+            "topics": [
+              "other"
+            ],
+            "applies": "If you are having people over",
+            "options": [
+              {
+                "text": "They can stay as visitors until midnight without registering",
+                "quote": "Anyone staying past 10:00 PM counts as a guest and must be registered",
+                "right": false
+              },
+              {
+                "text": "They must register with an ID to stay past 10:00 PM",
+                "quote": "Anyone staying past 10:00 PM counts as a guest and must be registered at the front desk with an ID",
+                "right": true
+              },
+              {
+                "text": "They only need to register if they sleep in your unit",
+                "quote": "Anyone staying past 10:00 PM counts as a guest and must be registered",
+                "right": false
+              },
+              {
+                "text": "They're fine if you give the front desk their names, without ID",
+                "quote": "must be registered at the front desk with an ID",
+                "right": false
+              }
+            ],
+            "section": "Guests and visitors",
+            "everyone": false,
+            "question": "Friends come over for dinner and want to stay until 11:30 PM. What applies?",
+            "sentences": [
+              "The maximum occupancy printed on your booking is the legal maximum for the unit, including children.",
+              "Visitors are welcome between **9:00 AM and 10:00 PM**.",
+              "Anyone staying past 10:00 PM counts as a guest and must be registered at the front desk with an ID."
+            ],
+            "consequences": [
+              "none"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011907,
+              "costKind": "reported",
+              "inputTokens": 567,
+              "outputTokens": 75
+            },
+            "choice": "behaviour",
+            "confidence": 0.57,
+            "probabilities": {
+              "bring": 0.37,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 0.63,
+              "arrival_facts": 0
+            }
+          }
+        }
+      ],
+      "written": 10,
+      "accepted": 9,
+      "selected": 8,
+      "settings": {
+        "maxPoints": 4,
+        "selection": {
+          "requiredTopics": [
+            "parking",
+            "noise",
+            "check-in",
+            "deposits"
+          ],
+          "costlyConsequences": [
+            "money",
+            "towing",
+            "losing-stay",
+            "lockout"
+          ]
+        },
+        "generation": {
+          "maxTokens": 16000,
+          "dailyLimit": 3,
+          "gatewayUrl": "https://ai-gateway.vercel.sh/typesafe",
+          "judgeModel": "typesafe-ai/jev-1.16.0",
+          "priceSource": "https://www.anthropic.com/claude/opus",
+          "refillExtra": 3,
+          "writerModel": "claude-opus-5-6",
+          "leaseGraceMs": 15000,
+          "writerEffort": "medium",
+          "judgeAttempts": 2,
+          "topicPatterns": {
+            "noise": [
+              "\\b(noise|quiet|parties|party)\\b"
+            ],
+            "parking": [
+              "\\b(parking|garage|vehicles?)\\b"
+            ],
+            "check-in": [
+              "\\b(check.in|keys|door code|concierge)\\b"
+            ],
+            "deposits": [
+              "\\b(deposit|damage|refundable)\\b"
+            ]
+          },
+          "candidateCount": 10,
+          "judgeTimeoutMs": 6000,
+          "totalTimeoutMs": 240000,
+          "writerAttempts": 2,
+          "sourceTimeoutMs": 6000,
+          "writerTimeoutMs": 140000,
+          "consequenceCosts": {
+            "none": 0,
+            "money": 1,
+            "towing": 2,
+            "lockout": 3,
+            "losing-stay": 4
+          },
+          "judgeConcurrency": 4,
+          "sourceLimitBytes": 131072,
+          "relationThreshold": 0.8,
+          "refillConsequences": [
+            "losing-stay",
+            "lockout",
+            "towing"
+          ],
+          "beforeArrivalThreshold": 0.5,
+          "writerInputUsdPerMillion": 4,
+          "writerOutputUsdPerMillion": 20
+        },
+        "weightRatio": 1.1,
+        "maxQuestions": 8,
+        "minQuestions": 5,
+        "maxCorrectOptions": 2,
+        "hostedDailyQuizLimit": 10
+      },
+      "warnings": [],
+      "rulesHash": "aa98882b223e1d2ff7d976d4622f5d4c8b0c3f1602c5c7505c2e701a48bca168",
+      "sourceUrl": "http://127.0.0.1:8827/raw-rules/harbor-lofts",
+      "durationMs": 58653,
+      "rejections": [
+        {
+          "rule": "pets",
+          "reasons": [
+            "Option 3: contradicts below 0.8."
+          ],
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024549,
+                "costKind": "reported",
+                "inputTokens": 1169,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002457,
+                "costKind": "reported",
+                "inputTokens": 1170,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000024591,
+                "costKind": "reported",
+                "inputTokens": 1171,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 0.25,
+              "probabilities": {
+                "supports": 0.5,
+                "contradicts": 0.5,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002457,
+                "costKind": "reported",
+                "inputTokens": 1170,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "pets",
+            "topics": [
+              "other"
+            ],
+            "applies": "If you would like to bring an animal",
+            "options": [
+              {
+                "text": "A small pet that you keep in a crate at night",
+                "quote": "Pets are not allowed, except registered service animals",
+                "right": false
+              },
+              {
+                "text": "Any house-trained pet, if you pay an extra cleaning fee",
+                "quote": "Pets are not allowed, except registered service animals",
+                "right": false
+              },
+              {
+                "text": "A registered service animal, if you show its documents at check-in",
+                "quote": "with documentation sent before arrival",
+                "right": false
+              },
+              {
+                "text": "A registered service animal, if you send its documents before arrival",
+                "quote": "except registered service animals with documentation sent before arrival",
+                "right": true
+              }
+            ],
+            "section": "Smoking and pets",
+            "everyone": false,
+            "question": "You would like to bring an animal along. Which one can stay with you?",
+            "sentences": [
+              "Pets are not allowed, except registered service animals with documentation sent before arrival."
+            ],
+            "consequences": [
+              "none"
+            ]
+          }
+        }
+      ]
+    },
+    "provenance": "Claude questions checked against the full rules page by code and Jev.",
+    "recordedAt": "2026-12-29T10:31:10.672Z",
+    "settingsSnapshot": {
+      "maxPoints": 4,
+      "selection": {
+        "requiredTopics": [
+          "parking",
+          "noise",
+          "check-in",
+          "deposits"
+        ],
+        "costlyConsequences": [
+          "money",
+          "towing",
+          "losing-stay",
+          "lockout"
+        ]
+      },
+      "generation": {
+        "maxTokens": 16000,
+        "dailyLimit": 3,
+        "gatewayUrl": "https://ai-gateway.vercel.sh/typesafe",
+        "judgeModel": "typesafe-ai/jev-1.16.0",
+        "priceSource": "https://www.anthropic.com/claude/opus",
+        "refillExtra": 3,
+        "writerModel": "claude-opus-5-6",
+        "leaseGraceMs": 15000,
+        "writerEffort": "medium",
+        "judgeAttempts": 2,
+        "topicPatterns": {
+          "noise": [
+            "\\b(noise|quiet|parties|party)\\b"
+          ],
+          "parking": [
+            "\\b(parking|garage|vehicles?)\\b"
+          ],
+          "check-in": [
+            "\\b(check.in|keys|door code|concierge)\\b"
+          ],
+          "deposits": [
+            "\\b(deposit|damage|refundable)\\b"
+          ]
+        },
+        "candidateCount": 10,
+        "judgeTimeoutMs": 6000,
+        "totalTimeoutMs": 240000,
+        "writerAttempts": 2,
+        "sourceTimeoutMs": 6000,
+        "writerTimeoutMs": 140000,
+        "consequenceCosts": {
+          "none": 0,
+          "money": 1,
+          "towing": 2,
+          "lockout": 3,
+          "losing-stay": 4
+        },
+        "judgeConcurrency": 4,
+        "sourceLimitBytes": 131072,
+        "relationThreshold": 0.8,
+        "refillConsequences": [
+          "losing-stay",
+          "lockout",
+          "towing"
+        ],
+        "beforeArrivalThreshold": 0.5,
+        "writerInputUsdPerMillion": 4,
+        "writerOutputUsdPerMillion": 20
+      },
+      "weightRatio": 1.1,
+      "maxQuestions": 8,
+      "minQuestions": 5,
+      "maxCorrectOptions": 2,
+      "hostedDailyQuizLimit": 10
+    }
+  },
+  {
+    "id": "pine-court-live-f8f286e8-055b-4051-9803-ecfc07575c68",
+    "weights": [
+      1,
+      1.1,
+      1.2100000000000002,
+      1.3310000000000004,
+      1.4641000000000004,
+      1.6105100000000006,
+      1.7715610000000008,
+      1.9487171000000012
+    ],
+    "questions": [
+      {
+        "id": "id-for-every-adult",
+        "prompt": "You're checking in with two other adults on your reservation. Whose ID is needed?",
+        "quotes": [
+          "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
+        ],
+        "ruleId": "no-self-check-in",
+        "topics": [
+          "check-in"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "The ID of any one adult in your group",
+            "quote": "checks an ID for every adult on the reservation"
+          },
+          {
+            "id": "b",
+            "text": "The ID of every adult on the reservation",
+            "quote": "checks an ID for every adult on the reservation"
+          },
+          {
+            "id": "c",
+            "text": "Nobody's ID, if your stay is already paid for",
+            "quote": "checks an ID for every adult on the reservation"
+          },
+          {
+            "id": "d",
+            "text": "Only the ID of the person who booked",
+            "quote": "checks an ID for every adult on the reservation"
+          }
+        ],
+        "section": "Arrival",
+        "everyone": true,
+        "condition": "When you check in",
+        "consequences": [
+          "none"
+        ],
+        "beforeArrival": true,
+        "correctOptionIds": [
+          "b"
+        ]
+      },
+      {
+        "id": "second-car",
+        "prompt": "You and your friends are coming in two cars. What applies to the second one?",
+        "quotes": [
+          "Each unit includes **one free parking space**, numbered to match the unit, in the outdoor lot.",
+          "A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city.",
+          "Do not park in a resident's numbered space even for a minute."
+        ],
+        "ruleId": "second-car-permit",
+        "topics": [
+          "parking"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "It parks for free in any open space",
+            "quote": "A second car costs **$12 per night**"
+          },
+          {
+            "id": "b",
+            "text": "It costs $12 per night, and you don't need a permit",
+            "quote": "A second car costs **$12 per night** and needs a permit from the concierge"
+          },
+          {
+            "id": "c",
+            "text": "It costs $12 for the whole stay, with a permit",
+            "quote": "A second car costs **$12 per night**"
+          },
+          {
+            "id": "d",
+            "text": "It costs $12 per night and needs a concierge permit",
+            "quote": "A second car costs **$12 per night** and needs a permit from the concierge"
+          }
+        ],
+        "section": "Cars",
+        "everyone": false,
+        "condition": "If you are bringing a second car",
+        "consequences": [
+          "money"
+        ],
+        "beforeArrival": true,
+        "correctOptionIds": [
+          "d"
+        ]
+      },
+      {
+        "id": "dogs-and-other-pets",
+        "prompt": "You'd like to travel with a pet. Which plan works?",
+        "quotes": [
+          "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours.",
+          "Cats and other animals are not allowed."
+        ],
+        "ruleId": "dog-policy",
+        "topics": [
+          "other"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "One cat, for $30 per stay",
+            "quote": "Cats and other animals are not allowed"
+          },
+          {
+            "id": "b",
+            "text": "Two dogs up to 15 kg each, for $30 per stay",
+            "quote": "maximum one per unit"
+          },
+          {
+            "id": "c",
+            "text": "One dog of any size, for $30 per stay",
+            "quote": "Dogs up to **15 kg** are welcome"
+          },
+          {
+            "id": "d",
+            "text": "One dog up to 15 kg, for $30 per stay",
+            "quote": "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit"
+          }
+        ],
+        "section": "Pets",
+        "everyone": false,
+        "condition": "If you are bringing a pet",
+        "consequences": [
+          "money"
+        ],
+        "beforeArrival": true,
+        "correctOptionIds": [
+          "d"
+        ]
+      },
+      {
+        "id": "damage-charges",
+        "prompt": "You break a lamp, and it's found at check-out. What happens?",
+        "quotes": [
+          "We do not hold a deposit.",
+          "Instead, damage found at check-out is charged to the card on file, with photos sent to you within **48 hours**.",
+          "Normal wear is never charged."
+        ],
+        "ruleId": "damage-policy",
+        "topics": [
+          "deposits"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "The cost comes out of the deposit you paid",
+            "quote": "We do not hold a deposit"
+          },
+          {
+            "id": "b",
+            "text": "You pay the concierge in cash before you leave",
+            "quote": "damage found at check-out is charged to the card on file"
+          },
+          {
+            "id": "c",
+            "text": "The cost is charged to your card on file",
+            "quote": "damage found at check-out is charged to the card on file"
+          },
+          {
+            "id": "d",
+            "text": "You get photos of the damage within 48 hours",
+            "quote": "with photos sent to you within **48 hours**"
+          }
+        ],
+        "section": "Money",
+        "everyone": false,
+        "condition": "If something gets damaged",
+        "consequences": [
+          "money"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "c",
+          "d"
+        ]
+      },
+      {
+        "id": "arrival-window",
+        "prompt": "You're planning your arrival day. When and how can you get your keys?",
+        "quotes": [
+          "Check-in is from **3:00 PM**.",
+          "If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM.",
+          "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
+        ],
+        "ruleId": "arrival-window",
+        "topics": [
+          "check-in"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "From 3:00 PM to 11:00 PM, from the concierge",
+            "quote": "Check-in is from **3:00 PM**. If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM"
+          },
+          {
+            "id": "b",
+            "text": "Any time after 3:00 PM, from a lockbox",
+            "quote": "There is no self check-in"
+          },
+          {
+            "id": "c",
+            "text": "From 1:00 PM to 11:00 PM, from the concierge",
+            "quote": "Check-in is from **3:00 PM**"
+          },
+          {
+            "id": "d",
+            "text": "Any time after 3:00 PM, from a 24-hour concierge",
+            "quote": "the concierge, who is on site from 7:00 AM to 11:00 PM"
+          }
+        ],
+        "section": "Arrival",
+        "everyone": true,
+        "condition": "When you plan your arrival",
+        "consequences": [
+          "lockout"
+        ],
+        "beforeArrival": true,
+        "correctOptionIds": [
+          "a"
+        ]
+      },
+      {
+        "id": "late-night-lockout",
+        "prompt": "You lock yourself out at 11:30 PM. What happens next?",
+        "quotes": [
+          "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem.",
+          "Lockouts after 11:00 PM cost **$80**."
+        ],
+        "ruleId": "late-night-lockout",
+        "topics": [
+          "other"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "You call the emergency number and pay $80",
+            "quote": "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem. Lockouts after 11:00 PM cost **$80**"
+          },
+          {
+            "id": "b",
+            "text": "You call the emergency number and get in for free",
+            "quote": "Lockouts after 11:00 PM cost **$80**"
+          },
+          {
+            "id": "c",
+            "text": "You have to wait outside until 7:00 AM",
+            "quote": "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout"
+          },
+          {
+            "id": "d",
+            "text": "You go to the concierge desk, which is open all night",
+            "quote": "the concierge, who is on site from 7:00 AM to 11:00 PM"
+          }
+        ],
+        "section": "Help",
+        "everyone": false,
+        "condition": "If you lock yourself out at night",
+        "consequences": [
+          "lockout",
+          "money"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "a"
+        ]
+      },
+      {
+        "id": "quiet-hours",
+        "prompt": "You're playing music in the unit in the evening. What applies?",
+        "quotes": [
+          "Quiet hours are **9:00 PM to 7:00 AM**.",
+          "Residents report noise directly to the concierge, and the first complaint is a written warning.",
+          "The second ends the stay."
+        ],
+        "ruleId": "quiet-hours",
+        "topics": [
+          "noise"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "Quiet hours start at 10:00 PM",
+            "quote": "Quiet hours are **9:00 PM to 7:00 AM**"
+          },
+          {
+            "id": "b",
+            "text": "A second noise complaint gets you a written warning",
+            "quote": "the first complaint is a written warning. The second ends the stay."
+          },
+          {
+            "id": "c",
+            "text": "Quiet hours start at 9:00 PM",
+            "quote": "Quiet hours are **9:00 PM to 7:00 AM**"
+          },
+          {
+            "id": "d",
+            "text": "A second noise complaint ends your stay",
+            "quote": "the first complaint is a written warning. The second ends the stay."
+          }
+        ],
+        "section": "Quiet",
+        "everyone": false,
+        "condition": "During your stay",
+        "consequences": [
+          "losing-stay"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "c",
+          "d"
+        ]
+      },
+      {
+        "id": "smoking-area",
+        "prompt": "You'd like to have a cigarette on the balcony. What applies?",
+        "quotes": [
+          "Smoking is allowed only in the marked area behind the parking lot.",
+          "Smoking in a unit, on a balcony or by the pool costs a **$250** cleaning fee and may end the stay."
+        ],
+        "ruleId": "smoking-area",
+        "topics": [
+          "other"
+        ],
+        "options": [
+          {
+            "id": "a",
+            "text": "It may end your stay",
+            "quote": "on a balcony or by the pool costs a **$250** cleaning fee and may end the stay"
+          },
+          {
+            "id": "b",
+            "text": "It's fine until quiet hours start at 9:00 PM",
+            "quote": "Smoking in a unit, on a balcony or by the pool costs a **$250** cleaning fee"
+          },
+          {
+            "id": "c",
+            "text": "It costs you a $250 cleaning fee",
+            "quote": "on a balcony or by the pool costs a **$250** cleaning fee"
+          },
+          {
+            "id": "d",
+            "text": "It's fine if you keep the door closed",
+            "quote": "Smoking is allowed only in the marked area behind the parking lot."
+          }
+        ],
+        "section": "Smoking",
+        "everyone": false,
+        "condition": "If you smoke",
+        "consequences": [
+          "money",
+          "losing-stay"
+        ],
+        "beforeArrival": false,
+        "correctOptionIds": [
+          "a",
+          "c"
+        ]
+      }
+    ],
+    "rulesHash": "804d2d5dce5b30e8323a711d96c5f432978a62183e8bfbb237d3a194ddc76996",
+    "rulesText": "# Pine Court Residences — Guest Guide and Rules\nPine Court is a family building with long-term residents. Our guests share the hallways, the pool and the parking lot with people who live here all year, so the rules are stricter than in a hotel.\n## Arrival\nCheck-in is from **3:00 PM**. If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM. There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys.\nCheck-out is at **10:00 AM**. Leave both keys on the kitchen counter and pull the door closed. A missing key costs **$60** and forces a lock change.\n## Who can stay\nOnly the people named on the reservation may sleep in the unit. Guests under 18 must be accompanied by an adult on the reservation. Visitors may come until **9:00 PM** and must sign in at the concierge desk.\n## Quiet\nQuiet hours are **9:00 PM to 7:00 AM**. The floors are wood, so please no hard shoes indoors after 9:00 PM. Residents report noise directly to the concierge, and the first complaint is a written warning. The second ends the stay.\n## Pool\nThe pool is open **8:00 AM to 8:00 PM**. Children under 12 must be with an adult. No glass near the pool. Towels are in the unit; pool towels are not provided. The pool is closed on Mondays for cleaning.\n## Cars\nEach unit includes **one free parking space**, numbered to match the unit, in the outdoor lot. A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city. Do not park in a resident's numbered space even for a minute. There is no garage, so height is not a problem, but trailers and campers are not allowed.\n## Pets\nDogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours. Cats and other animals are not allowed.\n## Smoking\nSmoking is allowed only in the marked area behind the parking lot. Smoking in a unit, on a balcony or by the pool costs a **$250** cleaning fee and may end the stay.\n## Money\nWe do not hold a deposit. Instead, damage found at check-out is charged to the card on file, with photos sent to you within **48 hours**. Normal wear is never charged.\nLate check-out is not available Sunday to Thursday. On Friday and Saturday it can be booked until **1:00 PM** for **$50**, subject to the next arrival.\n## Kitchen and laundry\nThe unit has a full kitchen. The shared laundry room on the ground floor takes the building app, not coins; the concierge sets it up for you at check-in. Laundry closes at **10:00 PM**.\n## Waste\nSorting is mandatory in this city. Three bins are under the sink: general, organic, recyclables. Bags go to the shed by the parking lot, never to the hallway. Bulky items cannot be left anywhere on the property.\n## Help\nThe concierge desk is your first call for anything during opening hours. After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem. Lockouts after 11:00 PM cost **$80**.\n",
+    "buildingId": "pine-court",
+    "generation": {
+      "cost": {
+        "kind": "contains-estimates",
+        "complete": true,
+        "knownUsd": 0.17369085099999995
+      },
+      "calls": [
+        {
+          "model": "claude-opus-5-6",
+          "usage": {
+            "costUsd": 0.172552,
+            "costKind": "estimate",
+            "inputTokens": 3163,
+            "outputTokens": 7995
+          },
+          "attempt": 1,
+          "service": "writer",
+          "stopReason": "end_turn"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025515,
+            "costKind": "reported",
+            "inputTokens": 1215,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025494,
+            "costKind": "reported",
+            "inputTokens": 1214,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025641,
+            "costKind": "reported",
+            "inputTokens": 1221,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025578,
+            "costKind": "reported",
+            "inputTokens": 1218,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025515,
+            "costKind": "reported",
+            "inputTokens": 1215,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025578,
+            "costKind": "reported",
+            "inputTokens": 1218,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025536,
+            "costKind": "reported",
+            "inputTokens": 1216,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025788,
+            "costKind": "reported",
+            "inputTokens": 1228,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025662,
+            "costKind": "reported",
+            "inputTokens": 1222,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025599,
+            "costKind": "reported",
+            "inputTokens": 1219,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025452,
+            "costKind": "reported",
+            "inputTokens": 1212,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025788,
+            "costKind": "reported",
+            "inputTokens": 1228,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002562,
+            "costKind": "reported",
+            "inputTokens": 1220,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002541,
+            "costKind": "reported",
+            "inputTokens": 1210,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025746,
+            "costKind": "reported",
+            "inputTokens": 1226,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025494,
+            "costKind": "reported",
+            "inputTokens": 1214,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011445,
+            "costKind": "reported",
+            "inputTokens": 545,
+            "outputTokens": 75
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011739,
+            "costKind": "reported",
+            "inputTokens": 559,
+            "outputTokens": 73
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000012243,
+            "costKind": "reported",
+            "inputTokens": 583,
+            "outputTokens": 74
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011466,
+            "costKind": "reported",
+            "inputTokens": 546,
+            "outputTokens": 75
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025536,
+            "costKind": "reported",
+            "inputTokens": 1216,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002562,
+            "costKind": "reported",
+            "inputTokens": 1220,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025536,
+            "costKind": "reported",
+            "inputTokens": 1216,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025557,
+            "costKind": "reported",
+            "inputTokens": 1217,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025578,
+            "costKind": "reported",
+            "inputTokens": 1218,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025641,
+            "costKind": "reported",
+            "inputTokens": 1221,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025599,
+            "costKind": "reported",
+            "inputTokens": 1219,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025536,
+            "costKind": "reported",
+            "inputTokens": 1216,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025536,
+            "costKind": "reported",
+            "inputTokens": 1216,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00002562,
+            "costKind": "reported",
+            "inputTokens": 1220,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025578,
+            "costKind": "reported",
+            "inputTokens": 1218,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025683,
+            "costKind": "reported",
+            "inputTokens": 1223,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025578,
+            "costKind": "reported",
+            "inputTokens": 1218,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025557,
+            "costKind": "reported",
+            "inputTokens": 1217,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025473,
+            "costKind": "reported",
+            "inputTokens": 1213,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025662,
+            "costKind": "reported",
+            "inputTokens": 1222,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011403,
+            "costKind": "reported",
+            "inputTokens": 543,
+            "outputTokens": 73
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011214,
+            "costKind": "reported",
+            "inputTokens": 534,
+            "outputTokens": 74
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011697,
+            "costKind": "reported",
+            "inputTokens": 557,
+            "outputTokens": 73
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.00001197,
+            "costKind": "reported",
+            "inputTokens": 570,
+            "outputTokens": 73
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025557,
+            "costKind": "reported",
+            "inputTokens": 1217,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025662,
+            "costKind": "reported",
+            "inputTokens": 1222,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025683,
+            "costKind": "reported",
+            "inputTokens": 1223,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025494,
+            "costKind": "reported",
+            "inputTokens": 1214,
+            "outputTokens": 44
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025557,
+            "costKind": "reported",
+            "inputTokens": 1217,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025536,
+            "costKind": "reported",
+            "inputTokens": 1216,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025599,
+            "costKind": "reported",
+            "inputTokens": 1219,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000025578,
+            "costKind": "reported",
+            "inputTokens": 1218,
+            "outputTokens": 46
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011298,
+            "costKind": "reported",
+            "inputTokens": 538,
+            "outputTokens": 75
+          },
+          "attempt": 1,
+          "service": "judge"
+        },
+        {
+          "model": "typesafe-ai/jev-1.16.0",
+          "usage": {
+            "costUsd": 0.000011004,
+            "costKind": "reported",
+            "inputTokens": 524,
+            "outputTokens": 73
+          },
+          "attempt": 1,
+          "service": "judge"
+        }
+      ],
+      "checked": [
+        {
+          "kind": "checked",
+          "question": {
+            "id": "quiet-hours",
+            "prompt": "You're playing music in the unit in the evening. What applies?",
+            "quotes": [
+              "Quiet hours are **9:00 PM to 7:00 AM**.",
+              "Residents report noise directly to the concierge, and the first complaint is a written warning.",
+              "The second ends the stay."
+            ],
+            "ruleId": "quiet-hours",
+            "topics": [
+              "noise"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "Quiet hours start at 10:00 PM",
+                "quote": "Quiet hours are **9:00 PM to 7:00 AM**"
+              },
+              {
+                "id": "b",
+                "text": "A second noise complaint gets you a written warning",
+                "quote": "the first complaint is a written warning. The second ends the stay."
+              },
+              {
+                "id": "c",
+                "text": "Quiet hours start at 9:00 PM",
+                "quote": "Quiet hours are **9:00 PM to 7:00 AM**"
+              },
+              {
+                "id": "d",
+                "text": "A second noise complaint ends your stay",
+                "quote": "the first complaint is a written warning. The second ends the stay."
+              }
+            ],
+            "section": "Quiet",
+            "everyone": false,
+            "condition": "During your stay",
+            "consequences": [
+              "losing-stay"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "c",
+              "d"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025515,
+                "costKind": "reported",
+                "inputTokens": 1215,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025536,
+                "costKind": "reported",
+                "inputTokens": 1216,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025452,
+                "costKind": "reported",
+                "inputTokens": 1212,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025494,
+                "costKind": "reported",
+                "inputTokens": 1214,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "quiet-hours",
+            "topics": [
+              "noise"
+            ],
+            "applies": "During your stay",
+            "options": [
+              {
+                "text": "Quiet hours start at 9:00 PM",
+                "quote": "Quiet hours are **9:00 PM to 7:00 AM**",
+                "right": true
+              },
+              {
+                "text": "Quiet hours start at 10:00 PM",
+                "quote": "Quiet hours are **9:00 PM to 7:00 AM**",
+                "right": false
+              },
+              {
+                "text": "A second noise complaint ends your stay",
+                "quote": "the first complaint is a written warning. The second ends the stay.",
+                "right": true
+              },
+              {
+                "text": "A second noise complaint gets you a written warning",
+                "quote": "the first complaint is a written warning. The second ends the stay.",
+                "right": false
+              }
+            ],
+            "section": "Quiet",
+            "everyone": false,
+            "question": "You're playing music in the unit in the evening. What applies?",
+            "sentences": [
+              "Quiet hours are **9:00 PM to 7:00 AM**.",
+              "Residents report noise directly to the concierge, and the first complaint is a written warning.",
+              "The second ends the stay."
+            ],
+            "consequences": [
+              "losing-stay"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011466,
+              "costKind": "reported",
+              "inputTokens": 546,
+              "outputTokens": 75
+            },
+            "choice": "behaviour",
+            "confidence": 1,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 1,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "smoking-area",
+            "prompt": "You'd like to have a cigarette on the balcony. What applies?",
+            "quotes": [
+              "Smoking is allowed only in the marked area behind the parking lot.",
+              "Smoking in a unit, on a balcony or by the pool costs a **$250** cleaning fee and may end the stay."
+            ],
+            "ruleId": "smoking-area",
+            "topics": [
+              "other"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "It may end your stay",
+                "quote": "on a balcony or by the pool costs a **$250** cleaning fee and may end the stay"
+              },
+              {
+                "id": "b",
+                "text": "It's fine until quiet hours start at 9:00 PM",
+                "quote": "Smoking in a unit, on a balcony or by the pool costs a **$250** cleaning fee"
+              },
+              {
+                "id": "c",
+                "text": "It costs you a $250 cleaning fee",
+                "quote": "on a balcony or by the pool costs a **$250** cleaning fee"
+              },
+              {
+                "id": "d",
+                "text": "It's fine if you keep the door closed",
+                "quote": "Smoking is allowed only in the marked area behind the parking lot."
+              }
+            ],
+            "section": "Smoking",
+            "everyone": false,
+            "condition": "If you smoke",
+            "consequences": [
+              "money",
+              "losing-stay"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "a",
+              "c"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025494,
+                "costKind": "reported",
+                "inputTokens": 1214,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025515,
+                "costKind": "reported",
+                "inputTokens": 1215,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025599,
+                "costKind": "reported",
+                "inputTokens": 1219,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002541,
+                "costKind": "reported",
+                "inputTokens": 1210,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "smoking-area",
+            "topics": [
+              "other"
+            ],
+            "applies": "If you smoke",
+            "options": [
+              {
+                "text": "It's fine if you keep the door closed",
+                "quote": "Smoking is allowed only in the marked area behind the parking lot.",
+                "right": false
+              },
+              {
+                "text": "It costs you a $250 cleaning fee",
+                "quote": "on a balcony or by the pool costs a **$250** cleaning fee",
+                "right": true
+              },
+              {
+                "text": "It's fine until quiet hours start at 9:00 PM",
+                "quote": "Smoking in a unit, on a balcony or by the pool costs a **$250** cleaning fee",
+                "right": false
+              },
+              {
+                "text": "It may end your stay",
+                "quote": "on a balcony or by the pool costs a **$250** cleaning fee and may end the stay",
+                "right": true
+              }
+            ],
+            "section": "Smoking",
+            "everyone": false,
+            "question": "You'd like to have a cigarette on the balcony. What applies?",
+            "sentences": [
+              "Smoking is allowed only in the marked area behind the parking lot.",
+              "Smoking in a unit, on a balcony or by the pool costs a **$250** cleaning fee and may end the stay."
+            ],
+            "consequences": [
+              "money",
+              "losing-stay"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011445,
+              "costKind": "reported",
+              "inputTokens": 545,
+              "outputTokens": 75
+            },
+            "choice": "behaviour",
+            "confidence": 0.92,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 0.07,
+              "leaving": 0,
+              "behaviour": 0.93,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "arrival-window",
+            "prompt": "You're planning your arrival day. When and how can you get your keys?",
+            "quotes": [
+              "Check-in is from **3:00 PM**.",
+              "If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM.",
+              "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
+            ],
+            "ruleId": "arrival-window",
+            "topics": [
+              "check-in"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "From 3:00 PM to 11:00 PM, from the concierge",
+                "quote": "Check-in is from **3:00 PM**. If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM"
+              },
+              {
+                "id": "b",
+                "text": "Any time after 3:00 PM, from a lockbox",
+                "quote": "There is no self check-in"
+              },
+              {
+                "id": "c",
+                "text": "From 1:00 PM to 11:00 PM, from the concierge",
+                "quote": "Check-in is from **3:00 PM**"
+              },
+              {
+                "id": "d",
+                "text": "Any time after 3:00 PM, from a 24-hour concierge",
+                "quote": "the concierge, who is on site from 7:00 AM to 11:00 PM"
+              }
+            ],
+            "section": "Arrival",
+            "everyone": true,
+            "condition": "When you plan your arrival",
+            "consequences": [
+              "lockout"
+            ],
+            "beforeArrival": true,
+            "correctOptionIds": [
+              "a"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025641,
+                "costKind": "reported",
+                "inputTokens": 1221,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025788,
+                "costKind": "reported",
+                "inputTokens": 1228,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 0.98,
+              "probabilities": {
+                "supports": 0.01,
+                "contradicts": 0.99,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025788,
+                "costKind": "reported",
+                "inputTokens": 1228,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 0.97,
+              "probabilities": {
+                "supports": 0.98,
+                "contradicts": 0.01,
+                "says_nothing": 0.01
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025746,
+                "costKind": "reported",
+                "inputTokens": 1226,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "arrival-window",
+            "topics": [
+              "check-in"
+            ],
+            "applies": "When you plan your arrival",
+            "options": [
+              {
+                "text": "Any time after 3:00 PM, from a lockbox",
+                "quote": "There is no self check-in",
+                "right": false
+              },
+              {
+                "text": "From 1:00 PM to 11:00 PM, from the concierge",
+                "quote": "Check-in is from **3:00 PM**",
+                "right": false
+              },
+              {
+                "text": "From 3:00 PM to 11:00 PM, from the concierge",
+                "quote": "Check-in is from **3:00 PM**. If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM",
+                "right": true
+              },
+              {
+                "text": "Any time after 3:00 PM, from a 24-hour concierge",
+                "quote": "the concierge, who is on site from 7:00 AM to 11:00 PM",
+                "right": false
+              }
+            ],
+            "section": "Arrival",
+            "everyone": true,
+            "question": "You're planning your arrival day. When and how can you get your keys?",
+            "sentences": [
+              "Check-in is from **3:00 PM**.",
+              "If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM.",
+              "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
+            ],
+            "consequences": [
+              "lockout"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000012243,
+              "costKind": "reported",
+              "inputTokens": 583,
+              "outputTokens": 74
+            },
+            "choice": "let_in",
+            "confidence": 0.81,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0.84,
+              "arrange": 0,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 0,
+              "arrival_facts": 0.16
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "late-night-lockout",
+            "prompt": "You lock yourself out at 11:30 PM. What happens next?",
+            "quotes": [
+              "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem.",
+              "Lockouts after 11:00 PM cost **$80**."
+            ],
+            "ruleId": "late-night-lockout",
+            "topics": [
+              "other"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "You call the emergency number and pay $80",
+                "quote": "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem. Lockouts after 11:00 PM cost **$80**"
+              },
+              {
+                "id": "b",
+                "text": "You call the emergency number and get in for free",
+                "quote": "Lockouts after 11:00 PM cost **$80**"
+              },
+              {
+                "id": "c",
+                "text": "You have to wait outside until 7:00 AM",
+                "quote": "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout"
+              },
+              {
+                "id": "d",
+                "text": "You go to the concierge desk, which is open all night",
+                "quote": "the concierge, who is on site from 7:00 AM to 11:00 PM"
+              }
+            ],
+            "section": "Help",
+            "everyone": false,
+            "condition": "If you lock yourself out at night",
+            "consequences": [
+              "lockout",
+              "money"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "a"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025578,
+                "costKind": "reported",
+                "inputTokens": 1218,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025578,
+                "costKind": "reported",
+                "inputTokens": 1218,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025662,
+                "costKind": "reported",
+                "inputTokens": 1222,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002562,
+                "costKind": "reported",
+                "inputTokens": 1220,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 0.94,
+              "probabilities": {
+                "supports": 0.01,
+                "contradicts": 0.96,
+                "says_nothing": 0.03
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "late-night-lockout",
+            "topics": [
+              "other"
+            ],
+            "applies": "If you lock yourself out at night",
+            "options": [
+              {
+                "text": "You call the emergency number and pay $80",
+                "quote": "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem. Lockouts after 11:00 PM cost **$80**",
+                "right": true
+              },
+              {
+                "text": "You call the emergency number and get in for free",
+                "quote": "Lockouts after 11:00 PM cost **$80**",
+                "right": false
+              },
+              {
+                "text": "You go to the concierge desk, which is open all night",
+                "quote": "the concierge, who is on site from 7:00 AM to 11:00 PM",
+                "right": false
+              },
+              {
+                "text": "You have to wait outside until 7:00 AM",
+                "quote": "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout",
+                "right": false
+              }
+            ],
+            "section": "Help",
+            "everyone": false,
+            "question": "You lock yourself out at 11:30 PM. What happens next?",
+            "sentences": [
+              "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem.",
+              "Lockouts after 11:00 PM cost **$80**."
+            ],
+            "consequences": [
+              "lockout",
+              "money"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011739,
+              "costKind": "reported",
+              "inputTokens": 559,
+              "outputTokens": 73
+            },
+            "choice": "charges",
+            "confidence": 0.59,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0.27,
+              "arrange": 0,
+              "charges": 0.65,
+              "leaving": 0,
+              "behaviour": 0.07,
+              "arrival_facts": 0.01
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "second-car",
+            "prompt": "You and your friends are coming in two cars. What applies to the second one?",
+            "quotes": [
+              "Each unit includes **one free parking space**, numbered to match the unit, in the outdoor lot.",
+              "A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city.",
+              "Do not park in a resident's numbered space even for a minute."
+            ],
+            "ruleId": "second-car-permit",
+            "topics": [
+              "parking"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "It parks for free in any open space",
+                "quote": "A second car costs **$12 per night**"
+              },
+              {
+                "id": "b",
+                "text": "It costs $12 per night, and you don't need a permit",
+                "quote": "A second car costs **$12 per night** and needs a permit from the concierge"
+              },
+              {
+                "id": "c",
+                "text": "It costs $12 for the whole stay, with a permit",
+                "quote": "A second car costs **$12 per night**"
+              },
+              {
+                "id": "d",
+                "text": "It costs $12 per night and needs a concierge permit",
+                "quote": "A second car costs **$12 per night** and needs a permit from the concierge"
+              }
+            ],
+            "section": "Cars",
+            "everyone": false,
+            "condition": "If you are bringing a second car",
+            "consequences": [
+              "money"
+            ],
+            "beforeArrival": true,
+            "correctOptionIds": [
+              "d"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025536,
+                "costKind": "reported",
+                "inputTokens": 1216,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025641,
+                "costKind": "reported",
+                "inputTokens": 1221,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 0.98,
+              "probabilities": {
+                "supports": 0.01,
+                "contradicts": 0.99,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025683,
+                "costKind": "reported",
+                "inputTokens": 1223,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025662,
+                "costKind": "reported",
+                "inputTokens": 1222,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "second-car",
+            "topics": [
+              "parking"
+            ],
+            "applies": "If you are bringing a second car",
+            "options": [
+              {
+                "text": "It parks for free in any open space",
+                "quote": "A second car costs **$12 per night**",
+                "right": false
+              },
+              {
+                "text": "It costs $12 for the whole stay, with a permit",
+                "quote": "A second car costs **$12 per night**",
+                "right": false
+              },
+              {
+                "text": "It costs $12 per night, and you don't need a permit",
+                "quote": "A second car costs **$12 per night** and needs a permit from the concierge",
+                "right": false
+              },
+              {
+                "text": "It costs $12 per night and needs a concierge permit",
+                "quote": "A second car costs **$12 per night** and needs a permit from the concierge",
+                "right": true
+              }
+            ],
+            "section": "Cars",
+            "everyone": false,
+            "question": "You and your friends are coming in two cars. What applies to the second one?",
+            "sentences": [
+              "Each unit includes **one free parking space**, numbered to match the unit, in the outdoor lot.",
+              "A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city.",
+              "Do not park in a resident's numbered space even for a minute."
+            ],
+            "consequences": [
+              "money"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.00001197,
+              "costKind": "reported",
+              "inputTokens": 570,
+              "outputTokens": 73
+            },
+            "choice": "bring",
+            "confidence": 0.46,
+            "probabilities": {
+              "bring": 0.54,
+              "let_in": 0,
+              "arrange": 0.27,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 0.19,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "dogs-and-other-pets",
+            "prompt": "You'd like to travel with a pet. Which plan works?",
+            "quotes": [
+              "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours.",
+              "Cats and other animals are not allowed."
+            ],
+            "ruleId": "dog-policy",
+            "topics": [
+              "other"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "One cat, for $30 per stay",
+                "quote": "Cats and other animals are not allowed"
+              },
+              {
+                "id": "b",
+                "text": "Two dogs up to 15 kg each, for $30 per stay",
+                "quote": "maximum one per unit"
+              },
+              {
+                "id": "c",
+                "text": "One dog of any size, for $30 per stay",
+                "quote": "Dogs up to **15 kg** are welcome"
+              },
+              {
+                "id": "d",
+                "text": "One dog up to 15 kg, for $30 per stay",
+                "quote": "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit"
+              }
+            ],
+            "section": "Pets",
+            "everyone": false,
+            "condition": "If you are bringing a pet",
+            "consequences": [
+              "money"
+            ],
+            "beforeArrival": true,
+            "correctOptionIds": [
+              "d"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002562,
+                "costKind": "reported",
+                "inputTokens": 1220,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025599,
+                "costKind": "reported",
+                "inputTokens": 1219,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025536,
+                "costKind": "reported",
+                "inputTokens": 1216,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 0.98,
+              "probabilities": {
+                "supports": 0.01,
+                "contradicts": 0.99,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025473,
+                "costKind": "reported",
+                "inputTokens": 1213,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "dogs-and-other-pets",
+            "topics": [
+              "other"
+            ],
+            "applies": "If you are bringing a pet",
+            "options": [
+              {
+                "text": "Two dogs up to 15 kg each, for $30 per stay",
+                "quote": "maximum one per unit",
+                "right": false
+              },
+              {
+                "text": "One dog up to 15 kg, for $30 per stay",
+                "quote": "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit",
+                "right": true
+              },
+              {
+                "text": "One dog of any size, for $30 per stay",
+                "quote": "Dogs up to **15 kg** are welcome",
+                "right": false
+              },
+              {
+                "text": "One cat, for $30 per stay",
+                "quote": "Cats and other animals are not allowed",
+                "right": false
+              }
+            ],
+            "section": "Pets",
+            "everyone": false,
+            "question": "You'd like to travel with a pet. Which plan works?",
+            "sentences": [
+              "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours.",
+              "Cats and other animals are not allowed."
+            ],
+            "consequences": [
+              "money"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011697,
+              "costKind": "reported",
+              "inputTokens": 557,
+              "outputTokens": 73
+            },
+            "choice": "bring",
+            "confidence": 0.93,
+            "probabilities": {
+              "bring": 0.94,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 0.06,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "damage-charges",
+            "prompt": "You break a lamp, and it's found at check-out. What happens?",
+            "quotes": [
+              "We do not hold a deposit.",
+              "Instead, damage found at check-out is charged to the card on file, with photos sent to you within **48 hours**.",
+              "Normal wear is never charged."
+            ],
+            "ruleId": "damage-policy",
+            "topics": [
+              "deposits"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "The cost comes out of the deposit you paid",
+                "quote": "We do not hold a deposit"
+              },
+              {
+                "id": "b",
+                "text": "You pay the concierge in cash before you leave",
+                "quote": "damage found at check-out is charged to the card on file"
+              },
+              {
+                "id": "c",
+                "text": "The cost is charged to your card on file",
+                "quote": "damage found at check-out is charged to the card on file"
+              },
+              {
+                "id": "d",
+                "text": "You get photos of the damage within 48 hours",
+                "quote": "with photos sent to you within **48 hours**"
+              }
+            ],
+            "section": "Money",
+            "everyone": false,
+            "condition": "If something gets damaged",
+            "consequences": [
+              "money"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "c",
+              "d"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025536,
+                "costKind": "reported",
+                "inputTokens": 1216,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025536,
+                "costKind": "reported",
+                "inputTokens": 1216,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025578,
+                "costKind": "reported",
+                "inputTokens": 1218,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025578,
+                "costKind": "reported",
+                "inputTokens": 1218,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "damage-charges",
+            "topics": [
+              "deposits"
+            ],
+            "applies": "If something gets damaged",
+            "options": [
+              {
+                "text": "The cost comes out of the deposit you paid",
+                "quote": "We do not hold a deposit",
+                "right": false
+              },
+              {
+                "text": "The cost is charged to your card on file",
+                "quote": "damage found at check-out is charged to the card on file",
+                "right": true
+              },
+              {
+                "text": "You get photos of the damage within 48 hours",
+                "quote": "with photos sent to you within **48 hours**",
+                "right": true
+              },
+              {
+                "text": "You pay the concierge in cash before you leave",
+                "quote": "damage found at check-out is charged to the card on file",
+                "right": false
+              }
+            ],
+            "section": "Money",
+            "everyone": false,
+            "question": "You break a lamp, and it's found at check-out. What happens?",
+            "sentences": [
+              "We do not hold a deposit.",
+              "Instead, damage found at check-out is charged to the card on file, with photos sent to you within **48 hours**.",
+              "Normal wear is never charged."
+            ],
+            "consequences": [
+              "money"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011403,
+              "costKind": "reported",
+              "inputTokens": 543,
+              "outputTokens": 73
+            },
+            "choice": "charges",
+            "confidence": 1,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 1,
+              "leaving": 0,
+              "behaviour": 0,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "id-for-every-adult",
+            "prompt": "You're checking in with two other adults on your reservation. Whose ID is needed?",
+            "quotes": [
+              "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
+            ],
+            "ruleId": "no-self-check-in",
+            "topics": [
+              "check-in"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "The ID of any one adult in your group",
+                "quote": "checks an ID for every adult on the reservation"
+              },
+              {
+                "id": "b",
+                "text": "The ID of every adult on the reservation",
+                "quote": "checks an ID for every adult on the reservation"
+              },
+              {
+                "id": "c",
+                "text": "Nobody's ID, if your stay is already paid for",
+                "quote": "checks an ID for every adult on the reservation"
+              },
+              {
+                "id": "d",
+                "text": "Only the ID of the person who booked",
+                "quote": "checks an ID for every adult on the reservation"
+              }
+            ],
+            "section": "Arrival",
+            "everyone": true,
+            "condition": "When you check in",
+            "consequences": [
+              "none"
+            ],
+            "beforeArrival": true,
+            "correctOptionIds": [
+              "b"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025557,
+                "costKind": "reported",
+                "inputTokens": 1217,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025578,
+                "costKind": "reported",
+                "inputTokens": 1218,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.00002562,
+                "costKind": "reported",
+                "inputTokens": 1220,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025557,
+                "costKind": "reported",
+                "inputTokens": 1217,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "id-for-every-adult",
+            "topics": [
+              "check-in"
+            ],
+            "applies": "When you check in",
+            "options": [
+              {
+                "text": "Only the ID of the person who booked",
+                "quote": "checks an ID for every adult on the reservation",
+                "right": false
+              },
+              {
+                "text": "The ID of any one adult in your group",
+                "quote": "checks an ID for every adult on the reservation",
+                "right": false
+              },
+              {
+                "text": "Nobody's ID, if your stay is already paid for",
+                "quote": "checks an ID for every adult on the reservation",
+                "right": false
+              },
+              {
+                "text": "The ID of every adult on the reservation",
+                "quote": "checks an ID for every adult on the reservation",
+                "right": true
+              }
+            ],
+            "section": "Arrival",
+            "everyone": true,
+            "question": "You're checking in with two other adults on your reservation. Whose ID is needed?",
+            "sentences": [
+              "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
+            ],
+            "consequences": [
+              "none"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011214,
+              "costKind": "reported",
+              "inputTokens": 534,
+              "outputTokens": 74
+            },
+            "choice": "let_in",
+            "confidence": 0.7,
+            "probabilities": {
+              "bring": 0,
+              "let_in": 0.74,
+              "arrange": 0,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 0,
+              "arrival_facts": 0.26
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "vehicle-types",
+            "prompt": "You're deciding which vehicle to bring. What can you park in the lot?",
+            "quotes": [
+              "There is no garage, so height is not a problem, but trailers and campers are not allowed."
+            ],
+            "ruleId": "vehicle-types",
+            "topics": [
+              "parking"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "Only a car lower than 6 feet 6 inches",
+                "quote": "height is not a problem"
+              },
+              {
+                "id": "b",
+                "text": "A van with a tall roof box",
+                "quote": "There is no garage, so height is not a problem"
+              },
+              {
+                "id": "c",
+                "text": "A camper, as long as nobody sleeps in it",
+                "quote": "trailers and campers are not allowed"
+              },
+              {
+                "id": "d",
+                "text": "A car with a small trailer in your space",
+                "quote": "trailers and campers are not allowed"
+              }
+            ],
+            "section": "Cars",
+            "everyone": false,
+            "condition": "If you are driving here",
+            "consequences": [
+              "none"
+            ],
+            "beforeArrival": true,
+            "correctOptionIds": [
+              "b"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025557,
+                "costKind": "reported",
+                "inputTokens": 1217,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025494,
+                "costKind": "reported",
+                "inputTokens": 1214,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 0.98,
+              "probabilities": {
+                "supports": 0.99,
+                "contradicts": 0,
+                "says_nothing": 0.01
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025536,
+                "costKind": "reported",
+                "inputTokens": 1216,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025578,
+                "costKind": "reported",
+                "inputTokens": 1218,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 0.98,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 0.99,
+                "says_nothing": 0.01
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "vehicle-types",
+            "topics": [
+              "parking"
+            ],
+            "applies": "If you are driving here",
+            "options": [
+              {
+                "text": "A camper, as long as nobody sleeps in it",
+                "quote": "trailers and campers are not allowed",
+                "right": false
+              },
+              {
+                "text": "A van with a tall roof box",
+                "quote": "There is no garage, so height is not a problem",
+                "right": true
+              },
+              {
+                "text": "A car with a small trailer in your space",
+                "quote": "trailers and campers are not allowed",
+                "right": false
+              },
+              {
+                "text": "Only a car lower than 6 feet 6 inches",
+                "quote": "height is not a problem",
+                "right": false
+              }
+            ],
+            "section": "Cars",
+            "everyone": false,
+            "question": "You're deciding which vehicle to bring. What can you park in the lot?",
+            "sentences": [
+              "There is no garage, so height is not a problem, but trailers and campers are not allowed."
+            ],
+            "consequences": [
+              "none"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011004,
+              "costKind": "reported",
+              "inputTokens": 524,
+              "outputTokens": 73
+            },
+            "choice": "bring",
+            "confidence": 1,
+            "probabilities": {
+              "bring": 1,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 0,
+              "arrival_facts": 0
+            }
+          }
+        },
+        {
+          "kind": "checked",
+          "question": {
+            "id": "visitors-and-overnight-guests",
+            "prompt": "A friend who isn't on your reservation wants to come over. What's allowed?",
+            "quotes": [
+              "Only the people named on the reservation may sleep in the unit.",
+              "Visitors may come until **9:00 PM** and must sign in at the concierge desk."
+            ],
+            "ruleId": "visitors-and-overnight-guests",
+            "topics": [
+              "other"
+            ],
+            "options": [
+              {
+                "id": "a",
+                "text": "They can come straight up to your unit without signing in",
+                "quote": "must sign in at the concierge desk"
+              },
+              {
+                "id": "b",
+                "text": "They can sleep on your couch for one night",
+                "quote": "Only the people named on the reservation may sleep in the unit"
+              },
+              {
+                "id": "c",
+                "text": "They can visit until 9:00 PM if they sign in",
+                "quote": "Visitors may come until **9:00 PM** and must sign in at the concierge desk"
+              },
+              {
+                "id": "d",
+                "text": "They can visit until 11:00 PM if they sign in",
+                "quote": "Visitors may come until **9:00 PM**"
+              }
+            ],
+            "section": "Who can stay",
+            "everyone": false,
+            "condition": "If you are having visitors",
+            "consequences": [
+              "none"
+            ],
+            "beforeArrival": false,
+            "correctOptionIds": [
+              "c"
+            ]
+          },
+          "verdicts": [
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025662,
+                "costKind": "reported",
+                "inputTokens": 1222,
+                "outputTokens": 44
+              },
+              "choice": "supports",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 1,
+                "contradicts": 0,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025683,
+                "costKind": "reported",
+                "inputTokens": 1223,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025557,
+                "costKind": "reported",
+                "inputTokens": 1217,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            },
+            {
+              "type": "choice",
+              "model": "typesafe-ai/jev-1.16.0",
+              "usage": {
+                "costUsd": 0.000025599,
+                "costKind": "reported",
+                "inputTokens": 1219,
+                "outputTokens": 46
+              },
+              "choice": "contradicts",
+              "confidence": 1,
+              "probabilities": {
+                "supports": 0,
+                "contradicts": 1,
+                "says_nothing": 0
+              }
+            }
+          ],
+          "candidate": {
+            "rule": "visitors-and-overnight-guests",
+            "topics": [
+              "other"
+            ],
+            "applies": "If you are having visitors",
+            "options": [
+              {
+                "text": "They can visit until 9:00 PM if they sign in",
+                "quote": "Visitors may come until **9:00 PM** and must sign in at the concierge desk",
+                "right": true
+              },
+              {
+                "text": "They can visit until 11:00 PM if they sign in",
+                "quote": "Visitors may come until **9:00 PM**",
+                "right": false
+              },
+              {
+                "text": "They can sleep on your couch for one night",
+                "quote": "Only the people named on the reservation may sleep in the unit",
+                "right": false
+              },
+              {
+                "text": "They can come straight up to your unit without signing in",
+                "quote": "must sign in at the concierge desk",
+                "right": false
+              }
+            ],
+            "section": "Who can stay",
+            "everyone": false,
+            "question": "A friend who isn't on your reservation wants to come over. What's allowed?",
+            "sentences": [
+              "Only the people named on the reservation may sleep in the unit.",
+              "Visitors may come until **9:00 PM** and must sign in at the concierge desk."
+            ],
+            "consequences": [
+              "none"
+            ]
+          },
+          "arrivalVerdict": {
+            "type": "choice",
+            "model": "typesafe-ai/jev-1.16.0",
+            "usage": {
+              "costUsd": 0.000011298,
+              "costKind": "reported",
+              "inputTokens": 538,
+              "outputTokens": 75
+            },
+            "choice": "behaviour",
+            "confidence": 0.84,
+            "probabilities": {
+              "bring": 0.14,
+              "let_in": 0,
+              "arrange": 0,
+              "charges": 0,
+              "leaving": 0,
+              "behaviour": 0.86,
+              "arrival_facts": 0
+            }
+          }
+        }
+      ],
+      "written": 10,
+      "accepted": 10,
+      "selected": 8,
+      "settings": {
+        "maxPoints": 4,
+        "selection": {
+          "requiredTopics": [
+            "parking",
+            "noise",
+            "check-in",
+            "deposits"
+          ],
+          "costlyConsequences": [
+            "money",
+            "towing",
+            "losing-stay",
+            "lockout"
+          ]
+        },
+        "generation": {
+          "maxTokens": 16000,
+          "dailyLimit": 3,
+          "gatewayUrl": "https://ai-gateway.vercel.sh/typesafe",
+          "judgeModel": "typesafe-ai/jev-1.16.0",
+          "priceSource": "https://www.anthropic.com/claude/opus",
+          "refillExtra": 3,
+          "writerModel": "claude-opus-5-6",
+          "leaseGraceMs": 15000,
+          "writerEffort": "medium",
+          "judgeAttempts": 2,
+          "topicPatterns": {
+            "noise": [
+              "\\b(noise|quiet|parties|party)\\b"
+            ],
+            "parking": [
+              "\\b(parking|garage|vehicles?)\\b"
+            ],
+            "check-in": [
+              "\\b(check.in|keys|door code|concierge)\\b"
+            ],
+            "deposits": [
+              "\\b(deposit|damage|refundable)\\b"
+            ]
+          },
+          "candidateCount": 10,
+          "judgeTimeoutMs": 6000,
+          "totalTimeoutMs": 240000,
+          "writerAttempts": 2,
+          "sourceTimeoutMs": 6000,
+          "writerTimeoutMs": 140000,
+          "consequenceCosts": {
+            "none": 0,
+            "money": 1,
+            "towing": 2,
+            "lockout": 3,
+            "losing-stay": 4
+          },
+          "judgeConcurrency": 4,
+          "sourceLimitBytes": 131072,
+          "relationThreshold": 0.8,
+          "refillConsequences": [
+            "losing-stay",
+            "lockout",
+            "towing"
+          ],
+          "beforeArrivalThreshold": 0.5,
+          "writerInputUsdPerMillion": 4,
+          "writerOutputUsdPerMillion": 20
+        },
+        "weightRatio": 1.1,
+        "maxQuestions": 8,
+        "minQuestions": 5,
+        "maxCorrectOptions": 2,
+        "hostedDailyQuizLimit": 10
+      },
+      "warnings": [],
+      "rulesHash": "804d2d5dce5b30e8323a711d96c5f432978a62183e8bfbb237d3a194ddc76996",
+      "sourceUrl": "http://127.0.0.1:8827/raw-rules/pine-court",
+      "durationMs": 63603,
+      "rejections": []
+    },
+    "provenance": "Claude questions checked against the full rules page by code and Jev.",
+    "recordedAt": "2026-12-29T10:31:15.599Z",
+    "settingsSnapshot": {
+      "maxPoints": 4,
+      "selection": {
+        "requiredTopics": [
+          "parking",
+          "noise",
+          "check-in",
+          "deposits"
+        ],
+        "costlyConsequences": [
+          "money",
+          "towing",
+          "losing-stay",
+          "lockout"
+        ]
+      },
+      "generation": {
+        "maxTokens": 16000,
+        "dailyLimit": 3,
+        "gatewayUrl": "https://ai-gateway.vercel.sh/typesafe",
+        "judgeModel": "typesafe-ai/jev-1.16.0",
+        "priceSource": "https://www.anthropic.com/claude/opus",
+        "refillExtra": 3,
+        "writerModel": "claude-opus-5-6",
+        "leaseGraceMs": 15000,
+        "writerEffort": "medium",
+        "judgeAttempts": 2,
+        "topicPatterns": {
+          "noise": [
+            "\\b(noise|quiet|parties|party)\\b"
+          ],
+          "parking": [
+            "\\b(parking|garage|vehicles?)\\b"
+          ],
+          "check-in": [
+            "\\b(check.in|keys|door code|concierge)\\b"
+          ],
+          "deposits": [
+            "\\b(deposit|damage|refundable)\\b"
+          ]
+        },
+        "candidateCount": 10,
+        "judgeTimeoutMs": 6000,
+        "totalTimeoutMs": 240000,
+        "writerAttempts": 2,
+        "sourceTimeoutMs": 6000,
+        "writerTimeoutMs": 140000,
+        "consequenceCosts": {
+          "none": 0,
+          "money": 1,
+          "towing": 2,
+          "lockout": 3,
+          "losing-stay": 4
+        },
+        "judgeConcurrency": 4,
+        "sourceLimitBytes": 131072,
+        "relationThreshold": 0.8,
+        "refillConsequences": [
+          "losing-stay",
+          "lockout",
+          "towing"
+        ],
+        "beforeArrivalThreshold": 0.5,
+        "writerInputUsdPerMillion": 4,
+        "writerOutputUsdPerMillion": 20
+      },
+      "weightRatio": 1.1,
+      "maxQuestions": 8,
+      "minQuestions": 5,
+      "maxCorrectOptions": 2,
+      "hostedDailyQuizLimit": 10
+    }
+  }
+]

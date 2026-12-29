@@ -208,7 +208,13 @@ button:disabled {opacity:.65;cursor:wait}
 .guest .status {font-size:.84rem; font-weight:680; margin-bottom:.3rem}
 .guest .review, .picks .off strong {color:var(--alarm)}
 .guest .known, .picks strong {color:var(--act)}
+.guest .partly {color:var(--ink)}
+.guest .parts {display:flex; flex-wrap:wrap; column-gap:1.25rem}
+.guest .parts a {display:inline-flex; align-items:center; min-height:2.75rem}
+.guest .house-rules :is(h1,h2,h3,h4,h5,h6) {scroll-margin-top:1rem}
 .guest .contact {font-weight:610; margin-top:1rem}
+.guest .answer + p {margin-top:1rem}
+.guest .answer + .contact {margin-top:1.65rem}
 .guest .answer summary {color:var(--act);min-height:2.75rem; text-decoration:underline;text-underline-offset:.2em}
 .guest .answer:has(details:not([open])) {padding-bottom:.15rem}
 .guest details > p {margin-bottom:.7rem}

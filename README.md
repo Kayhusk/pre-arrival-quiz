@@ -1,12 +1,18 @@
-# Before arrival: recorded quiz PoC
+# Pre-arrival house rules quiz
 
-A guest answers a short house-rules quiz before travelling. The front desk sees what needs arranging before arrival, with a ready message to copy. Other misunderstandings stay visible as information. The score is recorded; it never blocks a booking or check-in.
+A guest answers a short quiz about the house rules before they arrive. The front desk sees who has misunderstood something that matters, early enough to help, with a message ready to copy. The manager sees which rules guests get wrong most. The score is stored and never blocks a stay.
 
-This step runs with recorded, source-checked questions for Harbor Lofts and Pine Court Residences. It makes no AI calls and needs no keys. Use made-up names only.
+**Real:** the app reads any Markdown rules page, Claude writes the questions, code and a second AI check every answer against the page, and nothing unchecked reaches a guest. Scoring is plain, tested code. PostgreSQL online, PGlite on your computer.
+
+**Proof of concept:** made-up bookings and guests, no hotel system, no messages sent by the app, no staff accounts.
 
 ## HOW TO RUN
 
-Use Node 24 and run these commands from this repository:
+1. **Online:** the link is in my mail. If it asks for a code, the code is there too. Making a new quiz works there, three times a day per building, ten in all.
+2. **On your computer, no keys:** everything runs with two checked quizzes saved from real runs. Only "Make a new quiz" is off.
+3. **On your computer, live:** set `ANTHROPIC_API_KEY` (Claude writes) and `AI_GATEWAY_API_KEY` (Jev checks). The names are in `.env.example`. Both are needed, because the writer doesn't grade its own work. If one is missing, the manager's page says which.
+
+You need Node 24.
 
 ```sh
 npm ci
@@ -14,109 +20,103 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:8813. Choose a building, enter a made-up name and arrival date, and take its quiz. Open Front desk or Manager from the building page. The app saves to `data/postgres` using PGlite. Stop with Ctrl-C and restart to retain bookings, picks and results. One local process owns that directory. To start an empty demo without deleting existing evidence, set `DATA_DIR` to a new directory when starting.
+Open http://127.0.0.1:8813, pick a building, make up a name. For nine made-up guests in every state, run `npm run seed:demo` while the app is running, then open **Front desk** and **Manager**. The guest's score is at the front desk under **Score**.
 
-`npm run build` runs the type check and all behavioral tests. There is no client compilation or framework. Forms work without JavaScript; the optional script marks retained picks as not counting while unsure and copies messages. Settings, rule text, fonts and illustrations are local files.
-
-With the app running, `npm run seed:demo` adds nine made-up guests across both buildings, with unfinished, all-right, informational, to-contact, sent and settled examples. Repeating it on the same day skips existing examples and preserves staff actions. It uses the API and the current recorded answer keys. For a protected hosted demo, pass its HTTPS origin after `--` and provide `DEMO_ACCESS_CODE` through the environment. A failed partial setup leaves the written examples available for inspection; it does not erase other bookings.
-
-### Hosted candidate
-
-Deploy this repository as an **Other** project on Vercel, Node **24.x**, region **iad1**. `vercel.json` supplies `npm ci`, build command `npm run build:hosted`, the `api/index.ts` Node Function and an all-path rewrite. No start command or long-running server is used online. The empty `static/` output directory leaves asset handling inside the protected function. Runtime config, fixtures, rules and public files are explicitly included in the function bundle. Local `npm start` remains a separate server entry.
-
-Connect the Neon integration without a connection-name prefix. Configure environment values through the project, never in Git:
-
-| Name | Use |
-| --- | --- |
-| `DATABASE_URL` | App queries through the pooled address |
-| `DATABASE_URL_UNPOOLED` | Direct address for the numbered migration command |
-| `DEMO_ACCESS_CODE` | Shared demo password, chosen by the owner |
-| `APP_ORIGIN` | Optional exact HTTPS origin override for a custom host, without a trailing slash |
-
-No origin needs typing for a normal preview. The function accepts exactly the hosts supplied by `VERCEL_URL`, `VERCEL_BRANCH_URL` and `VERCEL_PROJECT_PRODUCTION_URL`, and uses the host the visitor requested for forms and copied links. An arbitrary Host header is rejected. `NODEJS_HELPERS` is unnecessary: the app reads the native stream without accessing Vercel's lazy body helper. The tests exercise that combination.
-
-The browser asks for a name and password. Any nonempty name works; the password is the shared access code. All pages, assets and APIs pass through this gate. A missing code, origin or database leaves the hosted entry closed with 503. There are no separate staff identities in this PoC: everyone with this code can see the guest answers and staff pages.
-
-`npm run build:hosted` runs the checks, then **one explicit `npm run migrate` command during the build** against `DATABASE_URL_UNPOOLED`. Functions never apply migrations on startup. Migration checksums prevent silently changing already-applied SQL. The app uses parameterized unnamed queries, transaction-local clients, no session settings and no temporary tables. Vercel's `attachDatabasePool` manages idle connections at suspension.
-
-For a disposable PostgreSQL database, set both environment URLs, run `npm run migrate`, then `npm run test:postgres`. This writes synthetic bookings and retains them as evidence. `npm run test:postgres` itself has not yet run against a hosted PostgreSQL. The Vercel build, the migrations, routing and the Neon connection were tried by hand on 29 December 2026: both buildings, nine made-up guests from booking to score, front desk and manager. The access prompt still needs a try in a browser. Locally, the same hosted handler is tested over HTTP with a PGlite store, including rejected writes without a code.
-
-Current official docs checked: [Node Functions and TypeScript](https://vercel.com/docs/functions/runtimes/node-js), [native helpers](https://vercel.com/docs/functions/runtimes/node-js/advanced-node-configuration), [configuration, regions and included files](https://vercel.com/docs/project-configuration/vercel-json), [system URLs](https://vercel.com/docs/environment-variables/system-environment-variables), [pool suspension](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package), [Neon integration variables](https://neon.com/docs/guides/vercel-managed-integration).
+**Your own rules page:** set `rulesUrl` of a building in `config.json` to a direct address of a Markdown file (for a Gist, the `gist.githubusercontent.com` address, because redirects are refused), restart, and press **Make a new quiz** on the manager's page. A new building is one more entry there. No code changes.
 
 ## ASSUMPTIONS
 
-- Exactly four checkbox options, with one or two right. No hint reveals their number. “I'm not sure” is a separate flag and overrides picks server-side while retaining them for resuming or changing your mind. An unanswered question is different and is confirmed before sending.
-- One locked try per guest link. Reopening resumes saved picks before submission and shows the stored result afterwards. Repeated submission returns the saved result. Conflicting draft edits return 409 instead of overwriting newer picks.
-- With two right options, the score is `4 × max(0, selectedRight / 2 − selectedWrong / 2)`. With one right option, only that option selected earns 4. Unsure and open earn 0. Selecting everything earns 0. This wrong-pick penalty extends the brief's partial-credit formula so ticking every box earns nothing.
-- The final score is the weighted average, weights `1, 1.1, 1.21, …`. Example: points 4 and 2 have weighted sum 6.2 and weight sum 2.1, yielding `62/21 = 2.95238095`. Later questions weigh more, so their order is part of the frozen quiz version.
-- Candidate selection first covers the configured required topics present among checked candidates: parking, noise, check-in and deposits. It then chooses costly rules before extras. The authored order of selected questions is preserved. Recorded metadata is manually checked; live metadata validation comes with generation.
-- Before-arrival needs belong to a rule, never an inference about an individual guest. The guest result shows every such rule, including ones they knew. The desk asks about a missed action only; other mistakes remain information. Copying is separate from marking a message sent, and sent is separate from settled.
-- Manager categories are mutually exclusive: unsure, open, picked something wrong, or missed only a right option. `didntKnow` counts each affected guest once. Rules are ordered by affected guest count, then by how many picked something wrong, then by the question's weight. New quiz versions roll up by stable rule ID. Small samples are labelled.
-- Buildings use `America/New_York` for arrival dates in this synthetic demo; the source did not specify a location. This is editable per building. Bookings and guest links are made up rather than imported from a hotel system.
-- Arrival dates must be today or within the configured arrival window, in building time. Names lose invisible control and direction characters before validation. Two made-up bookings with the same name/date can still look alike; a real hotel integration would supply its booking number.
+**The five decisions**
 
-## Data flow and model
+1. **A question the rules don't support:** it is thrown out before anybody sees it, one more round fills the gaps, and if fewer than five are left there is no new quiz.
+2. **"Passed":** nobody fails; the front desk sees by arrival day what to settle with whom, with the rule and a ready message, and the score one click away.
+3. **Retake:** one try per guest; reloading brings back the saved answers, and sending twice changes nothing.
+4. **What never changes once a guest has answered:** rules text, questions, options, right answers, order, weights, answers and score; a new quiz is a new version for new guests.
+5. **The "most missed" list:** staff first check whether the question is fair, then make the rule or the booking message clearer. When staff make a new quiz, the app asks again about up to three rules missed by at least 70% of ten or more guests, from another side. Every new answer passes the same checks; guest mistakes never change what is right.
 
-`rules/*.md` and `fixtures/recorded.json` → exact-quote and shape checks → candidate selection → immutable quiz version → guest answers → deterministic score → desk issues and manager totals.
+**Scoring**
 
-`config.json` is checked at startup. It holds buildings, display metadata, scoring and selection settings, limits and pool settings. A quiz saves its rule text/hash, questions, per-option evidence, context, answer key, weights and quiz-only settings. Host, port and changing page words do not define a new quiz. `recordedRevision` advances the active recorded version without changing already-started attempts. The `QuizProvider` interface is the generation seam; only checked versions enter storage.
+- One right option: 4 points for exactly that one, otherwise 0. Two right options: `4 × max(0, right picks / 2 − wrong picks / 2)`.
+- This changes the brief's formula in one point: ticking everything would have earned full points. Without a wrong pick it is the brief's formula.
+- Guests are not told how many options are right, because that hides what they don't know. "I'm not sure" is its own box and earns 0.
+- Weights are 1, 1.1, 1.21 and so on. Points of 4 and 2 give 6.2 / 2.1 = 2.95. Questions run from the cheapest mistake to the costliest, so the costliest counts most.
 
-Numbered SQL lives in `migrations/`. `quiz_versions` stores frozen definitions; `current_quizzes` selects the version for new starts. `arrivals` holds a synthetic name, date, building and capability link. `attempts` holds saved picks, revision, timestamps and the one submitted score. `desk_actions` holds sent and settled independently for that arrival/attempt. Submission stores answers, score and lock timestamp in one database update. Start locks the arrival to prevent concurrent duplicate tries. Every driver query is parameterized where data enters SQL.
+**Choosing the questions**
 
-Every desk action also carries the row revision it saw. A colleague's newer state produces 409; Undo removes only the last transition, preserving sent when settled is undone.
+- Five to eight: required topics first, then rules whose mistake costs the stay, a lockout or towing, then up to three learned rules, then everything else by cost.
+- Whether something has to be settled before arrival belongs to the rule. The app never guesses it about a guest.
+- If the rules page changes, new guests wait for a new quiz. The front desk keeps its list and sees which rules are no longer on the page.
+- The manager compares answers to an earlier question with answers to the new one. Once ten guests have answered the new question, those newer answers decide whether to ask again. These are different guests and questions; the comparison does not prove what caused a change.
 
-Recorded fixtures are bound to the complete checked source hash. Any changed source, including an added exception with all old quotes still present, pauses new starts in that building. The other building remains available. Already-started guests retain their version; old results remain readable and are labelled historical. If a source file is unavailable, its stored text is shown with its recorded date, staff are warned, and new starts stay paused. Update the checked questions, their checked source hash and `recordedRevision` to publish an intentional new recorded version. Live URL fetching is not implemented.
+**How sure the checking is**
 
-Implementation choices: server-rendered forms keep the flow usable without JavaScript; PGlite makes local startup account-free; the database interface supports pooled PostgreSQL; immutable snapshots make scores reproducible; one evidence selector serves the guest, desk and ready message.
-
-The guest URL is a bearer capability: anyone with it and the hosted access code can read that guest's answers. Before submission the guest API omits the key, quotes and weights. Staff can read submitted picks and score. No guest/customer data, credentials or logs are sent to an AI in this step. Retention and individual staff authorization are not implemented; this is for synthetic test data only.
-
-## REST API
-
-JSON errors have `error` and `message`. Revision conflicts and locked edits return 409, bad input 400, unknown links 404. Hosted requests also need HTTP Basic access. HTML forms use the same store and scoring.
-
-| Method and path | Body or result |
-| --- | --- |
-| `GET /api/health`, `GET /api/buildings` | Database check; configured building choices |
-| `POST /api/arrivals` | `{ "buildingId":"harbor-lofts", "guestName":"Demo", "arrivalDate":"YYYY-MM-DD" }` with a date from today through the booking window → token and guestUrl |
-| `GET /api/guest/:token` | Booking, saved attempt and quiz; key hidden until sent |
-| `POST /api/guest/:token/attempts` | `{}` → the existing or first attempt |
-| `PATCH /api/guest/:token/attempts/:id` | `{ "revision":0, "answers":{ "gym":{ "optionIds":["c"], "unsure":false } } }` → saved revision |
-| `POST /api/guest/:token/attempts/:id/submit` | `{ "revision":1, "confirmUnanswered":true }` → stored result |
-| `GET /api/desk?buildingId=harbor-lofts` | Actionable and informational issues, evidence, message, sent and settled |
-| `POST /api/desk/:arrivalId/actions` | `{ "attemptId":"...", "revision":0, "action":"sent", "initials":"" }`; action is sent, settled or undo; use null attemptId before answers are submitted |
-| `GET /api/manager?buildingId=harbor-lofts` | Arrivals completed and per-rule exposure/misunderstanding counts |
-
-Example first request, without keys on the local app. Replace `YYYY-MM-DD` with today's date in the building's time zone:
-
-```sh
-curl -H 'Content-Type: application/json' --data '{"buildingId":"harbor-lofts","guestName":"Demo","arrivalDate":"YYYY-MM-DD"}' http://127.0.0.1:8813/api/arrivals
-```
-
-Use the returned token in the paths above, and the returned revision on each save. IDs in this document are examples, not customer data.
-
-## Five decisions
-
-1. An unsupported generated question is rejected, never sent to a guest; this increment serves only recorded checked questions, with live rejection/refill still to build.
-2. “Passed” blocks nothing: the front desk sees rule-level issues and a ready message, with picks and stored score available to open; the manager sees grouped counts.
-3. There is one locked try and no retake; reopening shows the same saved attempt and sending again never adds another result.
-4. The rules text, questions, options, key, order, weights, quiz settings and submitted answers/results never change in place; updates create a new version for new starts.
-5. Staff check a most-missed question against its rule first, then clarify the rule or booking message if fair; they never infer a new truth or automatically replace the question from guest mistakes.
+- Code checks that every quote is on the page and that numbers in right answers match. Jev, a model made for checking claims against a source, then judges every option against the whole page.
+- Measured on 88 answers with known results, half of them wrong on purpose: all 44 wrong ones caught, none of the 44 good ones lost.
+- In one test it read ten rules pages at once: the two from the brief, a third made-up building, and seven written to trip it up. Nine became quizzes, each in 57 to 84 seconds for 15 to 23 cents. On the English pages at least 9 of 10 questions passed every check. The tenth page had only three rules and was refused.
+- A third made-up building, kept apart from implementation, ran with one settings entry and its page, without a code change.
 
 ## NOT BUILT
 
-Live rule fetching, Claude generation, Jev judging, trust measurements, refill/fallback behavior, AI cost accounting and durable generation limits come next. There is no live quiz cost to report: this step makes zero model calls. It does not claim the recorded checks are a Jev trust test.
-
-A third unknown building needs checked questions: configuration and a rules page alone do not yet generate them. That no-code third-building proof remains for the live-generation step. The provider and selection seams are in place.
-
-Manager learning, explicit new-quiz and question-withdrawal controls, and the “This is about me” action checkbox are later steps. Wrong or often-missed answers never change the key automatically. A stale source cannot yet be fetched or detected online.
-
-The app sends no messages itself. Individual staff accounts, customer-system integration, multilingual content, retention/deletion policy and automatic question replacement are not implemented. The shared code protects a synthetic demo, not a production hotel system. There is no second try.
+- Sending messages, the hotel's booking system, staff accounts, deleting guest data after a while. Use made-up names only.
+- A button to take a question out and a box "This is about me" for the guest. These come next.
+- A second try, or a rerun that skips known questions: after seeing the answers it would only test memory.
+- Rules pages in other languages work only partly: the number check doesn't know that 18:00 is 6 PM and throws such questions out.
+- Watching a rules page in the background. Page views reuse the last reading or failed reading for up to 30 seconds. Making a quiz always reads it again before and after.
 
 ## AI LOG
 
-[BUILD-NOTES.md](BUILD-NOTES.md) records the AI-assisted implementation questions, mistakes and corrections. It includes the initial score penalty, predictable answer positions, implausible distractors, form-origin failure, missing quote context, incorrect manager classification and inconsistent evidence selection. The original supplied rule pages are retained without edits. The application itself made no live model request in this increment.
+AI wrote the code. I run a small team of AI agents (Claude, Codex and Gemini) that build, review and play the test readers. I set the goal, asked the questions below, and decided what changed. [How that team works](docs/how-i-work-with-ai.md) and [what the tests caught](docs/how-it-was-tested.md) have their own pages. What the app itself tells Claude is in `src/generation-request.ts`.
+
+What I asked for, what came back, and what I changed:
+
+- **Can we trust the questions?** I got a plan where every question carries the exact sentence from the rules and code checks that it's there. I asked for certainty on top of that and brought in Jev, a model made for checking claims. Every agent advised against it. I had seen its cookbook, so I sent them back to read it. All of them changed their minds. Measured on 88 answers, 44 of them wrong on purpose, it caught all 44 and lost none of the good ones.
+- **"How does this defeat the purpose of what we're building or not?"** The plan was to tell guests "choose 2", so that nobody gets full points by ticking everything. That hides exactly what a guest doesn't know. Now nobody is told the number, and a wrong tick takes points away.
+- **Guests don't wait.** I didn't want anyone sitting in front of a loading page. So a quiz is made once per building and version of the rules, checked and saved before a guest opens it.
+- **It should learn.** I asked for an app that gets better from what guests do. What came back had a limit I agreed with: guests can change what is asked, never what is right. A rule that most guests get wrong is asked again from another side. In the first live run one of those questions asked past the mistake, so it went back.
+- **Attack it first.** Before any code, I had every agent attack its own idea and everyone else's. That is how the last hole in the scoring came out: on a question with one right answer, one right and one wrong tick still earned 2.67 of 4 points. Now it earns 0.
+- **People who know nothing about it.** I asked for readers without any background at every stage. One played a guest with a tall van and a dog, and the result said "you're all set" although the quiz had never asked about pets. Now the result names what it didn't ask. These readers were AI too, not real guests.
+- **Don't reinvent the wheel, leave no debt.** The checking follows Jev's own recipe. Buildings, models, limits and points are settings. A third building took one entry and no code.
+
+Where the AI was wrong and it took a real run to see it: every form was refused in a real browser while 11 tests were green, 37 tests were green and three of them would have failed two days later, and calls to Claude were cut off after a minute of silence.
 
 ## TIME SPENT
 
-Recorded-quiz implementation, integration and repairs: about 91 minutes elapsed on 29 Dec 2026, from 02:35 to 04:06 COT. This is elapsed development time, not a measurement of manual typing time. The application made zero paid model/API calls in this increment. Live generation remains to build.
+- Start: 02:15 on 29 December 2026, after reading your mail and the brief.
+- Deciding what to build: until 02:35. Building, reviewing and testing side by side: from 02:35 to 06:05.
+- Counted separately: a short video.
+
+This is time on the clock with several agents working in parallel. I made the decisions; I did not write the code by hand.
+
+## For developers
+
+**Data flow:** rules address → Markdown → Claude → checks by code → checks by Jev → choice of questions → frozen quiz version → a guest's answers → score → front desk and manager.
+
+**Tables** (`migrations/`): `quiz_versions` holds the frozen quiz with its rules text, `attempts` one try per guest with answers and score, `arrivals` the made-up bookings, `desk_actions` what staff marked as sent or settled, `generation_runs` every attempt to make a quiz, also the failed ones, with what was thrown out and why, time and cost.
+
+**If something goes wrong:** Claude and Jev have time limits and one more try, 240 seconds in total. A malformed answer is thrown away. If no checked quiz comes out, the last one stays available while the address is down if it matches the last saved rules text. A changed page pauses new starts until a matching quiz is checked. Two presses at once make one quiz. Old pages can't overwrite newer entries; they get a 409.
+
+**REST API.** Errors are JSON with `error` and `message`. If the online version asks for a code, send it as the password with HTTP Basic, any user name.
+
+| Address | What it does |
+| --- | --- |
+| `GET /api/health`, `GET /api/buildings` | Is it running, and with which buildings |
+| `POST /api/arrivals` | Make a booking: `buildingId`, `guestName`, `arrivalDate`; answers with the guest's link |
+| `GET /api/guest/:token` | Quiz and saved answers; the right answers only after sending |
+| `POST /api/guest/:token/attempts` | Start, or come back to, the one try |
+| `PATCH /api/guest/:token/attempts/:id` | Save answers (`revision`, `answers`) |
+| `POST /api/guest/:token/attempts/:id/submit` | Send (`revision`, `confirmUnanswered`), answers with the score |
+| `GET /api/desk?buildingId=…` | Arrivals, what to settle, message to copy |
+| `POST /api/desk/:arrivalId/actions` | `sent`, `settled` or `undo`, with `attemptId`, `revision`, `initials` |
+| `GET /api/manager?buildingId=…` | Rules by how many guests missed them |
+| `POST /api/buildings/:id/quizzes` | Make a new quiz |
+| `GET /api/buildings/:id/quizzes` | How the last one went, without the right answers |
+
+```sh
+curl -H 'Content-Type: application/json' \
+  --data '{"buildingId":"harbor-lofts","guestName":"Demo","arrivalDate":"YYYY-MM-DD"}' \
+  http://127.0.0.1:8813/api/arrivals
+```
+
+**Settings:** models, limits, prices, the 0.8 threshold and the buildings are in `config.json`, checked at every start. **Tests:** `npm run build` runs them all without a paid call; `npm run test:calendar` runs them on later dates. **Hosting:** one Vercel function with Neon; the steps are in [BUILD-NOTES.md](BUILD-NOTES.md).
+
+**Sources:** [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [Jev's citation check recipe](https://docs.typesafe.ai/cookbooks/citation_check/typescript), [Jev through Vercel's AI Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe).

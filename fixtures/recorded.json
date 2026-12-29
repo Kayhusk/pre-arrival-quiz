@@ -457,6 +457,7 @@
           "the concierge, who is on site from 7:00 AM to 11:00 PM"
         ],
         "beforeArrival": true,
+        "everyone": true,
         "condition": "For your arrival"
       }
     ]

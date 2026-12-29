@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="445" viewBox="0 0 432 445" role="img">
+  <title>How I work with AI</title>
+  <desc>I set the goal. The builder and designers make the app. A reviewer and an outside AI reader send findings back to the authors for repair and a fresh check. I decide what ships.</desc>
+  <style>
+    text{font:21px Arial,sans-serif;fill:#103b43}
+    .head{font:bold 26px Georgia,serif}
+    .label{font-weight:bold}.number{font:bold 32px Arial,sans-serif}
+    .paper{fill:#faf5e7}.line{stroke:#abcac1}
+    .ink{stroke:#103b43}.sea{fill:#15655e}.rust{fill:#9b3523}
+    .return{stroke:#9b3523}.route{stroke:#15655e}
+    .mist{fill:#cce9e4}.sand{fill:#ffde9f}
+    @media (prefers-color-scheme:dark){
+      text{fill:#fff4d8}.paper{fill:#123544}.line{stroke:#406571}
+      .ink{stroke:#fff4d8}.sea{fill:#8fe3ce}.rust{fill:#ffaf8e}
+      .return{stroke:#ffaf8e}.route{stroke:#8fe3ce}
+      .mist{fill:#26555d}.sand{fill:#724630}
+    }
+  </style>
+  <rect width="432" height="445" rx="14" class="paper"/>
+  <path class="mist" d="M14 0h404q14 0 14 14v62H0V14Q0 0 14 0Z"/>
+  <path class="mist" d="M0 368h432v63q0 14-14 14H14Q0 445 0 431Z"/>
+  <!-- The same person opens and closes the work. -->
+  <g fill="none" stroke="#103b43" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
+    <circle cx="42" cy="37" r="23" fill="#ffbe6b"/>
+    <path d="M32 48V24l21 6-21 7"/>
+    <circle cx="42" cy="406" r="23" fill="#ffbe6b"/>
+    <path d="M30 406l9 9 16-19" stroke-width="4"/>
+  </g>
+  <text x="82" y="47" class="head">I set the goal.</text>
+  <text x="82" y="415" class="head">I decide what ships.</text>
+  <g class="route" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M42 66v43m-7-8 7 8 7-8M42 170v82m-7-8 7 8 7-8M42 311v44m-7-8 7 8 7-8"/>
+  </g>
+  <!-- Pencil and magnifying glass. -->
+  <g stroke="#103b43" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5">
+    <circle cx="42" cy="140" r="24" fill="#8ed4c8"/>
+    <path fill="#fff4cf" d="M29 154l3-11 19-19 8 8-19 19z"/>
+    <path d="M32 143l8 8m6-22 8 8m-18 10 14-14"/>
+    <circle cx="42" cy="282" r="24" fill="#8ed4c8"/>
+    <circle cx="38" cy="278" r="11" fill="#fff4cf"/>
+    <path d="M46 286l10 10" stroke-width="5"/>
+  </g>
+  <text x="82" y="121" class="head">Build</text>
+  <text x="82" y="149">AI builder and</text>
+  <text x="82" y="176">two AI designers</text>
+  <text x="82" y="263" class="head">Check</text>
+  <text x="82" y="291">AI reviewer and</text>
+  <text x="82" y="318">outside AI reader</text>
+  <text class="sea label" x="61" y="222">Test again</text>
+  <g class="return" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M268 285h111q18 0 18-18V158q0-18-18-18H268m9-7-9 7 9 7"/>
+  </g>
+  <text x="377" y="196" class="rust label" text-anchor="end">Send bugs</text>
+  <text x="377" y="222" class="rust label" text-anchor="end">back to</text>
+  <text x="377" y="248" class="rust label" text-anchor="end">the author</text>
+</svg>
