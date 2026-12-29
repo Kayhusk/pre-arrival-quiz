@@ -17,7 +17,7 @@ AI agents checked the 34 points of my audit again on the version that was online
 
 **What developers notice**
 - The storage code for the desk only reads and writes. `desk-rows.ts` decides what each guest needs, and `message.ts` writes the message.
-- Every request that fails writes one JSON line: which page and what the visitor got, plus the code when the app itself refused it, or the place in the code when something crashed. So does a rules page that can't be read. No guest link, name, answer or error text is in it.
+- Every request answered with an error writes one JSON line, except for missing pages and visits without a sign-in: which page and what the visitor got, with the app's error code or the place in the code where there is one. So does a rules page that can't be read, and a guest who can't start because the questions are paused. No guest link, name, answer or error text is in it.
 - `GET /api/desk` has a new state, `ask`, and a new field, `unsaid`.
 
 **Still open**
