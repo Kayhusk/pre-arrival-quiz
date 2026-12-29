@@ -8,6 +8,7 @@ import { config, getBuilding } from "./config.ts";
 import { Store } from "./store.ts";
 import * as staff from "./staff.ts";
 import { generationPanel } from "./generation-view.ts";
+import { becauseOf } from "./request-log.ts";
 
 import { json, html, redirect, formBody, apiBuilding } from "./http-common.ts";
 
@@ -84,6 +85,7 @@ export async function managerRoutes(
       );
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
+      becauseOf(res, error);
       return questions(b.id, { error: error.code, removing: true }, error.status);
     }
     return true;
@@ -106,6 +108,7 @@ export async function managerRoutes(
       redirect(res, "/manager/quizzes?building=" + encodeURIComponent(id) + "&made=1");
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
+      becauseOf(res, error);
       if (error.code === "generation_busy") redirect(res, "/manager/quizzes?building=" + encodeURIComponent(id));
       else return questions(id, { error: error.code }, error.status);
     }

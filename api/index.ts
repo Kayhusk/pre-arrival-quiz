@@ -7,6 +7,7 @@ import { hostedOrigins, requestOrigin } from "../src/origins.ts";
 import { retryingApplication } from "../src/retry.ts";
 import { enableLive } from "../src/live.ts";
 import { staffCodes } from "../src/roles.ts";
+import { becauseOf, watched } from "../src/request-log.ts";
 
 const codes = staffCodes();
 const connection = process.env.DATABASE_URL;
@@ -31,7 +32,8 @@ const application = retryingApplication(async () => {
     });
 });
 
-export default async function entry(req: IncomingMessage, res: ServerResponse) {
+export default (req: IncomingMessage, res: ServerResponse) => watched(req, res, () => entry(req, res));
+async function entry(req: IncomingMessage, res: ServerResponse) {
   res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
   try {
     const origin = requestOrigin(req.headers.host, hostedOrigins(process.env));
@@ -41,8 +43,9 @@ export default async function entry(req: IncomingMessage, res: ServerResponse) {
       return;
     }
     await protectedHandler(application, origin, codes)(req, res);
-  } catch {
-    // Neither driver error text nor environment values belong in responses or logs.
+  } catch (error) {
+    // Neither driver error text nor environment values belong in responses or logs: the log gets the kind of error and where it came from.
+    becauseOf(res, error);
     res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
     res.end("This page isn't working right now. Please try again in a few minutes.");
   }
