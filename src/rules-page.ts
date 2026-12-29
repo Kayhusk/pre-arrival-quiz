@@ -26,11 +26,27 @@ export function partAbout(source: string, words: string[]): string {
   return under;
 }
 
-/** What the page says about a topic. A single-topic heading includes its whole section; mixed headings and unnamed sections keep the sentences that name it. */
-export function rulesAbout(source: string, words: string[]): string[] {
-  const named = new RegExp(`\\b(${words.join("|")})\\b`, "i"),
-    tokens = markdown.parse(source, {}),
-    parts: { title: string; rules: string[] }[] = [{ title: "", rules: [] }];
+type RulePart = { title: string; rules: string[] };
+const recentPages = new Map<string, RulePart[]>();
+
+/** The desk asks about the same page for many guests. Keep its parsed, expanded rules once, for at most two pages. */
+function pageRules(source: string): RulePart[] {
+  const cached = recentPages.get(source);
+  if (cached) {
+    recentPages.delete(source);
+    recentPages.set(source, cached);
+    return cached;
+  }
+  const tokens = markdown.parse(source, {}),
+    parts: RulePart[] = [{ title: "", rules: [] }],
+    expanded = new Map<string, string>();
+  const expand = (sentence: string) => {
+    const known = expanded.get(sentence);
+    if (known !== undefined) return known;
+    const rule = wholeRule(source, sentence);
+    expanded.set(sentence, rule);
+    return rule;
+  };
   let list = 0;
   tokens.forEach((token, i) => {
     if (token.type === "list_item_open") list++;
@@ -39,13 +55,17 @@ export function rulesAbout(source: string, words: string[]): string[] {
     const text = normalizeQuote(token.content);
     if (tokens[i - 1].type === "heading_open") parts.push({ title: tokens[i - 1].tag === "h1" ? "" : text, rules: [] });
     else if (list) parts.at(-1)?.rules.push(text);
-    else
-      parts
-        .at(-1)
-        ?.rules.push(
-          ...[...sentences.segment(text)].map((s) => s.segment.trim()).map((sentence) => wholeRule(source, sentence)),
-        );
+    else parts.at(-1)?.rules.push(...[...sentences.segment(text)].map((s) => s.segment.trim()).map(expand));
   });
+  if (recentPages.size === 2) recentPages.delete(recentPages.keys().next().value!);
+  recentPages.set(source, parts);
+  return parts;
+}
+
+/** What the page says about a topic. A single-topic heading includes its whole section; mixed headings and unnamed sections keep the sentences that name it. */
+export function rulesAbout(source: string, words: string[]): string[] {
+  const named = new RegExp(`\\b(${words.join("|")})\\b`, "i"),
+    parts = pageRules(source);
   const matching = parts.map((part) => {
     const mixed =
       config.topics.filter(
