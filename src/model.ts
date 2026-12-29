@@ -97,7 +97,7 @@ export type DeskRow = {
   arrival: Arrival;
   attempt: Attempt | null;
   quiz: Quiz | null;
-  /** ask: nothing missed, but they didn't say if they bring or do something that has to be arranged. */ state:
+  /** ask: nothing missed that the desk has to mention, but they didn't say if they bring or do something that has to be arranged. */ state:
     "contact" | "tell" | "quiet" | "ask" | "ok" | "none";
   /** Something to arrange although nothing was missed, and what the guest says about it. "": nothing. "open": not everything about it was asked. */ arrange:
     "" | "open" | "right" | "works";

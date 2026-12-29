@@ -12,8 +12,8 @@ AI agents checked the 34 points of my audit again on the version that was online
 
 **What front desk staff notice**
 - **Good to tell them** is one line per guest, with the rule, the message and the buttons one press away. Among 20 made-up guests, 3 stand as open cards instead of 14.
-- **Good to ask them** is new: guests who missed nothing, but skipped **Your stay** or aren't sure about something that would have to be arranged. Until now they stood under **Nothing to do**. A message with the question is ready.
-- Guests who left such a thing open and also missed a rule stay where they are, and until they arrive their message asks the same question. Only whoever pressed **I need help with this** or sent no answers gets a message without it.
+- **Good to ask them** is new: guests with nothing to arrange or tell them so far, who skipped **Your stay** or aren't sure about something that would have to be arranged. Until now they stood under **Nothing to do**. A message with the question is ready.
+- Whoever left such a thing open and also missed a rule the desk should mention stays where they were, and until they arrive their message asks the same question. Only whoever pressed **I need help with this** or sent no answers gets a message without it.
 
 **What developers notice**
 - The storage code for the desk only reads and writes. `desk-rows.ts` decides what each guest needs, and `message.ts` writes the message.
