@@ -33,6 +33,7 @@ export class Store {
     }
   }
   async close() { await this.db.close(); }
+  get databaseKind() {return this.db instanceof PGlite?'pglite':'postgresql';}
   async quiz(id: string): Promise<Quiz> {
     const result = await this.db.query<{ definition: Quiz }>('SELECT definition FROM quiz_versions WHERE id=$1', [id]);
     if (!result.rows[0]) throw new AppError(404, 'quiz_not_found', 'That quiz is not available.');
@@ -143,7 +144,7 @@ export class Store {
       const context = attempt?.submittedAt ? attempt.id : 'no-quiz';
       const actions = (await this.db.query<ActionState & { sentBy: string; settledBy: string }>('SELECT revision,message_sent_at::text AS "messageSentAt",settled_at::text AS "settledAt",sent_by AS "sentBy",settled_by AS "settledBy" FROM desk_actions WHERE arrival_id=$1 AND context=$2', [arrival.id, context])).rows[0] ?? { messageSentAt: null, settledAt: null, sentBy: '', settledBy: '', revision:0 };
       const previous = await this.db.query('SELECT 1 FROM desk_actions WHERE arrival_id=$1 AND context<>$2 AND settled_at IS NOT NULL LIMIT 1', [arrival.id, context]);
-      const date = today ?? dayInZone(building.timeZone);
+      const date = today ?? dayInZone(building.timeZone, this.now());
       const arriving = arrivalDay(arrival.arrivalDate, date);
       let message = '';
       if (state === 'none') {

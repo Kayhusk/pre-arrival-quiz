@@ -38,6 +38,25 @@ test('the desk goes by day: today first, each date once, whoever has an action i
   } finally { await store.close(); }
 });
 
+test('a settled guest keeps the whole card, and the page opens there with a word on what happened', async () => {
+  const store = new Store(); await store.init();
+  try {
+    const arrival = await guest(store, 'Settled Guest', 1, ['parking', 'animals', 'gym', 'noise']);
+    const row = async () => (await store.desk('harbor-lofts'))[0];
+    const render = async (did = '') => deskPage('harbor-lofts', await store.desk('harbor-lofts'), 'http://127.0.0.1:8813', new Date(), { guest: did && arrival.id, did });
+    const before = await render(), topics = /Also didn&#39;t know: [^<]+/.exec(before)![0];
+    await store.mark(arrival.id, (await row()).attempt!.id, 'settled', '', 0);
+    const after = await render('settled');
+    assert(after.includes(topics) && after.includes(h("If you're coming by car")) && after.includes('<textarea'));
+    assert(after.includes('<details class="nothing" open>') && after.includes('Marked as settled.') && after.includes('value="undo"'));
+    assert((await render()).includes('<details class="nothing">'), 'closed when nobody was just settled');
+    // The address stays in the browser: after an undo it must not claim the guest is still settled.
+    await store.mark(arrival.id, (await row()).attempt!.id, 'undo', '', 1);
+    assert(!(await render('settled')).includes('class="did"') && (await render('undo')).includes('Undone.'));
+    assert(!(await render('toString')).includes('class="did"'));
+  } finally { await store.close(); }
+});
+
 test('changed house rules are said once and never look like an empty desk', async () => {
   const store = new Store(); await store.init();
   try {

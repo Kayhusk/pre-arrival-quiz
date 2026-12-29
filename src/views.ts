@@ -4,8 +4,9 @@ import { normalizeQuote } from './quizzes.ts';
 import { t } from './text.ts';
 import { ruleEvidence, needsCorrection } from './evidence.ts';
 import MarkdownIt from 'markdown-it';
+import { isOpen } from './model.ts';
 import type { Arrival, Attempt, Question, Quiz } from './model.ts';
-import { arrivalDay, dayInZone } from './dates.ts';
+import { addDays, arrivalDay, dayInZone, shortDay } from './dates.ts';
 
 export const h = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 const clean = (value: string) => h(normalizeQuote(value));
@@ -45,8 +46,10 @@ export function home() {
     </div>`, 'directory');
 }
 
-export function registration(buildingId: string) {
-  const b = getBuilding(buildingId);
+/** `problem` says what was wrong with the form that was just sent. */
+export function registration(buildingId: string, now = new Date(), problem = '') {
+  const b = getBuilding(buildingId), today = dayInZone(b.timeZone, now), last = addDays(today, config.arrivalWindowDays);
+  const notice = problem === 'date' ? t('try.problem.date', { day: arrivalDay(last, today) }) : problem === 'name' ? t('try.problem.name') : '';
   return layout(`Guest · ${b.name}`, `
     <nav aria-label="Pages"><a href="/"><span aria-hidden="true">←</span> Buildings</a><span aria-current="page">Guest</span></nav>
     <section class="place">
@@ -55,11 +58,11 @@ export function registration(buildingId: string) {
         <h1>${h(b.name)}</h1>
         <p>${h(t('try.text'))}</p>
         <form method="post" action="/arrivals">
-          ${hidden('buildingId', b.id)}
+          ${hidden('buildingId', b.id)}${notice ? `<p class="notice" role="alert">${h(notice)}</p>` : ''}
           <label for="name">Made-up name</label>
           <input class="field" id="name" name="guestName" maxlength="${config.guestNameLimit}" required autocomplete="off">
           <label for="date">Arrival date</label>
-          <input class="field" id="date" type="date" name="arrivalDate" required>
+          <input class="field" id="date" type="date" name="arrivalDate" min="${today}" max="${last}" required>
           <button class="main">Open guest page <span aria-hidden="true">→</span></button>
         </form>
       </div>
@@ -75,8 +78,8 @@ function sentenceStart(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function start(arrival: Arrival, quiz: Quiz, attempt: Attempt | null) {
-  const b = getBuilding(arrival.buildingId), today=dayInZone(b.timeZone);
+export function start(arrival: Arrival, quiz: Quiz, attempt: Attempt | null, now = new Date()) {
+  const b = getBuilding(arrival.buildingId), today=dayInZone(b.timeZone, now);
   const whom=arrival.arrivalDate<today?t('guest.start.for.past',{name:arrival.guestName}):t('guest.start.for',{name:arrival.guestName,day:arrivalDay(arrival.arrivalDate,today)});
   return layout(b.name, `
     <div class="house" aria-hidden="true"><img src="/${h(b.art || 'street.svg')}" alt="" width="480" height="188"></div>
@@ -91,7 +94,7 @@ export function start(arrival: Arrival, quiz: Quiz, attempt: Attempt | null) {
     ${privacy(b.desk,'privacy.start')}`);
 }
 
-export function questionPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, index: number, notice = '') {
+export function questionPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, index: number, { elsewhere = false, onlyOpen = false } = {}) {
   const question = quiz.questions[index], answer = attempt.answers[question.id];
   const path = root(arrival.token, attempt.id);
   const last = index === quiz.questions.length - 1;
@@ -102,9 +105,9 @@ export function questionPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, ind
       return `<li class="${saved && !saved.leftOpen ? 'lit' : ''} ${i === index ? 'here' : ''}"></li>`;
     }).join('')}</ul>
     <p class="count">${subjectImage(question, 32)}${h(progress)}</p>
-    ${notice?`<p class="notice" role="status">${h(notice)}</p>`:''}
+    ${elsewhere ? `<p class="notice" role="status">${h(t('guest.q.elsewhere'))}</p>` : ''}
     <form method="post" action="${path}/answer">
-      ${hidden('revision', attempt.revision)}${hidden('questionId', question.id)}${hidden('index', index)}
+      ${hidden('revision', attempt.revision)}${hidden('questionId', question.id)}${hidden('index', index)}${onlyOpen ? hidden('open', '1') : ''}
       <fieldset aria-describedby="how">
         <legend><h1>${h(question.prompt)}</h1></legend>
         <p id="how" class="quiet">${h(t('guest.q.how'))}</p>
@@ -127,15 +130,16 @@ export function questionPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, ind
     </form>`);
 }
 
-export function openQuestions(arrival: Arrival, attempt: Attempt, quiz: Quiz) {
-  const open = quiz.questions.filter(q => !attempt.answers[q.id] || attempt.answers[q.id].leftOpen);
-  const first = quiz.questions.findIndex(q => q.id === open[0]?.id);
+/** The page before sending: what is still open, or that nothing is. */
+export function checkPage(arrival: Arrival, attempt: Attempt, quiz: Quiz) {
+  const open = quiz.questions.filter(q => isOpen(attempt, q.id)), first = quiz.questions.indexOf(open[0]);
   const b = getBuilding(arrival.buildingId), path = root(arrival.token, attempt.id);
+  const title = !open.length ? t('guest.open.title.none') : open.length === 1 ? t('guest.open.title.one') : t('guest.open.title.many', {m:open.length});
   return layout('Before sending', `
-    <h1>${h(t(open.length === 1 ? 'guest.open.title.one' : 'guest.open.title.many', {m:open.length}))}</h1>
-    <ul class="open-list">${open.map(q => `<li>${h(q.prompt)}</li>`).join('')}</ul>
-    <p>${h(t('guest.open.text', {desk:sentenceStart(b.desk)}))}</p>
-    <a class="button" href="${path}?q=${Math.max(0, first)}">${h(t('guest.open.answer'))}</a>
+    <h1>${h(title)}</h1>
+    ${open.length ? `<ul class="open-list">${open.map(q => `<li>${h(q.prompt)}</li>`).join('')}</ul>
+    <p>${h(t('guest.open.text', {desk:sentenceStart(b.desk)}))}</p>` : ''}
+    <a class="button" href="${path}?q=${open.length ? `${first}&amp;open=1` : 0}">${h(t(!open.length ? 'guest.open.again' : open.length === 1 ? 'guest.open.answer' : 'guest.open.answer.many'))}</a>
     ${privacy(b.desk)}
     <form method="post" action="${path}/submit">
       ${hidden('revision', attempt.revision)}${hidden('confirmUnanswered', '1')}
@@ -144,14 +148,14 @@ export function openQuestions(arrival: Arrival, attempt: Attempt, quiz: Quiz) {
     <p class="quiet small">${h(t('guest.q.sendnote'))}</p>`);
 }
 
-export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, current: Pick<Quiz,'rulesHash'>) {
-  const b = getBuilding(arrival.buildingId);
+export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, current: Pick<Quiz,'rulesHash'>, late = false, now = new Date()) {
+  const b = getBuilding(arrival.buildingId), today = dayInZone(b.timeZone, now);
   const rules = `/rules/${h(b.id)}?guest=${encodeURIComponent(arrival.token)}`;
   const title = h(t('guest.done.title', {name:arrival.guestName}));
   const when = attempt.submittedAt && new Intl.DateTimeFormat('en-US', {
     timeZone:b.timeZone, year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
   }).format(new Date(attempt.submittedAt));
-  const header = `<h1>${title}</h1>${when ? `<p class="quiet small">${h(t('guest.done.sent',{desk:sentenceStart(b.desk), date:when}))}</p>` : ''}`;
+  const header = `<h1>${title}</h1>${when ? `<p class="quiet small">${h(t('guest.done.sent',{desk:sentenceStart(b.desk), date:when}))}</p>` : ''}${late ? `<p class="notice" role="status">${h(t('guest.done.late'))}</p>` : ''}`;
   const reopen = `<p class="quiet small">${h(t('guest.done.reopen'))}</p>`;
   if (current.rulesHash !== quiz.rulesHash) {
     return layout('Your answers', `${header}<p class="notice">${h(t('guest.changed'))}</p>
@@ -186,7 +190,8 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
         </ul>
       </details></article>`;
   };
-  const next = `<p class="contact">${h(t('guest.done.next', {desk:b.desk}))}${b.contactLine ? ` ${h(b.contactLine)}` : ''}</p>${b.deskContact ? `<a class="button" href="${h(b.deskContact)}">${h(t('guest.done.call', {desk:b.desk}))}</a>` : ''}`;
+  const by = arrival.arrivalDate > today ? t('guest.done.by', { day: shortDay(arrival.arrivalDate, today) }) : t('guest.done.by.today');
+  const next = `<p class="contact">${h(t('guest.done.next', {desk:b.desk, by}))}${b.contactLine ? ` ${h(b.contactLine)}` : ''}</p>${b.deskContact ? `<a class="button" href="${h(b.deskContact)}">${h(t('guest.done.call', {desk:b.desk}))}</a>` : ''}<p>${h(t('guest.done.none', {desk:sentenceStart(b.desk)}))}</p>`;
   return layout('Your answers', `${header}
     ${!missed.length ? `<p>${h(t('guest.done.allright'))}</p>` : ''}
     ${before.length ? `<section class="section before"><h2>${h(t('guest.done.before'))}</h2>

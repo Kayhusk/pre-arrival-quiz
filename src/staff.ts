@@ -23,8 +23,8 @@ const belief = ({ question, result }: Issue) => {
 /** One rule: its drawing, what it is about, what the guest believed, what the house says. */
 const ruleCard = (issue: Issue, title: string) => `<li>${subjectImage(issue.question, 36)}<div><h4>${h(title)}</h4><p class="belief">${h(belief(issue))}</p>${corrections(issue).map(rule).join('')}</div></li>`;
 
-function clock(timeZone: string) {
-  const today = dayInZone(timeZone);
+function clock(timeZone: string, now: Date) {
+  const today = dayInZone(timeZone, now);
   const inDays = (n: number) => addDays(today,n);
   const tomorrow = inDays(1);
   const short = (day: string) => shortDay(day, today);
@@ -34,7 +34,7 @@ function clock(timeZone: string) {
     day: (day: string) => day === today ? t('desk.day.today') : day === tomorrow ? t('desk.day.tomorrow') : short(day),
     time: (value: string) => new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(value)),
     full: (value: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(value)),
-    zone: new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName')!.value,
+    zone: new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(now).find(p => p.type === 'timeZoneName')!.value,
   };
 }
 
@@ -45,8 +45,10 @@ function staffPage(buildingId: string, page: 'desk' | 'manager', title: string, 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${h(title)}</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/staff.css"><script src="/app.js" defer></script></head><body class="staff-page"><a class="skip" href="#content">Go to the list</a><header class="band"><div><nav aria-label="Pages">${pages}</nav><nav aria-label="Buildings">${buildings}</nav><h1>${h(title)}</h1><p class="sum">${h(summary)}</p></div></header><main class="staff" id="content">${content}<footer class="foot">${h(t('demo.note'))}</footer></main></body></html>`;
 }
 
-export function deskPage(buildingId: string, allRows: DeskRow[], origin: string) {
-  const b = getBuilding(buildingId), when = clock(b.timeZone);
+type Just = { guest: string; did: string };
+/** `just` names the guest somebody has just pressed a button for: the page opens there and says what happened. */
+export function deskPage(buildingId: string, allRows: DeskRow[], origin: string, now = new Date(), just: Just = { guest: '', did: '' }) {
+  const b = getBuilding(buildingId), when = clock(b.timeZone, now);
   const rows = allRows.filter(r => r.arrival.arrivalDate >= when.today);
   const settles = (r: DeskRow) => !r.rulesNotice && r.state === 'settle' && !r.actions.settledAt;
   const isOpen = (r: DeskRow) => (settles(r) || (!r.rulesNotice && r.state === 'none')) && !r.actions.messageSentAt;
@@ -65,7 +67,15 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string)
   /** Rules without an action, in one fold: their topics on the outside, the rules inside. */
   const more = (issues: Issue[], label: 'desk.more' | 'desk.info') => issues.length ? `<details><summary>${h(t(label, { topics: unique(issues.map(i => subjectName(i.question))).join(', ') }))}</summary><ul class="cases">${issues.map(i => ruleCard(i, subjectName(i.question))).join('')}</ul></details>` : '';
   const score = (row: DeskRow) => row.attempt?.result ? `<details><summary>${h(t('desk.details'))}</summary><p>${h(t('desk.det.score', { s: row.attempt.result.finalScore.toFixed(1), r: row.attempt.result.questions.length - row.issues.length, n: row.attempt.result.questions.length }))} ${h(t('desk.det.sent', { date: when.full(row.attempt.submittedAt!) }))}</p></details>` : '';
-  const line = (row: DeskRow, kind: string, state: string, does: string, cases: string, extra: string) => `<li class="arrival ${kind}" id="arrival-${h(row.arrival.id)}"><div class="who"><h3>${h(row.arrival.guestName)}</h3><p>${state}</p></div>${does ? `<div class="do">${does}</div>` : ''}${cases ? `<ul class="cases">${cases}</ul>` : ''}${extra ? `<div class="extra">${extra}</div>` : ''}</li>`;
+  const did = ({ arrival, actions }: DeskRow) => {
+    if (arrival.id !== just.guest) return '';
+    const still = { sent: !!actions.messageSentAt && !actions.settledAt, settled: !!actions.settledAt, undo: true, changed: true };
+    const words = { sent: t('desk.did.sent'), settled: t('desk.did.settled'), undo: t('desk.did.undo'), changed: t('desk.did.changed') };
+    const key = just.did as keyof typeof still;
+    return Object.hasOwn(still, key) && still[key] ? `<p class="did" tabindex="-1">${h(words[key])}</p>` : '';
+  };
+  const holds = (list: DeskRow[]) => list.some(r => did(r)) ? ' open' : '';
+  const line = (row: DeskRow, kind: string, state: string, does: string, cases: string, extra: string) => `<li class="arrival ${kind}" id="arrival-${h(row.arrival.id)}">${did(row)}<div class="who"><h3>${h(row.arrival.guestName)}</h3><p>${state}</p></div>${does ? `<div class="do">${does}</div>` : ''}${cases ? `<ul class="cases">${cases}</ul>` : ''}${extra ? `<div class="extra">${extra}</div>` : ''}</li>`;
 
   const show = (row: DeskRow) => {
     const { messageSentAt: sent, settledAt: settled } = row.actions, undo = button(row, 'undo', t('desk.undo'), 'plain');
@@ -80,7 +90,8 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string)
       return line(row, 'line', `<strong>${h(t(row.attempt ? 'desk.started' : 'desk.state.none'))}</strong> ${h(sent ? t('desk.sentby.none', { time: when.time(sent) }) : t(today ? 'desk.none.today' : 'desk.none.before'))}`,
         sent ? form(row, undo) : copy(row, t(today ? 'desk.copy.rules' : 'desk.copy.link')) + form(row, button(row, 'sent', t('desk.sent'))), '', message(row));
     }
-    if (settled) return line(row, 'line', h(t('desk.settledby', { time: when.time(settled) })), form(row, undo), '', more(row.settleIssues, 'desk.info') + score(row));
+    if (settled) return line(row, 'line', h(t('desk.settledby', { time: when.time(settled) })), form(row, undo),
+      row.settleIssues.map(i => ruleCard(i, i.question.condition)).join(''), message(row) + more(row.informationIssues, 'desk.more') + score(row));
     if (row.state === 'mention') return line(row, 'line', h(t('desk.state.info')), '', '', more(row.informationIssues, 'desk.info') + score(row));
     return line(row, 'line', h(t('desk.state.ok')), '', '', score(row));
   };
@@ -88,7 +99,7 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string)
   const day = (date: string) => {
     const here = rows.filter(r => r.arrival.arrivalDate === date).sort((a, c) => rank(a) - rank(c)), name = when.day(date), full = when.date(date);
     const active = here.filter(r => rank(r) < 5), done = here.filter(r => rank(r) === 5);
-    return `<section class="day"><h2>${h(name)}${name === full ? '' : ` <span>${h(full)}</span>`}</h2>${active.length ? `<ul>${active.map(show).join('')}</ul>` : ''}${done.length ? `<details class="nothing"><summary>${h(t('desk.nothing', { x: done.length }))}</summary><ul>${done.map(show).join('')}</ul></details>` : ''}</section>`;
+    return `<section class="day"><h2>${h(name)}${name === full ? '' : ` <span>${h(full)}</span>`}</h2>${active.length ? `<ul>${active.map(show).join('')}</ul>` : ''}${done.length ? `<details class="nothing"${holds(done)}><summary>${h(t('desk.nothing', { x: done.length }))}</summary><ul>${done.map(show).join('')}</ul></details>` : ''}</section>`;
   };
   const dates = unique(rows.map(r => r.arrival.arrivalDate)).sort();
   const soon = dates.filter(d => d <= when.soon), later = dates.filter(d => d > when.soon);
@@ -96,11 +107,11 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string)
   const contact = near.filter(r => settles(r) && isOpen(r)).length, waiting = near.filter(r => settles(r) && !isOpen(r)).length, remind = near.filter(r => r.state === 'none' && isOpen(r)).length, farOpen = far.filter(isOpen).length, hold = rows.filter(r => r.rulesNotice).length;
   const summary = [hold && t('desk.sum.hold', { h: hold }), contact && t('desk.sum.contact', { a: contact }), waiting && t('desk.sum.waiting', { w: waiting }), remind && t('desk.sum.none', { n: remind }), farOpen && t('desk.sum.later', { l: farOpen })].filter(Boolean).join(', ') || t('desk.sum.clear');
   return staffPage(b.id, 'desk', t('desk.title', { building: b.name }), rows.length ? summary : t('desk.empty'),
-    `${unique(rows.flatMap(r => r.rulesNotice ?? [])).map(notice => `<p class="notice">${h(notice)} <a href="/rules/${h(b.id)}">${h(t('desk.rules'))}</a></p>`).join('')}${contact + waiting ? `<p class="quiet hint">${h(t('desk.settle.means'))}</p>` : ''}${remind && b.arrivalNote ? `<p class="quiet hint">${h(t('desk.none.note'))} ${h(b.arrivalNote)}</p>` : ''}${rows.length && !soon.length ? `<p class="calm">${h(t('desk.soon.none', { d: config.soonDays }))}</p>` : ''}${soon.map(day).join('')}${later.length ? `<details class="later"><summary>${h(t('desk.later', { d: config.soonDays, l: far.length }))}</summary>${later.map(day).join('')}</details>` : ''}<p id="copy-status" role="status"></p><p class="quiet small">${h(t('desk.zone', { building: b.name, zone: when.zone }))}</p>`);
+    `${unique(rows.flatMap(r => r.rulesNotice ?? [])).map(notice => `<p class="notice">${h(notice)} <a href="/rules/${h(b.id)}">${h(t('desk.rules'))}</a></p>`).join('')}${contact + waiting ? `<p class="quiet hint">${h(t('desk.settle.means'))}</p>` : ''}${remind && b.arrivalNote ? `<p class="quiet hint">${h(t('desk.none.note'))} ${h(b.arrivalNote)}</p>` : ''}${rows.length && !soon.length ? `<p class="calm">${h(t('desk.soon.none', { d: config.soonDays }))}</p>` : ''}${soon.map(day).join('')}${later.length ? `<details class="later"${holds(far)}><summary>${h(t('desk.later', { d: config.soonDays, l: far.length }))}</summary>${later.map(day).join('')}</details>` : ''}<p id="copy-status" role="status"></p><p class="quiet small">${h(t('desk.zone', { building: b.name, zone: when.zone }))}</p>`);
 }
 
-export function managerPage(buildingId: string, report: Awaited<ReturnType<Store['manager']>>) {
-  const b = getBuilding(buildingId), when = clock(b.timeZone), few = report.firstAttempts < config.smallSampleSize;
+export function managerPage(buildingId: string, report: Awaited<ReturnType<Store['manager']>>, now = new Date()) {
+  const b = getBuilding(buildingId), when = clock(b.timeZone, now), few = report.firstAttempts < config.smallSampleSize;
   const rules = report.rules.filter(r => r.didntKnow), known = report.rules.filter(r => !r.didntKnow);
   type Row = typeof rules[number];
   /** One thin bar per rule: believed something wrong, didn't know, and the rest of the guests who were asked. The list below it says the same in words. */

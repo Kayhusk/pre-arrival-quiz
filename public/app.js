@@ -14,6 +14,9 @@ if (unsure) {
   reflect();
 }
 
+// After an action the desk opens at that guest. Start reading there. Jumping to the guest takes the focus away, so this waits for it.
+addEventListener('load', () => document.querySelector('.did')?.focus({ preventScroll: true }));
+
 // The copy buttons only show when there is a script to serve them.
 const status = document.getElementById("copy-status");
 document.querySelectorAll("[data-copy]").forEach((button) => {

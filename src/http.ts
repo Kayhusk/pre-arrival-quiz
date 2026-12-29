@@ -4,6 +4,8 @@ import { AppError, config, getBuilding } from './config.ts';
 import { guestQuiz } from './quizzes.ts';
 import { Store } from './store.ts';
 import { normalizeAnswer } from './scoring.ts';
+import { isOpen } from './model.ts';
+import type { Attempt, Quiz } from './model.ts';
 import * as views from './views.ts';
 import * as staff from './staff.ts';
 
@@ -35,6 +37,14 @@ async function formBody(req: IncomingMessage) {
   return new URLSearchParams(await body(req));
 }
 
+/** Where "Go on" leads: the first question not seen yet, then the first one left open, then the page before sending. */
+function goOn(quiz: Quiz, attempt: Attempt): string {
+  const unseen = quiz.questions.findIndex(q => !attempt.answers[q.id]);
+  if (unseen >= 0) return `?q=${unseen}`;
+  const open = quiz.questions.findIndex(q => isOpen(attempt, q.id));
+  return open >= 0 ? `?q=${open}&open=1` : '/check';
+}
+
 export function handler(store: Store, origin: string) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -44,7 +54,7 @@ export function handler(store: Store, origin: string) {
     let path = req.url ?? '/';
     const method = req.method;
     try {
-      if (!path.startsWith('/') || path.startsWith('//')) throw new AppError(400,'invalid_path','Use a path in this app.');
+      if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) throw new AppError(400,'invalid_path','Use a path in this app.');
       const url = new URL(path, origin);
       path = url.pathname;
       if (method !== 'GET' && req.headers.origin && req.headers.origin !== origin) throw new AppError(403, 'origin_rejected', 'Use this app to send your answers.');
@@ -52,7 +62,7 @@ export function handler(store: Store, origin: string) {
         const contents = await readFile(`public${path}`);
         res.writeHead(200, { 'Content-Type': path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.js') ? 'text/javascript; charset=utf-8' : path.endsWith('.woff2') ? 'font/woff2' : 'image/svg+xml' }); res.end(contents); return;
       }
-      if (method === 'GET' && path === '/api/health') { await store.db.query('SELECT 1'); json(res, { status: 'ok', mode: 'recorded-poc', database: 'postgresql' }); return; }
+      if (method === 'GET' && path === '/api/health') { await store.db.query('SELECT 1'); json(res, { status: 'ok', mode: 'recorded-poc', database: store.databaseKind }); return; }
       if (method === 'GET' && path === '/api/buildings') { json(res, { buildings: config.buildings.map(({ id,name,desk }) => ({ id,name,desk })) }); return; }
       if (method === 'POST' && path === '/api/arrivals') {
         const data = await objectBody(req);
@@ -85,7 +95,7 @@ export function handler(store: Store, origin: string) {
       if (method === 'POST' && match) { const data = await objectBody(req); await store.mark(match[1], data.attemptId as string|null, String(data.action ?? ''), String(data.initials ?? ''),revision(data.revision)); json(res, { saved: true }); return; }
       if (method === 'GET' && path === '/') { html(res, views.home()); return; }
       match = /^\/buildings\/([^/]+)$/.exec(path);
-      if (method === 'GET' && match) { html(res, views.registration(match[1])); return; }
+      if (method === 'GET' && match) { html(res, views.registration(match[1], store.now(), url.searchParams.get('problem') ?? '')); return; }
       match = /^\/rules\/([^/]+)$/.exec(path);
       if (method === 'GET' && match) {
         const b = getBuilding(match[1]), rules=await store.rules(b.id);
@@ -96,8 +106,13 @@ export function handler(store: Store, origin: string) {
       }
       if (method === 'POST' && path === '/arrivals') {
         const data = await formBody(req);
-        const arrival = await store.createArrival({ buildingId: data.get('buildingId') ?? '', guestName: data.get('guestName') ?? '', arrivalDate: data.get('arrivalDate') ?? '' });
-        redirect(res, `/guest/${arrival.token}`); return;
+        const buildingId = data.get('buildingId') ?? '';
+        try { redirect(res, `/guest/${(await store.createArrival({ buildingId, guestName: data.get('guestName') ?? '', arrivalDate: data.get('arrivalDate') ?? '' })).token}`); }
+        catch (error) {
+          const problem = error instanceof AppError && { invalid_name: 'name', invalid_date: 'date', arrival_out_of_range: 'date' }[error.code];
+          if (problem) redirect(res, `/buildings/${buildingId}?problem=${problem}`); else throw error;
+        }
+        return;
       }
       match = /^\/guest\/([^/]+)(\/start)?$/.exec(path);
       if (match) {
@@ -105,35 +120,37 @@ export function handler(store: Store, origin: string) {
         if (method === 'POST' && match[2]) {
           const data = await formBody(req); const attempt = await store.start(arrival.token, data.get('retake') === '1');
           const quiz=await store.quiz(attempt.quizId);
-          const next=Math.max(0,quiz.questions.findIndex(q=>!attempt.answers[q.id]));
-          redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}${attempt.submittedAt?'':`?q=${next}`}`); return;
+          redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}${attempt.submittedAt ? '' : goOn(quiz, attempt)}`); return;
         }
         if (method === 'GET' && !match[2]) {
           const attempt = await store.latest(arrival.id);
           if (attempt?.submittedAt) { redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}`); return; }
-          html(res, views.start(arrival, attempt?await store.quiz(attempt.quizId):await store.availableQuiz(arrival.buildingId), attempt)); return;
+          html(res, views.start(arrival, attempt?await store.quiz(attempt.quizId):await store.availableQuiz(arrival.buildingId), attempt, store.now())); return;
         }
       }
-      match = /^\/guest\/([^/]+)\/attempts\/([^/]+)(\/(answer|submit))?$/.exec(path);
+      match = /^\/guest\/([^/]+)\/attempts\/([^/]+)(\/(answer|submit|check))?$/.exec(path);
       if (match) {
         const token = match[1], id = match[2]; const arrival = await store.arrival(token);
         let attempt = await store.attempt(token, id); const quiz = await store.quiz(attempt.quizId);
         const base = `/guest/${token}/attempts/${id}`;
         if (method === 'GET' && !match[3]) {
-          if (attempt.submittedAt) { const rules=await store.rules(arrival.buildingId); html(res, views.resultPage(arrival, attempt, quiz, {rulesHash:rules.cached?'unavailable':rules.hash})); }
+          if (attempt.submittedAt) { const rules=await store.rules(arrival.buildingId); html(res, views.resultPage(arrival, attempt, quiz, {rulesHash:rules.cached?'unavailable':rules.hash}, url.searchParams.get('note') === 'late', store.now())); }
+          else if (!url.searchParams.has('q')) redirect(res, base + goOn(quiz, attempt));
           else {
-            const q = url.searchParams.has('q') ? Number(url.searchParams.get('q')) : Math.max(0, quiz.questions.findIndex(q => !attempt.answers[q.id]));
+            const q = Number(url.searchParams.get('q'));
             if (!Number.isSafeInteger(q) || q < 0 || q >= quiz.questions.length) throw new AppError(400, 'invalid_question', 'Choose a question in this quiz.');
-            html(res, views.questionPage(arrival, attempt, quiz, q));
+            html(res, views.questionPage(arrival, attempt, quiz, q, { elsewhere: url.searchParams.get('note') === 'elsewhere', onlyOpen: url.searchParams.get('open') === '1' }));
           }
           return;
         }
-        if (method === 'POST' && match[3]) {
+        // Every sent form is answered with a redirect, so the browser's Back never meets a sent form.
+        if (method === 'GET' && match[4] === 'check') {
+          if (attempt.submittedAt) redirect(res, base); else html(res, views.checkPage(arrival, attempt, quiz));
+          return;
+        }
+        if (method === 'POST' && (match[4] === 'answer' || match[4] === 'submit')) {
           const data = await formBody(req);
-          if (attempt.submittedAt) {
-            const when=new Intl.DateTimeFormat('en-US',{timeZone:getBuilding(arrival.buildingId).timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(attempt.submittedAt));
-            html(res,views.errorPage(`These answers were already sent on ${when}. Changes on this older page were not saved.`,base),409); return;
-          }
+          if (attempt.submittedAt) { redirect(res, `${base}?note=late`); return; }
           let go = 'send', index = 0;
           if (match[4] === 'answer') {
             index = Number(data.get('index')); const questionId = data.get('questionId') ?? '';
@@ -147,23 +164,29 @@ export function handler(store: Store, origin: string) {
               const answer=normalizeAnswer(quiz.questions[index],incoming);
               const same=answer.unsure===current.unsure && answer.leftOpen===current.leftOpen && answer.optionIds.length===current.optionIds.length && answer.optionIds.every((value,i)=>value===current.optionIds[i]);
               if(!same) {
-                html(res,views.questionPage(arrival,attempt,quiz,index,'This question was saved elsewhere. Check it and go on.')); return;
+                redirect(res, `${base}?q=${index}&note=elsewhere${data.get('open') === '1' ? '&open=1' : ''}`); return;
               }
             }
             go = data.get('go') ?? 'next';
           }
+          if (go === 'next' && data.get('open') === '1') {
+            const next = quiz.questions.findIndex((q, i) => i > index && isOpen(attempt, q.id));
+            redirect(res, next < 0 ? `${base}/check` : `${base}?q=${next}&open=1`); return;
+          }
           if (go !== 'send') { redirect(res, `${base}?q=${Math.max(0, Math.min(quiz.questions.length-1, index+(go === 'back' ? -1 : 1)))}`); return; }
           try { await store.submit(token, id, attempt.revision, data.get('confirmUnanswered') === '1'); redirect(res, base); }
-          catch (error) { if (error instanceof AppError && error.code === 'unanswered') html(res, views.openQuestions(arrival, attempt, quiz)); else throw error; }
+          catch (error) { if (error instanceof AppError && error.code === 'unanswered') redirect(res, `${base}/check`); else throw error; }
           return;
         }
       }
-      if (method === 'GET' && path === '/desk') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.deskPage(id, await store.desk(id), origin)); return; }
-      if (method === 'GET' && path === '/manager') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.managerPage(id, await store.manager(id))); return; }
+      if (method === 'GET' && path === '/desk') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.deskPage(id, await store.desk(id), origin, store.now(), { guest: url.searchParams.get('guest') ?? '', did: url.searchParams.get('did') ?? '' })); return; }
+      if (method === 'GET' && path === '/manager') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.managerPage(id, await store.manager(id), store.now())); return; }
       if (method === 'POST' && path === '/desk/actions') {
         const data = await formBody(req); const buildingId = data.get('buildingId') ?? ''; getBuilding(buildingId);
-        await store.mark(data.get('arrivalId') ?? '', data.get('attemptId') || null, data.get('state') ?? '', data.get('initials') ?? '',revision(data.get('revision')));
-        redirect(res, `/desk?building=${buildingId}`); return;
+        const guest = encodeURIComponent(data.get('arrivalId') ?? ''); let did = data.get('state') ?? '';
+        try { await store.mark(data.get('arrivalId') ?? '', data.get('attemptId') || null, did, data.get('initials') ?? '',revision(data.get('revision'))); }
+        catch (error) { if (error instanceof AppError && ['desk_changed', 'new_attempt'].includes(error.code)) did = 'changed'; else throw error; }
+        redirect(res, `/desk?building=${buildingId}&guest=${guest}&did=${did}#arrival-${guest}`); return;
       }
       throw new AppError(404, 'not_found', 'That page or API route is not available.');
     } catch (error) {

@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { attachDatabasePool } from '@vercel/functions';
 import { PostgresDatabase } from '../src/postgres.ts';
 import { Store } from '../src/store.ts';
-import { hostedHandler } from '../src/hosted.ts';
+import { protectedHandler } from '../src/hosted.ts';
 import { hostedOrigins, requestOrigin } from '../src/origins.ts';
 import { retryingApplication } from '../src/retry.ts';
 
@@ -20,7 +20,7 @@ export default async function entry(req: IncomingMessage, res: ServerResponse) {
   try {
     const origin = requestOrigin(req.headers.host,hostedOrigins(process.env));
     if (!origin) { res.writeHead(421,{'Cache-Control':'no-store'}); res.end('This host does not serve this demo.'); return; }
-    await hostedHandler(await application(),origin,accessCode!)(req,res);
+    await protectedHandler(application,origin,accessCode??'')(req,res);
   } catch {
     // Neither driver error text nor environment values belong in responses or logs.
     res.writeHead(503,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});

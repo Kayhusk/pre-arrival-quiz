@@ -1,12 +1,10 @@
 import { createServer } from 'node:http';
-import { config } from './config.ts';
+import { localRuntime } from './runtime.ts';
 import { Store } from './store.ts';
 import { handler } from './http.ts';
 import { openDatabase } from './open-database.ts';
 
-const host = process.env.HOST ?? config.host;
-const port = Number(process.env.PORT ?? config.port);
-if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Choose a valid local port.');
+const {host,port}=localRuntime();
 const { db, kind } = await openDatabase();
 const store = new Store(db);
 await store.init(undefined, { migrations: kind === 'pglite' });

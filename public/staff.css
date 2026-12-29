@@ -2,8 +2,8 @@
    A pale sea, and an ivory card for every guest who needs something. Everything else lies quietly on the sea.
    The rules speak in serif, the app in sans, what a guest believed in terracotta, as on the guest's pages. */
 
-.staff-page { --band: #143938; --band-ink: #fff6da; --band-soft: #b9d5cc; --wrong: #b84b2e; --gap: #008a78; --rest: #dfe3d6; font-size: 1.0625rem; }
-@media (prefers-color-scheme: dark) { .staff-page { --band: #06171a; --wrong: #e2683f; --gap: #2fa297; --rest: #2b4948; } }
+.staff-page { --band: #143938; --band-ink: #fff6da; --band-soft: #b9d5cc; --wrong: #b84b2e; --gap: #4169b0; --rest: #dfe3d6; font-size: 1.0625rem; }
+@media (prefers-color-scheme: dark) { .staff-page { --band: #06171a; --wrong: #e2683f; --gap: #6a96d6; --rest: #2b4948; } }
 
 .band { background: var(--band); color: var(--band-ink); }
 .band > div { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 2rem; align-items: baseline; max-width: 80rem; margin: 0 auto; padding: 0.75rem 2rem 1.375rem; }
@@ -30,6 +30,9 @@
 .day > ul { margin-top: 0.75rem; }
 
 .arrival { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 2rem; align-items: start; }
+.arrival { scroll-margin-top: 1rem; }
+.did { grid-column: 1 / -1; padding: 0.625rem 0.875rem; margin-bottom: 0.75rem; background: var(--pick); border-radius: 0.5rem; font-weight: 600; }
+.did:focus { outline: none; }
 .arrival h3 { font-size: 1.3125rem; }
 .arrival .who p { margin-top: 0.125rem; }
 .do, .do form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
@@ -97,6 +100,7 @@
 @media (max-width: 60rem) {
   .arrival { grid-template-columns: minmax(0, 1fr); }
   .do { margin-top: 0.5rem; }
+  .do form > button.plain:first-of-type { margin-left: -1.1875rem; }
   .heads { grid-template-columns: 1fr; }
   .heads span + span { display: none; }
   .each { position: static; width: auto; height: auto; clip-path: none; white-space: normal; }

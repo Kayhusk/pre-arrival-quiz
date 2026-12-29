@@ -18,6 +18,8 @@ export const staffText = {
   'desk.show': 'Show message', 'desk.sent': 'Mark sent', 'desk.settle': 'Mark settled', 'desk.undo': 'Undo',
   'desk.sentby': 'Message sent, {time}. Waiting for an answer.', 'desk.sentby.none': 'Reminder sent, {time}',
   'desk.settledby': 'Settled, {time}',
+  'desk.did.sent': 'Marked as sent.', 'desk.did.settled': 'Marked as settled. This guest now stands down here.', 'desk.did.undo': 'Undone.',
+  'desk.did.changed': 'Somebody else changed this guest in the meantime. Nothing was saved, this is how it stands now.',
   'desk.details': 'Score', 'desk.det.score': 'Knew {r} of {n} rules, score {s} of 4. It decides nothing.',
   'desk.det.sent': 'Quiz answered {date}.', 'desk.zone': 'Times are in the time zone of {building} ({zone}).',
   'mgr.recorded': "These questions were prepared and checked in advance. The app can't make new ones yet.",

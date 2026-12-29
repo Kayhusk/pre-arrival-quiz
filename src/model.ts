@@ -10,3 +10,5 @@ export type Attempt = { id: string; arrivalId: string; quizId: string; number: n
 export type ActionState = { messageSentAt: string | null; settledAt: string | null; initials: string; sentBy: string; settledBy: string; revision: number };
 export type Issue = { question: Question; result: QuestionResult };
 export type DeskRow = { arrival: Arrival; attempt: Attempt | null; quiz: Quiz; state: 'settle' | 'mention' | 'ok' | 'none'; issues: Issue[]; settleIssues: Issue[]; informationIssues: Issue[]; actions: ActionState; reopened: boolean; message: string; rulesNotice?: string };
+/** Not answered: never seen, or passed with Next. */
+export const isOpen = (attempt: Attempt, questionId: string) => attempt.answers[questionId]?.leftOpen ?? true;

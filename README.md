@@ -78,7 +78,7 @@ JSON errors have `error` and `message`. Revision conflicts and locked edits retu
 | Method and path | Body or result |
 | --- | --- |
 | `GET /api/health`, `GET /api/buildings` | Database check; configured building choices |
-| `POST /api/arrivals` | `{ "buildingId":"harbor-lofts", "guestName":"Demo", "arrivalDate":"2026-12-30" }` → token and guestUrl |
+| `POST /api/arrivals` | `{ "buildingId":"harbor-lofts", "guestName":"Demo", "arrivalDate":"YYYY-MM-DD" }` with a date from today through the booking window → token and guestUrl |
 | `GET /api/guest/:token` | Booking, saved attempt and quiz; key hidden until sent |
 | `POST /api/guest/:token/attempts` | `{}` → the existing or first attempt |
 | `PATCH /api/guest/:token/attempts/:id` | `{ "revision":0, "answers":{ "gym":{ "optionIds":["c"], "unsure":false } } }` → saved revision |
@@ -87,10 +87,10 @@ JSON errors have `error` and `message`. Revision conflicts and locked edits retu
 | `POST /api/desk/:arrivalId/actions` | `{ "attemptId":"...", "revision":0, "action":"sent", "initials":"" }`; action is sent, settled or undo; use null attemptId before answers are submitted |
 | `GET /api/manager?buildingId=harbor-lofts` | Arrivals completed and per-rule exposure/misunderstanding counts |
 
-Example first request, without keys on the local app:
+Example first request, without keys on the local app. Replace `YYYY-MM-DD` with today's date in the building's time zone:
 
 ```sh
-curl -H 'Content-Type: application/json' --data '{"buildingId":"harbor-lofts","guestName":"Demo","arrivalDate":"2026-12-30"}' http://127.0.0.1:8813/api/arrivals
+curl -H 'Content-Type: application/json' --data '{"buildingId":"harbor-lofts","guestName":"Demo","arrivalDate":"YYYY-MM-DD"}' http://127.0.0.1:8813/api/arrivals
 ```
 
 Use the returned token in the paths above, and the returned revision on each save. IDs in this document are examples, not customer data.

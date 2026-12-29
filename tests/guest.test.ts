@@ -4,6 +4,8 @@ import type { Arrival, Attempt, Quiz } from '../src/model.ts';
 import { recordedQuizzes, normalizeQuote } from '../src/quizzes.ts';
 import { scoreQuiz } from '../src/scoring.ts';
 import { h, resultPage, start } from '../src/views.ts';
+import { addDays, dayInZone } from '../src/dates.ts';
+import { getBuilding } from '../src/config.ts';
 
 for (const recorded of recordedQuizzes()) {
   const arrival: Arrival = { id:'demo', buildingId:recorded.buildingId, guestName:'Ana <test>', arrivalDate:'2026-12-30', token:'example' };
@@ -37,6 +39,12 @@ for (const recorded of recordedQuizzes()) {
     assert(page.includes('Incorrect answer'));
     assert(page.includes('<h3>' + h(quiz.questions[2].prompt) + '</h3>'));
     assert(!page.includes('Also right'));
+  });
+  test(quiz.buildingId + ' says what to do, by which day, and that silence is fine', () => {
+    const today = dayInZone(getBuilding(quiz.buildingId).timeZone);
+    const later = resultPage({...arrival, arrivalDate:addDays(today,1)}, attempt, quiz, quiz);
+    assert(/Is one of these about you\? Tell the [a-z ]+ before you arrive on [A-Z][a-z]{2}, /.test(later)); assert(later.includes('None of them? Then you’re all set.'));
+    assert(/Tell the [a-z ]+ before you arrive\./.test(resultPage({...arrival, arrivalDate:today}, attempt, quiz, quiz)));
   });
   test(quiz.buildingId + ' does not give stale instructions after rules change', () => {
     const page = resultPage(arrival, attempt, quiz, {...quiz, rulesHash:'new'});

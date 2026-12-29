@@ -69,11 +69,11 @@ test('manager distinguishes missed right options; all three surfaces keep arriva
     assert.equal(rule.wrong,0);
     assert.equal(rule.incomplete,1);
     assert.equal(rule.didntKnow,1);
-    assert(managerPage('pine-court',report).includes('1 missed part of it'));
+    assert(managerPage('pine-court',report,testClock()).includes('1 missed part of it'));
     const rows = await store.desk('pine-court','2026-12-29');
     assert(rows[0].message.includes('tomorrow, Wed, Dec 30'));
     assert(rows[0].message.includes('\n'));
-    const guest = resultPage(arrival,sent,quiz,quiz), desk = deskPage('pine-court',rows,'http://127.0.0.1:8813');
+    const guest = resultPage(arrival,sent,quiz,quiz,false,testClock()), desk = deskPage('pine-court',rows,'http://127.0.0.1:8813',testClock());
     // The keys come first, then the hours: nobody hands them over after 11:00 PM.
     const keys = 'There is no self check-in: the concierge meets you', hours = 'the concierge, who is on site from 7:00 AM to 11:00 PM';
     for (const surface of [guest,desk,rows[0].message]) {
