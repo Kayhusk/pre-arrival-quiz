@@ -1,14 +1,19 @@
 import {config, getBuilding} from './config.ts';
+import {dayInZone} from './dates.ts';
 import {ruleEvidence} from './evidence.ts';
 import type {Answers, Attempt, Quiz} from './model.ts';
 import {beforeAndSince} from './learning.ts';
 import type {RuleCount} from './learning.ts';
 import type {Store} from './store.ts';
 
-export async function manager(this: Store, buildingId: string) {
-    getBuilding(buildingId);
+export async function manager(this: Store, buildingId: string, {includeDemo=true}={}) {
+    const today=dayInZone(getBuilding(buildingId).timeZone,this.now());
     const current = await this.rules(buildingId);
-    const counted = (await this.db.query<{count:string;first:string|null;last:string|null}>('SELECT count(*), min(arrival_date) AS first, max(arrival_date) AS last FROM arrivals WHERE building_id=$1',[buildingId])).rows[0];
+    const counted = (await this.db.query<{count:string;samples:string;first:string|null;last:string|null}>(`
+      SELECT count(*),count(*) FILTER(WHERE is_demo) AS samples,min(day) AS first,max(day) AS last FROM (
+        SELECT is_demo, CASE WHEN demo_days IS NULL THEN arrival_date ELSE to_char($3::date+demo_days,'YYYY-MM-DD') END AS day
+        FROM arrivals WHERE building_id=$1 AND ($2::boolean OR NOT is_demo)
+      ) AS visible`,[buildingId,includeDemo,today])).rows[0];
     const byRule = new Map<string, ReturnType<typeof managerRule>>();
     const earlier = new Map<string, { shown: number; didntKnow: number }>();
     const byQuiz = new Map<string, Map<string, RuleCount>>();
@@ -17,8 +22,8 @@ export async function manager(this: Store, buildingId: string) {
     if (!current.cached) {
       const attempts = await this.db.query<Pick<Attempt,'quizId'|'result'|'answers'>>(
         `SELECT quiz_id AS "quizId", result, answers FROM attempts
-         WHERE number=1 AND submitted_at IS NOT NULL AND arrival_id IN (SELECT id FROM arrivals WHERE building_id=$1)
-         ORDER BY submitted_at DESC, id`, [buildingId]);
+         WHERE number=1 AND submitted_at IS NOT NULL AND arrival_id IN (SELECT id FROM arrivals WHERE building_id=$1 AND ($2::boolean OR NOT is_demo))
+         ORDER BY submitted_at DESC, id`, [buildingId,includeDemo]);
       const versions = new Map<string, Quiz>();
       for (const attempt of attempts.rows) {
         const quiz = versions.get(attempt.quizId) ?? await this.quiz(attempt.quizId);
@@ -71,8 +76,8 @@ export async function manager(this: Store, buildingId: string) {
         mostCommonWrongQuote: example.options.find(matches)?.quote ?? null,
         before: earlier.get(row.ruleId) ?? null, again: beforeAndSince([...byQuiz.get(row.ruleId)!.values()]), few: row.shown < config.smallSampleSize,
         didntKnow: row.wrong + row.incomplete + row.unsure + row.leftOpen };
-    }).sort((a,b) => b.didntKnow-a.didntKnow || b.wrong-a.wrong || b.weight-a.weight || a.ruleId.localeCompare(b.ruleId));
-    return { rulesAvailable: !current.cached, rulesHash: current.hash, rulesReadAt: current.recordedAt, firstAttempts, earlierAttempts, totalArrivals: Number(counted.count),
+    }).sort((a,b) => b.didntKnow*a.shown-a.didntKnow*b.shown || b.shown-a.shown || b.wrong-a.wrong || b.weight-a.weight || a.ruleId.localeCompare(b.ruleId));
+    return { rulesAvailable: !current.cached, rulesHash: current.hash, rulesReadAt: current.recordedAt, firstAttempts, earlierAttempts, totalArrivals: Number(counted.count), demoCount: Number(counted.samples),
       firstDay: counted.first, lastDay: counted.last, rules };
   }
 

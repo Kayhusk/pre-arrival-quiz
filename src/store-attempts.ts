@@ -1,9 +1,12 @@
-import {randomUUID} from 'node:crypto';
-import {AppError} from './config.ts';
-import {normalizeAnswer, scoreQuiz} from './scoring.ts';
-import type {Answers, Attempt} from './model.ts';
-import type {Store} from './store.ts';
-import {attemptColumns} from './store-queries.ts';
+import { randomUUID } from 'node:crypto';
+import { AppError, config } from './config.ts';
+import { normalizeAnswer, scoreQuiz } from './scoring.ts';
+import { isStayAnswer, stayQuestions } from './stay.ts';
+import type { Stay } from './stay.ts';
+import type { Answers, Attempt } from './model.ts';
+import type { Reply } from './triage.ts';
+import type { Store } from './store.ts';
+import { attemptColumns } from './store-queries.ts';
 
 export async function latest(this: Store, arrivalId: string): Promise<Attempt | null> {
     const result = await this.db.query<Attempt>(`SELECT ${attemptColumns} FROM attempts WHERE arrival_id=$1 ORDER BY number DESC LIMIT 1`, [arrivalId]);
@@ -60,3 +63,46 @@ export async function submit(this: Store, token: string, id: string, revision: n
     if (!stored.rows.length && !now.submittedAt) throw new AppError(409, 'stale_revision', 'Answers changed before sending. Reload before sending.');
     return now;
   }
+
+/** What the guest says about the trip. Fixed together with the answers; a topic that isn't sent again counts as not answered. */
+export async function saveStay(this: Store, token: string, id: string, revision: number, input: unknown): Promise<Attempt> {
+  const attempt = await this.attempt(token, id), quiz = await this.quiz(attempt.quizId);
+  if (attempt.submittedAt) throw new AppError(409, 'attempt_locked', 'These answers have already been sent.');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AppError(400, 'invalid_stay', 'Use an answer for each topic.');
+  const topics = stayQuestions(config.topics, quiz.rulesText), stay: Stay = {};
+  for (const [id, answer] of Object.entries(input)) {
+    const topic = topics.find(t => t.id === id);
+    if (!topic || !isStayAnswer(answer, topic)) throw new AppError(400, 'invalid_stay', 'Use the topics and answers of this step.');
+    stay[id] = { ask: topic.stay!.ask, says: answer === 'more' ? topic.stay!.more!.says : topic.stay!.says, answer };
+  }
+  const saved = await this.db.query('UPDATE attempts SET stay=$1,revision=revision+1 WHERE id=$2 AND revision=$3 AND submitted_at IS NULL RETURNING id', [JSON.stringify(stay), id, revision]);
+  const now = await this.attempt(token, id);
+  // The same answers sent twice are no conflict.
+  if (!saved.rows.length && (now.submittedAt || JSON.stringify(Object.entries(now.stay ?? {}).map(([id, said]) => [id, said.answer]).sort()) !== JSON.stringify(Object.entries(stay).map(([id, said]) => [id, said.answer]).sort()))) throw new AppError(409, 'stale_revision', 'This page is older than your saved answers. Reload before continuing.');
+  return now;
+}
+
+export async function replies(this: Store, attemptId: string): Promise<Record<string, Reply>> {
+  const rows = (await this.db.query<{ topic: string; reply: Reply }>('SELECT topic,reply FROM guest_replies WHERE attempt_id=$1', [attemptId])).rows;
+  return Object.fromEntries(rows.map(row => [row.topic, row.reply]));
+}
+
+/** "That works for me", "I need help with this", or null to take it back. Pressed after sending: never touches answers or points, twice is once. Asking for help opens a line again that the desk had closed. */
+export async function reply(this: Store, token: string, id: string, topic: unknown, said: unknown): Promise<Record<string, Reply>> {
+  const attempt = await this.attempt(token, id);
+  if (!attempt.submittedAt) throw new AppError(409, 'not_sent', 'Send your answers first.');
+  const offered = topic === '' || (typeof topic === 'string' && !!attempt.stay && Object.hasOwn(attempt.stay, topic) && attempt.stay[topic].answer !== 'no');
+  if (!offered || !(said === null || said === 'help' || (said === 'works' && topic !== ''))) throw new AppError(400, 'invalid_reply', 'Use a topic of this stay, and works, help or null.');
+  await this.db.transaction(async tx => {
+    // The same lock as for the desk's own marks: a request for help can't slip in unseen under "Arranged".
+    await tx.query('SELECT id FROM arrivals WHERE id=$1 FOR UPDATE', [attempt.arrivalId]);
+    const before = (await tx.query<{ reply: Reply }>('SELECT reply FROM guest_replies WHERE attempt_id=$1 AND topic=$2', [id, topic])).rows[0]?.reply ?? null;
+    if (before === said) return;
+    if (said) await tx.query('INSERT INTO guest_replies(attempt_id,topic,reply) VALUES ($1,$2,$3) ON CONFLICT (attempt_id,topic) DO UPDATE SET reply=EXCLUDED.reply,said_at=CURRENT_TIMESTAMP', [id, topic, said]);
+    else await tx.query('DELETE FROM guest_replies WHERE attempt_id=$1 AND topic=$2', [id, topic]);
+    if (said !== 'help' && before !== 'help') return;
+    await tx.query('INSERT INTO desk_actions(arrival_id,context) VALUES ($1,$2) ON CONFLICT DO NOTHING', [attempt.arrivalId, id]);
+    await tx.query(`UPDATE desk_actions SET revision=revision+1,last_action=''${said === 'help' ? ",outcome=CASE WHEN settled_at IS NOT NULL OR message_sent_at IS NOT NULL THEN 'reopened' ELSE outcome END,settled_at=NULL,settled_by='',message_sent_at=NULL,sent_by=''" : ''} WHERE arrival_id=$1 AND context=$2`, [attempt.arrivalId, id]);
+  });
+  return this.replies(id);
+}

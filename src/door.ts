@@ -1,27 +1,33 @@
+import type { StaffRole } from './roles.ts';
+import { t } from './text.ts';
+import { h } from './view-common.ts';
 // The entry page loads before the app. It takes no code, path or guest data.
-export function doorPage(wrong = false): string {
+export function doorPage(wrong = false, role:StaffRole = 'desk', closed = false): string {
+  const title=h(t(role==='desk'?'door.desk':'door.manager'));
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${wrong ? 'Check your access code · ' : ''}House rules quiz</title>
+  <title>${wrong ? h(t('door.retry'))+' · ' : ''}${title}</title>
   <link rel="stylesheet" href="/door.css">
 </head>
 <body>
   <main>
     ${entrance}
     <div class="paper">
-      <h1>House rules quiz</h1>
-      <p id="hint">This demo is private. You’ll find the access code in your invitation email.</p>
+      <h1>${title}</h1>
+      ${closed ? `<p>${h(t('door.closed'))}</p>` : `
+      <p id="hint">${h(t(role==='desk'?'door.desk.hint':'door.manager.hint'))}</p>
       <form method="post">
-        <label for="code">Access code</label>
+        <label for="code">${h(t('door.code'))}</label>
         <input id="code" name="code" type="password" autocomplete="current-password"
           autocapitalize="none" spellcheck="false" required
           ${wrong ? 'aria-invalid="true" aria-describedby="problem hint" autofocus' : 'aria-describedby="hint"'}>
-        ${wrong ? '<p id="problem" role="alert">That code didn’t work. Try copying it from the invitation email.</p>' : ''}
-        <button type="submit">Open demo <span aria-hidden="true">→</span></button>
-      </form>
+        ${wrong ? `<p id="problem" role="alert">${h(t('door.error'))}</p>` : ''}
+        <button type="submit">${h(t('door.button'))}</button>
+      </form>`}
+      <a href="/">${h(t('nav.back'))}</a>
     </div>
   </main>
 </body>

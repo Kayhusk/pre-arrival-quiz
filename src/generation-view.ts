@@ -1,3 +1,6 @@
+import {hidden} from './staff-common.ts';
+import {requestId} from './idempotency.ts';
+import {lostTopics} from './withdraw.ts';
 import type {Quiz} from './model.ts';
 import type {GenerationRun} from './generation-store.ts';
 import {config,getBuilding} from './config.ts';
@@ -30,7 +33,28 @@ function leftOut(report:Record<string,unknown>) {
   return [spare>0&&Number(report.selected)>0&&t('learn.out.spare',{x:spare,n:config.maxQuestions}),...[...counts].map(([key,x])=>t(key,{x}))].filter(Boolean).map(text=>`<li>${h(text)}</li>`).join('');
 }
 /** The questions new guests get, with the right answers: open as soon as somebody has made them. */
-const questionList=(quiz:Quiz,open:boolean)=>`<details class="questions"${open?' open':''}><summary>${h(t('learn.questions',{n:quiz.questions.length}))}</summary><ol>${quiz.questions.map(q=>`<li>${h(q.prompt)}<br><span class="quiet">${h(t('mgr.right'))}: ${h(q.options.filter(o=>q.correctOptionIds.includes(o.id)).map(o=>o.text).join(' / '))}</span></li>`).join('')}</ol></details>`;
+const topicNames=(ids:string[])=>ids.map(id=>config.topics.find(t=>t.id===id)?.name??id).join(', ');
+function questionList(quiz:Quiz,open:boolean,editable:boolean) {
+  const required=getBuilding(quiz.buildingId).mustAsk;
+  const floor=quiz.questions.length<=config.minQuestions;
+  const items=quiz.questions.map((q,i)=>{
+    const lost=lostTopics(quiz,q,required);
+    const action=!editable||floor?'':`<details class="remove">
+      <summary aria-label="${h(t('pull.label',{n:i+1}))}">${h(t('pull.start'))}</summary>
+      <form action="/manager/remove" method="post">
+        ${hidden('buildingId',quiz.buildingId)}${hidden('quizId',quiz.id)}${hidden('questionId',q.id)}${hidden('requestId',requestId())}
+        <p>${h(t('pull.warning'))}</p>
+        <label>${h(t('pull.reason'))}<input class="field" type="text" name="reason" required pattern=".*\\S.*"></label>
+        ${lost.length?`<label><input type="checkbox" name="acknowledge" value="1" required> ${h(t('pull.ack',{topics:topicNames(lost)}))}</label>`:''}
+        <button type="submit" class="main">${h(t('pull.start'))}</button>
+      </form></details>`;
+    return `<li><strong>${h(q.prompt)}</strong>
+      <ul>${q.options.map(o=>`<li><b>${h(t(q.correctOptionIds.includes(o.id)?'mgr.right':'mgr.wrong'))}</b> ${h(o.text)}</li>`).join('')}</ul>${action}</li>`;
+  });
+  return `<details class="questions"${open?' open':''}><summary>${h(t('learn.questions',{n:items.length}))}</summary>
+    ${!editable?`<p>${h(t('pull.check'))}</p>`:floor?`<p>${h(t('pull.limit',{n:config.minQuestions}))}</p>`:''}
+    <ol>${items.join('')}</ol></details>`;
+}
 
 export function generationPanel(buildingId:string,ready:boolean,current:Quiz|null,run:GenerationRun|null,unavailableReason?:string|null,counts?:Report,justMade=false) {
   const b=getBuilding(buildingId), report=run?.report;
@@ -47,7 +71,7 @@ export function generationPanel(buildingId:string,ready:boolean,current:Quiz|nul
     <p class="working" role="status" data-text="${h(t('make.working'))}"></p><p class="working seconds" aria-hidden="true" data-text="${h(t('make.seconds'))}"></p>`:''}
     ${Array.isArray(report?.warnings)?report.warnings.map(w=>`<p role="status">${h(String(w))}</p>`).join(''):''}
     ${note?`<p role="status"${made?' class="made"':''}>${h(note)}</p>`:''}
-    ${current?questionList(current,made):''}
+    ${current?questionList(current,made,!!counts?.rulesAvailable&&!stale):''}
     <details><summary>${h(t('make.more'))}</summary>
       <p>${h(t('make.kept'))} <a href="/rules/${h(b.id)}">Read the house rules</a>.</p>
       ${read&&!stale?`<p>${h(t('learn.rules.same',{read}))}</p>`:''}

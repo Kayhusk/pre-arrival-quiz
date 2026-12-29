@@ -115,5 +115,9 @@ test('manager API counts identical questions across quiz IDs but keeps different
     assert.match(page, /No &lt;deposit&gt;/);
     assert(!page.includes('<deposit>'));
     assert.match(page, /1 of 3/);
+    assert.match(page, /%<\/strong>.*missed it \(\d+ of 5 asked\)/);
+    assert.match(page,/Few asked/);
+    assert(page.indexOf('class="missed"')<page.indexOf('before you rewrite a rule'));
+    assert(page.includes('/manager/quizzes?building=')&&!page.includes('id="quiz-making"')&&!page.includes('href="/desk'));
   } finally { server.closeAllConnections(); server.close(); await store.close(); }
 });

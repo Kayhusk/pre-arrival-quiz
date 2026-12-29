@@ -5,6 +5,7 @@ import {getVercelOidcToken} from '@vercel/oidc';
 import {config,AppError} from './config.ts';
 import type {AskAgain} from './learning.ts';
 import {outputSchema,writerSystem,writerTask,relation,about} from './generation-request.ts';
+import {wording,quoted} from './judge-rubrics.ts';
 
 export type Usage={inputTokens:number|null;outputTokens:number|null;costUsd:number|null;costKind:'estimate'|'reported'|'unknown'};
 export type WriterReply={output:unknown;model:string;usage:Usage;stopReason?:string|null};
@@ -16,6 +17,8 @@ export interface AiClients {
   write(page:string,count:number,covered:string[],missingTopics:string[],signal:AbortSignal,recover?:{rule:string;reasons:string[]}[],again?:AskAgain[]):Promise<WriterReply>;
   relation(page:string,question:string,option:string,signal:AbortSignal):Promise<ChoiceReply>;
   about(sentences:string[],signal:AbortSignal):Promise<ChoiceReply>;
+  wording?(page:string,text:string,signal:AbortSignal):Promise<ChoiceReply>;
+  quoted?(quote:string,question:string,option:string,signal:AbortSignal):Promise<ChoiceReply>;
 }
 const noUsage:Usage={inputTokens:null,outputTokens:null,costUsd:null,costKind:'unknown'};
 export function sdkClients(env:NodeJS.ProcessEnv=process.env,fetcher:typeof fetch=fetch,oidc=()=>getVercelOidcToken()):AiClients {
@@ -26,9 +29,9 @@ export function sdkClients(env:NodeJS.ProcessEnv=process.env,fetcher:typeof fetc
     :null;
   const ready=()=>unavailableReason()===null;
   const judge=async()=>new TypeSafeClient({apiKey:env.AI_GATEWAY_API_KEY??await oidc(),baseURL:config.generation.gatewayUrl,defaultModel:config.generation.judgeModel,compression:false,fetch:fetcher,logLevel:'off'});
-  async function judgeCall(kind:'relation'|'about',state:Record<string,string>,signal:AbortSignal):Promise<ChoiceReply> {
+  async function judgeCall(kind:'relation'|'about'|'wording'|'quoted',state:Record<string,string>,signal:AbortSignal):Promise<ChoiceReply> {
     const client=await judge();
-    const result=await client.systemOne({model:config.generation.judgeModel,state,questions:{answer:kind==='relation'?relation:about}},
+    const result=await client.systemOne({model:config.generation.judgeModel,state,questions:{answer:{relation,about,wording,quoted}[kind]}},
       {signal,timeout:config.generation.judgeTimeoutMs,retry:{maxRetries:0}});
     const answer=result.answers.answer;
     // Gateway metadata is forwarded by the SDK at runtime but is not part of its typed response.
@@ -61,6 +64,8 @@ export function sdkClients(env:NodeJS.ProcessEnv=process.env,fetcher:typeof fetc
     },
     relation:(page,question,option,signal)=>judgeCall('relation',{claim:`Question: ${question} Answer: ${option}`,page},signal),
     about:(sentences,signal)=>judgeCall('about',{house_rule:sentences.join(' ')},signal),
+    wording:(page,text,signal)=>judgeCall('wording',{page,wording:text},signal),
+    quoted:(quote,question,option,signal)=>judgeCall('quoted',{quote,claim:`Question: ${question} Answer: ${option}`},signal),
   };
 }
 export {noUsage};

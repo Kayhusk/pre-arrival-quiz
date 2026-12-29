@@ -1,3 +1,4 @@
+import {showLocalNotice} from './staff-display.ts';
 import {config} from './config.ts';
 import {normalizeQuote} from './quizzes.ts';
 import {t} from './text.ts';
@@ -21,9 +22,16 @@ export function clock(timeZone: string, now: Date) {
   };
 }
 
-export function staffPage(buildingId: string, page: 'desk' | 'manager', title: string, summary: string, content: string, before = '') {
+export function staffPage(buildingId: string, page: 'desk' | 'manager' | 'quizzes' | 'booking', title: string, summary: string, content: string, before = '') {
   const link = (href: string, label: string, here = false) => here ? `<span aria-current="page">${h(label)}</span>` : `<a href="${h(href)}">${h(label)}</a>`;
-  const pages = link('/', 'Buildings') + link(`/buildings/${buildingId}`, 'Guest') + link(`/desk?building=${buildingId}`, 'Front desk', page === 'desk') + link(`/manager?building=${buildingId}`, 'Manager', page === 'manager');
-  const buildings = config.buildings.map(b => link(`/${page}?building=${b.id}`, b.name, b.id === buildingId)).join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${h(title)}</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/staff.css"><script src="/app.js" defer></script></head><body class="staff-page"><a class="skip" href="#content">Go to the list</a><header class="band"><div><nav aria-label="Pages">${pages}</nav><nav aria-label="Buildings">${buildings}</nav><h1>${h(title)}</h1><p class="sum">${h(summary)}</p></div></header><main class="staff" id="content">${before}${content}<footer class="foot">${h(t('demo.note'))}</footer></main>${page === 'desk' ? `<p id="fresh" role="status" hidden>${h(t('desk.fresh'))} <button type="button">${h(t('desk.refresh'))}</button></p>` : ''}</body></html>`;
+  const front=page==='desk'||page==='booking', id=encodeURIComponent(buildingId);
+  const pages=link('/',t('nav.home'))+(front?
+    link('/desk?building='+id,t('nav.desk'),page==='desk')+link('/buildings/'+id,t('nav.book'),page==='booking'):
+    link('/manager?building='+id,t('nav.manager'),page==='manager')+link('/manager/quizzes?building='+id,t('nav.ai'),page==='quizzes'));
+  const buildings=config.buildings.map(b=>{
+    const key=encodeURIComponent(b.id);
+    return link(page==='booking'?'/buildings/'+key:'/'+(page==='quizzes'?'manager/quizzes':page)+'?building='+key,b.name,b.id===buildingId);
+  }).join('');
+  const exit=showLocalNotice()?`<span class="local">${h(t('nav.local'))}</span>`:`<form action="/sign-out" method="post"><button class="exit">${h(t('nav.exit'))}</button></form>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${h(title)}</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/staff.css">${page==='booking'?'<link rel="stylesheet" href="/home.css">':''}<script src="/app.js" defer></script></head><body class="staff-page"><a class="skip" href="#content">${h(t('nav.skip'))}</a><header class="band"><div><nav aria-label="${h(t('nav.pages'))}">${pages}${exit}</nav><nav aria-label="${h(t('nav.buildings'))}">${buildings}</nav><h1>${h(title)}</h1>${summary?`<p class="sum">${h(summary)}</p>`:''}</div></header><main class="staff" id="content">${before}${content}<footer class="foot">${h(t('demo.note'))}</footer></main>${page === 'desk' ? `<p id="fresh" role="status" hidden>${h(t('desk.fresh'))} <button type="button">${h(t('desk.refresh'))}</button></p>` : ''}</body></html>`;
 }

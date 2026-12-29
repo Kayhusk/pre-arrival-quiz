@@ -6,6 +6,17 @@ const markdown = new MarkdownIt({html:false,linkify:false}).disable('image');
 markdown.core.ruler.push('part_ids', state => { let n = 0; for (const token of state.tokens) if (token.type === 'heading_open') token.attrSet('id', `part-${++n}`); });
 export const renderRules = (source: string) => markdown.render(source);
 
+/** The address of the first heading these words name, or of the first one they stand under. '' if they aren't on the page. */
+export function partAbout(source: string, words: string[]): string {
+  const named = new RegExp(`\\b(${words.join('|')})\\b`, 'i'), tokens = markdown.parse(source, {});
+  let part = '', under = '';
+  for (const [i, token] of tokens.entries()) {
+    if (token.type === 'heading_open') { part = String(token.attrGet('id')); if (token.tag !== 'h1' && named.test(tokens[i + 1].content)) return part; }
+    else if (token.type === 'inline' && !under && named.test(token.content)) under = part;
+  }
+  return under;
+}
+
 export type Part = { id: string; title: string; /** Some of it was told, but not all. */ some: boolean };
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
 /** The headings of a rules page under which something stands that `told` (whole sentences) doesn't say. A list item counts as one rule, in running text each sentence does. */

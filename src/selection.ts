@@ -2,11 +2,11 @@ import { config } from './config.ts';
 import type { Question } from './model.ts';
 
 /** Required topics, then severe consequences, learned rules, and remaining rules by cost. */
-export function chooseCandidates(candidates: Question[], limit = config.maxQuestions, live=false, again: string[] = []): Question[] {
+export function chooseCandidates(candidates: Question[], limit = config.maxQuestions, live=false, again: string[] = [],mustAsk:string[]=config.buildings[0].mustAsk): Question[] {
   const cost = (q: Question) => live ? Math.max(0,...(q.consequences??[]).map(c=>config.generation.consequenceCosts[c]??0)) : Number(q.consequences?.some(c=>config.selection.costlyConsequences.includes(c)) ?? false);
   const ranked = candidates.slice().sort((a,b)=>cost(b)-cost(a));
   const selected = new Set<Question>();
-  for (const topic of config.selection.requiredTopics) {
+  for (const topic of mustAsk) {
     if ([...selected].some(q=>q.topics?.includes(topic))) continue;
     const question = ranked.find(q=>q.topics?.includes(topic));
     if (question) selected.add(question);

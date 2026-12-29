@@ -1,7 +1,7 @@
 import {quiz, currentQuiz, rules, availableQuiz} from './store-quizzes.ts';
 import {manager} from './store-manager.ts';
 import {desk, mark} from './store-desk.ts';
-import {latest, attempt, start, save, submit} from './store-attempts.ts';
+import {latest, attempt, start, save, submit,saveStay,replies,reply} from './store-attempts.ts';
 import {arrival, createArrival} from './store-bookings.ts';
 import {PGlite} from '@electric-sql/pglite';
 import type {Database} from './database.ts';
@@ -48,6 +48,9 @@ export class Store {
   start=start;
   save=save;
   submit=submit;
+  saveStay=saveStay;
+  replies=replies;
+  reply=reply;
   desk=desk;
   mark=mark;
   manager=manager;

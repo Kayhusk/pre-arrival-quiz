@@ -20,7 +20,7 @@
 .missed > ul > li { grid-template-columns: 3rem minmax(0, 1fr) 17rem; column-gap: 1.25rem; padding: 1.5rem 0; }
 .missed > ul > li + li { border-top: 1px solid var(--line); }
 .count { color: var(--soft); }
-.each { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.each { display:block; font-size:1rem; color:var(--ink); }
 .count strong { color: var(--ink); font: 560 2.125rem/1.05 var(--serif); font-variant-numeric: lining-nums; }
 .about { max-width: 40rem; }
 .about > * + * { margin-top: 0.5rem; }
@@ -56,3 +56,17 @@
 .version b { flex: none; font-variant-numeric: tabular-nums; font-weight: 650; }
 .version .omissions { color: var(--soft); }
 .version .omissions li { padding-block: .25rem; border: 0; }
+#quiz-making { max-width: 46rem; }
+#quiz-making summary { min-height:44px; padding-block:.75rem; cursor:pointer; }
+#quiz-making .questions > ol > li { padding:.75rem 0; border-top:1px solid var(--line); }
+#quiz-making .remove { margin-block:.5rem; }
+#quiz-making .remove form { display:grid; gap:.75rem; padding:1rem; background:var(--paper); border-radius:.75rem; }
+#quiz-making .remove input[type=text] { width:100%; min-width:0; }
+#quiz-making .remove button { justify-self:start; }
+#quiz-making .remove label { display:block; }
+#quiz-making .remove summary { font-weight:500; }
+#quiz-making .remove input[type=checkbox] { vertical-align:middle; }
+#quiz-making .progress { padding:1rem; border-left:3px solid var(--ink); margin-block:1rem; }
+#quiz-making .progress a { display:inline-block; padding-block:.75rem; }
+#quiz-making .progress form { margin-top:.75rem; }
+#quiz-making .questions .quiet { margin-top:.3rem; }

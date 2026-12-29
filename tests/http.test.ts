@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
@@ -5,13 +6,13 @@ import { once } from 'node:events';
 import { Store } from './store-fixture.ts';
 import { handler } from '../src/http.ts';
 import { recordedQuizzes } from '../src/quizzes.ts';
-import { hostedHandler,protectedHandler } from '../src/hosted.ts';
+import { protectedHandler } from '../src/hosted.ts';
 import { seedDemo } from '../src/demo.ts';
 import {config,checkedSettings} from '../src/config.ts';
 
 async function app(accessCode?: string, now = '2026-12-29T17:00:00Z') {
   const store = new Store('memory://',undefined,()=>new Date(now)); await store.init();
-  const serve=accessCode === undefined ? handler(store, 'http://127.0.0.1:0') : hostedHandler(store,'http://127.0.0.1:0',accessCode,'code');
+  const serve=accessCode === undefined ? handler(store, 'http://127.0.0.1:0') : protectedHandler(async()=>store,'http://127.0.0.1:0',{desk:accessCode});
   const server = createServer((req,res)=>{
     // Vercel documents request.body as a lazy getter; native streams must work without accessing it.
     Object.defineProperty(req,'body',{get(){throw new Error('The optional helper was accessed.');}});
@@ -24,21 +25,19 @@ async function app(accessCode?: string, now = '2026-12-29T17:00:00Z') {
 const json = (value: unknown, method = 'POST') => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
 const form = (data: URLSearchParams) => ({ method: 'POST', redirect: 'manual' as const, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: data });
 
-test('an unauthenticated hosted request never initializes the database',async()=>{
+test('an unauthenticated staff request never initializes the database',async()=>{
   let loads=0;
-  const server=createServer(protectedHandler(async()=>{loads++;throw new Error('Database must stay asleep.');},'https://demo.example','unit-test-code-for-demo-only','code'));
+  const server=createServer(protectedHandler(async()=>{loads++;throw new Error('Database must stay asleep.');},'https://demo.example',{desk:'unit-test-code-for-demo-only'}));
   server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');
-  try {for(const path of ['/','/api/health','/style.css']) assert.equal((await fetch(`http://127.0.0.1:${address.port}${path}`)).status,401);assert.equal(loads,0);}
+  try {for(const path of ['/desk','/manager','/api/desk']) assert.equal((await fetch(`http://127.0.0.1:${address.port}${path}`)).status,401);assert.equal(loads,0);}
   finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
 
-test('only reviewed config opens hosting; open pages, files and API retain origin checks and noindex',async()=>{
-  assert(['code','open'].includes(config.hostedAccess));
-  for(const hostedAccess of [undefined,'OPEN','anything']) assert.throws(()=>checkedSettings({...config,hostedAccess}),/Hosted access/);
+test('public pages, files and API retain origin checks and noindex',async()=>{
   assert.throws(()=>checkedSettings({...config,hostedDailyQuizLimit:undefined}),/daily quiz limit/);
-  assert.throws(()=>checkedSettings({...config,hostedAccess:'open',hostedDailyQuizLimit:0}),/daily quiz limit/);
+  assert.throws(()=>checkedSettings({...config,hostedDailyQuizLimit:0}),/daily quiz limit/);
   const store=new Store('memory://',undefined,()=>new Date('2026-12-29T17:00:00Z'));await store.init();
-  let loads=0;const server=createServer(protectedHandler(async()=>{loads++;return store;},'http://127.0.0.1:0','','open'));
+  let loads=0;const server=createServer(protectedHandler(async()=>{loads++;return store;},'http://127.0.0.1:0',{}));
   server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');const base=`http://127.0.0.1:${address.port}`;
   try {
     for(const path of ['/','/style.css','/api/health','/robots.txt']) {const response=await fetch(base+path);assert.equal(response.status,200);assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow, noarchive');assert(!response.headers.has('www-authenticate'));}
@@ -65,16 +64,17 @@ test('one demo command fills both desks and repeats without duplicate guests or 
     assert(before.some(r=>r.state==='none'));
     assert(before.some(r=>r.actions.settledAt));
     const desk=await (await fetch(instance.base+'/desk?building=pine-court')).text();
-    assert(desk.includes('Noise, Pool'));
+    assert(desk.includes('Demo Lena Moss'));
     assert.deepEqual(await seedDemo(instance.base,'',clock),{created:0,skipped:9});
     assert.deepEqual(await instance.store.desk('pine-court'),before);
   } finally { await instance.close(); }
 });
 
-test('hosted demo password protects pages, files and APIs, including writes; empty code stays closed', async () => {
+test('desk code protects bookings and the desk, while guest and rules pages stay open', async () => {
   const instance = await app('test-code-local-only');
   try {
-    for (const path of ['/','/style.css','/api/health','/api/manager','/api/desk','/rules/pine-court']) {
+    for (const path of ['/','/style.css','/api/health','/rules/pine-court']) assert.equal((await fetch(instance.base+path)).status,200);
+    for (const path of ['/desk','/api/desk','/buildings/pine-court']) {
       const refused = await fetch(instance.base+path); assert.equal(refused.status,401); assert(!refused.headers.has('www-authenticate'));
       const allowed = await fetch(instance.base+path,{headers:{authorization:'Basic '+Buffer.from('demo:test-code-local-only').toString('base64')}});
       assert.equal(allowed.status,200,path);
@@ -83,7 +83,7 @@ test('hosted demo password protects pages, files and APIs, including writes; emp
     assert.equal((await instance.store.manager('pine-court')).totalArrivals,0);
   } finally { await instance.close(); }
   const closed = await app('');
-  try { assert.equal((await fetch(closed.base+'/')).status,401); }
+  try { assert.equal((await fetch(closed.base+'/desk')).status,401); }
   finally { await closed.close(); }
 });
 
@@ -214,13 +214,16 @@ test('every page reads the same clock, and a wrong booking goes back to the form
   const instance = await app(undefined,'2027-03-01T17:00:00Z');
   try {
     const page = async (path: string) => (await fetch(instance.base+path)).text();
-    const book = async (guestName: string, arrivalDate: string) => (await fetch(instance.base+'/arrivals',form(new URLSearchParams({buildingId:'pine-court',guestName,arrivalDate})))).headers.get('location')!;
+    const book = async (guestName: string, arrivalDate: string) => (await fetch(instance.base+'/arrivals',form(new URLSearchParams({buildingId:'pine-court',guestName,arrivalDate,requestId:randomUUID()})))).headers.get('location')!;
     assert((await page('/buildings/pine-court')).includes('min="2027-03-01" max="2027-03-15"'));
     for (const day of ['2027-02-28','2027-03-16','']) assert.equal(await book('Ana',day),'/buildings/pine-court?problem=date');
     assert((await page('/buildings/pine-court?problem=date')).includes('Choose a day from today to Mon, Mar 15.'));
     assert.equal(await book(' ','2027-03-02'),'/buildings/pine-court?problem=name');
     assert.equal((await instance.store.manager('pine-court')).totalArrivals,0);
-    const link = await book('Ana','2027-03-02'); assert((await page(link)).includes('Ana, you arrive tomorrow, Tue, Mar 2.'));
+    const receipt = await book('Ana','2027-03-02');
+    assert.match(receipt,/^\/desk\/links\//);
+    const link=receipt.replace('/desk/links/','/guest/');
+    assert((await page(receipt)).includes(link));
     const token = link.split('/').at(-1)!, attempt = await instance.store.start(token);
     const desk = await page('/desk?building=pine-court'); assert(desk.includes('<h2>Tomorrow') && desk.includes('before you arrive tomorrow, Tue, Mar 2'));
     assert((await page('/manager?building=pine-court')).includes('every arrival on Tue, Mar 2.'));

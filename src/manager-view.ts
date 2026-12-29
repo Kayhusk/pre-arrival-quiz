@@ -5,8 +5,8 @@ import {subjectImage} from './subjects.ts';
 import type {Quiz} from './model.ts';
 import type {Store} from './store.ts';
 import {enough, oftenMissed} from './learning.ts';
-import {rule, hidden, clock, staffPage} from './staff-common.ts';
-export function managerPage(buildingId: string, report: Awaited<ReturnType<Store['manager']>>, now = new Date(), current: Quiz | null = null, panel = '') {
+import {rule, clock, staffPage} from './staff-common.ts';
+export function managerPage(buildingId: string, report: Awaited<ReturnType<Store['manager']>>, now = new Date(), current: Quiz | null = null) {
   const b = getBuilding(buildingId), when = clock(b.timeZone, now), few = report.firstAttempts < config.smallSampleSize;
   const rules = report.rules.filter(r => r.didntKnow), known = report.rules.filter(r => !r.didntKnow);
   type Row = typeof rules[number];
@@ -27,22 +27,24 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
       const options = q.options.map(o => `<li><span><strong class="${o.correct ? 'right' : 'belief'}">${h(t(o.correct ? 'mgr.right' : 'mgr.wrong'))}</strong> ${h(o.text)}</span>${picked(o.picked)}</li>`);
       return `<div class="version">
         ${several ? `<h3>${h(q.prompt)}</h3>` : ''}
-        <p class="quiet">${h(t('mgr.multiple'))}</p>
+
         <ul>${options.join('')}</ul>
         <ul class="omissions"><li>${h(t('mgr.unsure'))}${picked(q.unsure)}</li><li>${h(t('mgr.open'))}${picked(q.leftOpen)}</li></ul>
       </div>`;
     };
-    return `<details class="choices"><summary aria-label="${h(label)} for ${h(r.prompt)}">${h(label)}</summary>${r.questions.map(version).join('')}</details>`;
+    return `<details class="choices"><summary aria-label="${h(t('mgr.details',{label,prompt:r.prompt}))}">${h(label)}</summary>${r.questions.map(version).join('')}</details>`;
   };
   const row = (r: Row) => {
     const before = r.before ? `<p class="quiet small prior">${h(t('mgr.before', { n: r.before.didntKnow, s: r.before.shown }))}</p>` : '';
     const again = r.again ? `<p class="quiet small prior">${h(t('learn.compare', { b: r.again.before.didntKnow, bs: r.again.before.shown, n: r.again.since.didntKnow, s: r.again.since.shown }))}</p>` : '';
-    const flag = r.again && enough(r.again.since) ? t(oftenMissed(r.again.since) ? 'learn.still' : 'learn.better') : r.few ? (!few ? t('mgr.small') : '') : r.didntKnow / r.shown >= config.flagShare ? t('mgr.flag') : '';
+    const flag = r.again && enough(r.again.since) ? t(oftenMissed(r.again.since) ? 'learn.still' : 'learn.better') : r.few ? t('mgr.small') : r.didntKnow / r.shown >= config.flagShare ? t('mgr.flag') : '';
     const evidence = r.mostCommonWrongPick && r.mostCommonWrongQuote
       ? `<p class="belief">${h(t('mgr.pick', { option: r.mostCommonWrongPick }))}</p>${rule(r.mostCommonWrongQuote)}`
       : r.quotes.map(rule).join('');
+    const rounded=Math.round(100*r.didntKnow/r.shown);
+    const percent=rounded===0&&r.didntKnow?'<1%':rounded===100&&r.didntKnow<r.shown?'>99%':rounded+'%';
     const figures = r.didntKnow
-      ? `<p class="count"><strong>${r.didntKnow}</strong> of ${r.shown} <span class="each">${h(t('mgr.each'))}</span></p>${bar(r)}<ul class="split">${split(r)}</ul>`
+      ? `<p class="count"><strong>${h(percent)}</strong> <span class="each">${h(t('mgr.each',{n:r.didntKnow,s:r.shown}))}</span></p>${bar(r)}<ul class="split">${split(r)}</ul>`
       : `<p>${h(r.shown === 1 ? t('mgr.known.one') : t('mgr.known.count', { s: r.shown }))}</p>`;
     return `<li>${subjectImage(r, 48)}
       <h2 class="prompt">${h(r.prompt)}</h2>
@@ -51,7 +53,7 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
       ${choices(r)}
     </li>`;
   };
-  const guests = report.firstAttempts === 1 ? '1 guest' : `${report.firstAttempts} guests`;
+  const guests = t(report.firstAttempts===1?'mgr.person':'mgr.people',{n:report.firstAttempts});
   const advice = few ? `<p class="notice">${h(t('mgr.few', { g: guests, n: config.smallSampleSize }))}</p>`
     : `<section class="todo"><h2>${h(t('mgr.todo'))}</h2><ol><li>${h(t('mgr.todo.1'))}</li><li>${h(t('mgr.todo.2'))}</li><li>${h(t('mgr.todo.3'))}</li></ol></section>`;
   /** What the quiz in use asks again because guests got it wrong, and how it is going since. */
@@ -68,9 +70,10 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
     : !report.firstAttempts ? t('mgr.changed') : t('mgr.taken', { t: taken, a: report.totalArrivals });
   const scope = report.earlierAttempts ? t('mgr.current.count', { n: report.firstAttempts }) : t('mgr.current');
   return staffPage(b.id, 'manager', t('mgr.title', { building: b.name }), summary,
-    `${report.totalArrivals && report.rulesAvailable && !report.earlierAttempts ? `<p class="quiet hint">${h(from === to ? t('mgr.counted.one', { from }) : t('mgr.counted', { from, to }))}</p>` : ''}
-    ${report.firstAttempts ? `<p class="hint">${h(scope)}</p>${advice}` : ''}${learnedPart}
+    `${report.demoCount?`<p class="quiet hint">${h(t(report.demoCount===1?'mgr.sample':'mgr.samples',{n:report.demoCount}))}</p>`:''}
+    ${report.earlierAttempts && report.firstAttempts?`<p class="hint">${h(scope)}</p>`:''}
     ${rules.length ? `<section class="missed"><div class="heads"><span>${h(t('mgr.head.rule'))}</span><span>${h(t('mgr.head.count'))}</span></div><ul>${rules.map(row).join('')}</ul></section>` : ''}
     ${known.length ? `<section class="missed"><h2 class="heads">${h(t('mgr.known', { x: known.length }))}</h2><ul>${known.map(row).join('')}</ul></section>` : ''}
-    <p class="quiet small">${h(t('mgr.recorded'))}</p>`, panel);
+    ${report.firstAttempts?advice:''}${learnedPart}
+    ${report.totalArrivals && report.rulesAvailable && !report.earlierAttempts ? `<p class="quiet hint">${h(from === to ? t('mgr.counted.one', { from }) : t('mgr.counted', { from, to }))}</p>` : ''}`);
 }

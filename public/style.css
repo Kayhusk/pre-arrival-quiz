@@ -148,9 +148,7 @@ button:disabled {opacity:.65;cursor:wait}
 .house + h1 em {display:block; font-size:1.55em; font-weight:580; color:var(--act); letter-spacing:-.04em}
 .house ~ .rule {text-align:center; font:italic 500 1.1rem/1.32 var(--serif); border-block:1px solid var(--line); padding:.73rem .35rem; text-wrap:balance}
 .house ~ p {text-wrap:pretty}
-.house ~ p.small,.house ~ details {text-align:center}
-.house ~ p.small {margin-top:.66rem}
-.house ~ details, .house ~ details + p.small {margin-top:0}
+.house ~ form + p {margin-top:1.1rem}
 .guest button, .guest .button {
   display:inline-flex;
   align-items:center;
@@ -194,36 +192,68 @@ button:disabled {opacity:.65;cursor:wait}
 .option input::before {content:""; inline-size:.85rem; block-size:.85rem; background:var(--act-ink); clip-path:polygon(14% 44%,0 60%,42% 100%,100% 17%,84% 3%,40% 68%); opacity:0}
 .option input:checked {background:var(--act); border-color:var(--act)}
 .option input:checked::before {opacity:1}
+.option [type=radio] {border-radius:50%}
+.option [type=radio]::before {clip-path:circle(38%)}
 .option span {min-width:0}
-.option small {display:block; color:var(--soft); margin-top:.15rem; font-weight:420}
 .option.unsure {border:1px dashed var(--edge); border-radius:.6rem; margin-top:.7rem; padding-inline:.7rem}
 .option:has(:checked) {background:var(--pick)}
 .option:has(:focus-visible) {outline:3px solid var(--act); outline-offset:1px; border-radius:4px}
 .guest .open-list {list-style:disc; padding-inline-start:1.2rem}
 .guest .open-list li + li {margin-top:.65rem}
-.guest .section {margin-block-start:1.65rem}
-.guest .section h2 {padding-bottom:.55rem; border-bottom:2px solid var(--ink)}
-.guest .answer {padding-block:.85rem; border-bottom:1px solid var(--line)}
-.guest .answer h3 {margin-bottom:.35rem}
-.guest .status {font-size:.84rem; font-weight:680; margin-bottom:.3rem}
-.guest .review, .picks .off strong {color:var(--alarm)}
-.guest .known, .picks strong {color:var(--act)}
-.guest .partly {color:var(--ink)}
+.guest .section {margin-block-start:2.25rem}
+.guest .section h2 {padding-bottom:.6rem; border-bottom:2px solid var(--ink)}
+.guest .section > p, .guest .section > form, .guest .section > .rules-link {margin-top:.75rem}
+
+/* A rule: whom it concerns, what the guest thought, what holds here */
+.guest .answer {padding-block:1.1rem}
+.guest .section > .answer + .answer {border-top:1px solid var(--line)}
+.guest .answer h3 {margin-bottom:.3rem}
+.guest .block .rule {margin-top:.3rem}
+.guest .belief, .guest .half {font-weight:550}
+.guest .belief {color:var(--alarm)}
+.guest .block details {margin-top:.25rem}
+
+/* What the guest told us about: its rules, and whether they work */
+.guest .topic {margin-top:1.1rem; padding:1.1rem; background:var(--wall); border-radius:.9rem; scroll-margin-top:1rem}
+.guest .topic > h3 {font:600 1.2rem/1.2 var(--serif)}
+.guest .topic > p {margin-top:.6rem}
+.guest .topic .ask {margin-top:1rem; font-weight:620}
+.guest .topic + .answer {margin-top:.5rem}
+.reply {display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:.6rem}
+.guest .reply button {flex:1 1 9rem; width:auto; padding-inline:.75rem}
+.guest .topic .reply button {background:var(--paper)}
+.guest .reply p {flex:1 1 12rem; margin:0; font-weight:600}
+.guest .reply .plain, .guest .topic .reply .plain {flex:none; background:none; border-color:transparent; text-decoration:underline}
+
 .guest .parts {display:flex; flex-wrap:wrap; column-gap:1.25rem}
-.guest .parts a {display:inline-flex; align-items:center; min-height:2.75rem}
+.guest .parts a {display:inline-flex; align-items:center; min-height:2.25rem}
+.guest .block + .block {margin-top:.9rem}
+.guest .topic > .block:first-of-type {margin-top:.6rem}
+.guest .open-list + .button {margin-top:1.5rem}
+.guest .button + form {margin-top:.6rem}
+.guest .again {display:flex; flex-wrap:wrap; column-gap:1.5rem}
+.guest .all {margin-top:2.25rem; border-top:1px solid var(--line)}
+.guest .all > summary {font-size:1rem}
+.guest .all li + li {margin-top:1.1rem}
+.guest .all .picks li + li {margin-top:.2rem}
+.guest .all > p {margin-top:1.1rem}
+.picks strong {color:var(--act); font-weight:650}
 .guest .house-rules :is(h1,h2,h3,h4,h5,h6) {scroll-margin-top:1rem}
-.guest .contact {font-weight:610; margin-top:1rem}
-.guest .answer + p {margin-top:1rem}
-.guest .answer + .contact {margin-top:1.65rem}
-.guest .answer summary {color:var(--act);min-height:2.75rem; text-decoration:underline;text-underline-offset:.2em}
-.guest .answer:has(details:not([open])) {padding-bottom:.15rem}
-.guest details > p {margin-bottom:.7rem}
-.guest .picks {padding-inline-start:.75rem}
-.guest .picks li + li {margin-top:.75rem}
-.guest .picks strong {display:block;font-size:.86rem}
 .house-rules > * + * {margin-top:.75rem}
-.option.not-counted {opacity:.6}
 .house-rules ul {list-style:disc; padding-inline-start:1.2rem}
+
+/* Your stay: one tap each */
+.guest .trip {margin-top:1.4rem}
+.guest .trip + button {margin-top:1.75rem}
+.trip legend {font:600 1.12rem/1.3 var(--serif); margin-bottom:.6rem}
+.trip div {display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem}
+.trip .four {grid-template-columns:repeat(2,1fr)}
+.trip label {position:relative; cursor:pointer}
+.trip input {position:absolute; inset:0; opacity:0; margin:0; cursor:pointer}
+.trip span {display:grid; place-content:center; min-height:3rem; padding:.4rem .5rem; border:1.5px solid var(--edge); border-radius:.65rem; font-weight:570; line-height:1.2; text-align:center}
+.trip label:hover span {border-color:var(--ink)}
+.trip :checked + span {background:var(--act); border-color:var(--act); color:var(--act-ink)}
+.trip :focus-visible + span {outline:3px solid var(--act); outline-offset:3px}
 @media(min-width:38rem) {
   .guest {margin:2.5rem auto; min-height:0; border-radius:1.125rem; box-shadow:0 12px 44px #142b2814}
   .guest .house img {border-radius:1.125rem 1.125rem 0 0}
@@ -243,7 +273,8 @@ button:disabled {opacity:.65;cursor:wait}
 @media(forced-colors:active) {
   .option input {appearance:auto; display:inline-block}
   .option input::before {content:none}
-  .option {border-color:CanvasText}
+  .option, .trip span, .topic {border:1px solid CanvasText}
+  .trip :checked + span {background:Highlight; color:HighlightText; forced-color-adjust:none}
   .windows .lit,.windows .here {background:Highlight}
 }
 

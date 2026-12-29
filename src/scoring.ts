@@ -7,7 +7,10 @@ export function normalizeAnswer(question: Question, input: unknown): Answer {
   if (!Array.isArray(raw.optionIds) || raw.optionIds.some(id => typeof id !== 'string') || typeof raw.unsure !== 'boolean') throw new AppError(400, 'invalid_answer', 'Use a list of option IDs and a boolean unsure flag.');
   const ids = raw.optionIds as string[];
   if (new Set(ids).size !== ids.length || ids.some(id => !question.options.some(option => option.id === id))) throw new AppError(400, 'invalid_option', 'Those options do not belong to this question.');
-  return { optionIds: ids.slice().sort(), unsure: raw.unsure, leftOpen: !raw.unsure && ids.length === 0 };
+  if (question.pick === 'one' && ids.length > 1) throw new AppError(400, 'invalid_answer', 'This question takes one option.');
+  // Somebody who isn't sure and then picks something has picked something.
+  const unsure = raw.unsure && !ids.length;
+  return { optionIds: ids.slice().sort(), unsure, leftOpen: !unsure && ids.length === 0 };
 }
 
 export function questionScore(question: Question, answer: Answer, maxPoints = config.maxPoints): number {

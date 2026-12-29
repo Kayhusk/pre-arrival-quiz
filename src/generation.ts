@@ -15,6 +15,7 @@ import {askAgain, missedRules} from './learning.ts';
 import type {Store} from './store.ts';
 import {providerCall} from './provider-call.ts';
 import {partsNotTold} from './rules-page.ts';
+import {requiredTopics} from './topics.ts';
 import {flat, candidateProblems, wantedProbability} from './generation-checks.ts';
 import type {CheckedCandidate, Rejection, GenerationReport} from './generation-types.ts';
 import {toQuestion} from './generation-question.ts';
@@ -41,7 +42,7 @@ export class QuizGeneration {
         report.rulesHash=rules.hash;
         await this.jobs.checkpoint(id,report,rules.hash);
         if(this.clients.prepare) await bounded(()=>this.clients.prepare!(),config.generation.judgeTimeoutMs,signal);
-        const required=config.selection.requiredTopics.filter(topic=>(config.generation.topicPatterns[topic]??[]).some(pattern=>new RegExp(pattern,'i').test(rules.text)));
+        const required=requiredTopics(buildingId,rules.text);
         const history=(await this.jobs.db.query<{definition:Quiz}>(`SELECT definition FROM quiz_versions WHERE building_id=$1 ORDER BY definition->>'recordedAt' DESC,id`,[buildingId])).rows.map(r=>r.definition);
         const counted=await this.counts?.(buildingId);
         const learned=counted?.rulesAvailable&&counted.rulesHash===rules.hash?missedRules(counted.rules):[];
@@ -102,7 +103,7 @@ export class QuizGeneration {
         }
         if(checked.length<config.minQuestions) throw new AppError(502,'not_enough_checked','Too few rules for a quiz: fewer than five distinct rules passed checking. Read the house rules instead.');
         report.warnings=[...(report.warnings??[]),...missing().map(topic=>`No checked question about ${topic}. Read that part of the rules with the guest.`)];
-        const questions=chooseCandidates(named(),config.maxQuestions,true,[...retests.keys()]);
+        const questions=chooseCandidates(named(),config.maxQuestions,true,[...retests.keys()],required);
         for(const l of learned) l.asked=retests.has(l.ruleId)&&questions.some(q=>q.id===retests.get(l.ruleId)!.id);
         report.selected=questions.length;report.checked=checked.map(c=>({...c,question:questions.find(q=>q.id===c.question.id)??c.question}));
         const fresh=await this.source.refresh(buildingId,signal);

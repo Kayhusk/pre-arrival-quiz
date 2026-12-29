@@ -3,6 +3,7 @@ import { config } from './config.ts';
 
 
 const cookieName = '__Host-quiz';
+export const signOutCookie = () => cookieName + '=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax';
 const seconds = () => Math.floor(Date.now() / 1000);
 const lifetime = () => config.demoAccess.sessionDays * 24 * 60 * 60;
 const digest = (value: string) => createHash('sha256').update(value).digest();

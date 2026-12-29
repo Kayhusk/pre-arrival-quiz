@@ -1,0 +1,50 @@
+import type { Question } from './model.ts';
+
+/** A topic as the settings describe it. Only a topic with `stay` is asked about in "Your stay". */
+export type Topic = { id: string; name: string; words: string[]; stay?: {
+  ask: string; /** How the desk reads a yes: "Coming by car". */ says: string;
+  /** A second kind of yes, where the number matters: "More than one", and what the first is called then: "One car". */ more?: { one: string; more: string; says: string };
+  /** A "no" switches nothing off: the rules on checking in go for whoever comes at 4 PM too. */ onlyAdds?: boolean;
+} };
+export type StayAnswer = 'yes' | 'more' | 'no' | 'unsure';
+/** What a guest said about the trip, with the words as they stood then. A topic that isn't in it was never answered. */
+export type Stay = Record<string, { ask: string; says: string; answer: StayAnswer }>;
+/** Does a rule concern this guest? 'maybe' whenever nobody has said so, 'unlikely' when it is about something this guest didn't plan (a second car, arriving at night). */
+export type Applies = 'yes' | 'maybe' | 'unlikely' | 'no';
+
+const answers: readonly string[] = ['yes', 'more', 'no', 'unsure'];
+export const isStayAnswer = (value: unknown, topic: Topic): value is StayAnswer => typeof value === 'string' && answers.includes(value) && (value !== 'more' || !!topic.stay?.more);
+export const isYes = (answer: StayAnswer | null | undefined) => answer === 'yes' || answer === 'more';
+const mentions = (topic: Topic, text: string) => new RegExp(`\\b(${topic.words.join('|')})\\b`, 'i').test(text);
+
+/** The trip questions for a rules page: only topics it has something to say about. */
+export const stayQuestions = (topics: Topic[], rulesText: string) => topics.filter(topic => topic.stay && mentions(topic, rulesText));
+
+/** Which topics a question is about. Quizzes from before the list had an entry for it are read by their heading if that names one topic, else by their own words: a smoking area "behind the parking lot" is not about parking. */
+export function topicsOf(question: Pick<Question, 'topics' | 'quotes' | 'section'>, topics: Topic[]): string[] {
+  const named = (question.topics ?? []).filter(id => topics.some(topic => topic.id === id));
+  if (named.length) return named;
+  const heading = topics.filter(topic => mentions(topic, question.section));
+  const found = heading.length === 1 ? heading[0] : (heading.length ? heading : topics).find(topic => mentions(topic, question.quotes.join(' '))) ?? heading[0];
+  return found ? [found.id] : [];
+}
+
+/** What goes for every guest is never silenced by a "no", and a question with several topics stays on if one of them applies. Whatever is missing or unclear counts as concerning the guest. */
+export function appliesTo(question: Question, stay: Stay | null, topics: Topic[]): Applies {
+  const said = (id: string) => stay && Object.hasOwn(stay, id) ? stay[id].answer : null, stayOf = (id: string) => topics.find(topic => topic.id === id)?.stay;
+  const about = topicsOf(question, topics), kind = question.everyone ? undefined : question.applicability?.kind;
+  if (kind === 'second-car' || kind === 'outside-checkin') {
+    const second = kind === 'second-car', topic = topics.find(({ stay }) => second ? stay?.more : stay?.onlyAdds), answer = topic ? said(topic.id) : null;
+    if (!answer || answer === 'unsure') return 'maybe';
+    if (second) return answer === 'more' ? 'yes' : answer === 'yes' ? 'unlikely' : 'no';
+    return isYes(answer) ? 'yes' : 'unlikely';
+  }
+  // "I arrive late" says something about getting in, not about leaving late or the deposit, even where they stand under one topic.
+  const reaches = (id: string) => !stayOf(id)!.onlyAdds || question.beforeArrival || (question.everyone && question.consequences?.includes('lockout'));
+  if (about.some(id => isYes(said(id)) && reaches(id))) return 'yes';
+  return about.length && !question.everyone && about.every(id => said(id) === 'no' && !stayOf(id)?.onlyAdds) ? 'no' : 'maybe';
+}
+
+/** Topics the guest said yes to and the quiz has no question about. */
+export const notAsked = (stay: Stay | null, questions: Question[], topics: Topic[]) => Object.entries(stay ?? {})
+  .filter(([id, said]) => isYes(said.answer) && !questions.some(q => topicsOf(q, topics).includes(id))).map(([id, said]) => ({ id, ...said }));

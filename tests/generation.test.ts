@@ -1,3 +1,4 @@
+import {topicsIn} from '../src/topics.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Store} from './store-fixture.ts';
@@ -21,7 +22,7 @@ const clock=()=>new Date('2026-12-29T17:00:00Z');
 const usage:Usage={inputTokens:12,outputTokens:6,costUsd:0.001,costKind:'reported'};
 function candidates(buildingId='harbor-lofts'):Candidate[] {
   return recordedQuizzes().find(q=>q.buildingId===buildingId)!.questions.map(q=>({rule:q.ruleId,section:q.section,applies:q.condition,everyone:q.everyone??false,
-    topics:(q.topics??['other']) as Candidate['topics'],consequences:(q.consequences??['none']) as Candidate['consequences'],sentences:q.quotes,question:q.prompt,
+    topics:topicsIn(q.quotes.join(' ')).map(t=>t.id),consequences:(q.consequences??['none']) as Candidate['consequences'],sentences:q.quotes,question:q.prompt,
     options:q.options.map(o=>({text:o.text,quote:o.quote,right:q.correctOptionIds.includes(o.id)}))}));
 }
 function answer(wanted:string):ChoiceReply {return {choice:wanted,confidence:0.4,probabilities:{supports:0,contradicts:0,says_nothing:0,[wanted]:1},model:config.generation.judgeModel,usage};}
@@ -59,7 +60,7 @@ test('checked live quiz activates once, freezes weights and verdicts, and leaves
     const cost=(q:typeof quiz.questions[number])=>Math.max(0,...(q.consequences??[]).map(c=>config.generation.consequenceCosts[c]??0));
     assert.deepEqual(quiz.questions.map(cost),quiz.questions.map(cost).toSorted((a,b)=>a-b));
     assert(quiz.questions.some(q=>q.correctOptionIds.length===2));
-    for(const topic of config.selection.requiredTopics) assert(quiz.questions.some(q=>q.topics?.includes(topic)));
+    for(const topic of config.buildings[0].mustAsk) assert(quiz.questions.some(q=>q.topics?.includes(topic)));
     assert.equal(quiz.generation!.checked![0].verdicts.length,4);
     assert.equal(quiz.generation!.calls.length,41);
     assert.equal((await x.jobs.latest('harbor-lofts'))!.status,'active');

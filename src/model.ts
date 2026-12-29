@@ -1,17 +1,20 @@
 export type Option = { id: string; text: string; quote: string };
-export type Question = { id: string; ruleId: string; prompt: string; options: Option[]; correctOptionIds: string[]; quotes: string[]; contextQuotes?: string[]; beforeArrival: boolean; /** Goes for every guest, so nobody has to say it is about them. */ everyone?: boolean; condition: string; section: string; topics?: string[]; consequences?: string[] };
+export type Applicability={kind:'second-car'|'outside-checkin'|'always'|'unknown';evidence:string[]};
+export type Question = { id: string; ruleId: string; prompt: string; options: Option[]; correctOptionIds: string[]; quotes: string[]; contextQuotes?: string[]; beforeArrival: boolean; /** Goes for every guest, so nobody has to say it is about them. */ everyone?: boolean; condition: string; section: string; topics?: string[]; consequences?: string[];pick?:'one'|'several';applicability?:Applicability };
 export type Quiz = { id: string; buildingId: string; rulesHash: string; rulesText: string; recordedAt: string; provenance: string; questions: Question[]; weights: number[]; settingsSnapshot?: Record<string, unknown>; recordedRevision?: number; generation?: import('./generation.ts').GenerationReport };
 export type Answer = { optionIds: string[]; unsure: boolean; leftOpen: boolean };
 export type Answers = Record<string, Answer>;
 export type QuestionResult = { questionId: string; ruleId: string; score: number; missedOptionIds: string[]; wrongOptionIds: string[]; unsure: boolean; leftOpen: boolean };
 export type Score = { questions: QuestionResult[]; finalScore: number; weightedTotal: number; weightTotal: number };
-export type Arrival = { id: string; buildingId: string; guestName: string; arrivalDate: string; token: string };
-export type Attempt = { id: string; arrivalId: string; quizId: string; number: number; revision: number; answers: Answers; result: Score | null; startedAt: string; submittedAt: string | null };
-export type ActionState = { messageSentAt: string | null; settledAt: string | null; initials: string; sentBy: string; settledBy: string; revision: number };
+export type Arrival = { id: string; buildingId: string; guestName: string; arrivalDate: string; token: string;isDemo?:boolean;demoDays?:number|null };
+export type Attempt = { id: string; arrivalId: string; quizId: string; number: number; revision: number; answers: Answers;stay:Stay|null; result: Score | null; startedAt: string; submittedAt: string | null };
+export type ActionState = { messageSentAt: string | null; settledAt: string | null;outcome:''|'arranged'|'not_about'|'reopened'; initials: string; sentBy: string; settledBy: string; revision: number };
 /** A rule the desk may have to talk about. `gone`: sentences the guest was shown that are no longer on the rules page. `knew`: answered right, but the page has changed since. */
-export type Issue = { question: Question; result: QuestionResult; gone: string[]; knew: boolean };
+export type Issue = { question: Question; result: QuestionResult; gone: string[]; knew: boolean;applies:Applies;place:Place;works:boolean;says:string[] };
 /** `changed`: the page differs from the one this guest's questions were made from. `unreadSince`: the page can't be read, everything stands as on the page from `readAt`. */
 export type RulesNote = { changed: boolean; unreadSince: string | null; readAt: string | null };
-export type DeskRow = { arrival: Arrival; attempt: Attempt | null; quiz: Quiz | null; state: 'settle' | 'mention' | 'ok' | 'none'; issues: Issue[]; settleIssues: Issue[]; informationIssues: Issue[]; actions: ActionState; reopened: boolean; message: string; rules: RulesNote; quizPaused: boolean };
+export type DeskRow = { arrival: Arrival; attempt: Attempt | null; quiz: Quiz | null; state: 'contact' | 'tell' | 'quiet' | 'ok' | 'none'; issues: Issue[];help:string[];stay:string[];blank:boolean; actions: ActionState; message: string; rules: RulesNote; quizPaused: boolean };
 /** Not answered: never seen, or passed with Next. */
 export const isOpen = (attempt: Attempt, questionId: string) => attempt.answers[questionId]?.leftOpen ?? true;
+import type {Applies,Stay} from './stay.ts';
+import type {Place} from './triage.ts';

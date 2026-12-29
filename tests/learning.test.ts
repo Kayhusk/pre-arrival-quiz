@@ -1,3 +1,4 @@
+import {topicsIn} from '../src/topics.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,7 +11,7 @@ import {writerTask} from '../src/generation-request.ts';
 import type {Candidate} from '../src/generation-request.ts';
 import type {AiClients,ChoiceReply,Usage} from '../src/ai-clients.ts';
 import type {AskAgain} from '../src/learning.ts';
-import {missedRules} from '../src/learning.ts';
+import {missedRules,sharedBelief} from '../src/learning.ts';
 import {RuleSource} from '../src/rule-source.ts';
 import {chooseCandidates} from '../src/selection.ts';
 import {recordedQuizzes} from '../src/quizzes.ts';
@@ -21,7 +22,7 @@ import type {Quiz} from '../src/model.ts';
 
 const house='harbor-lofts',usage:Usage={inputTokens:1,outputTokens:1,costUsd:0.001,costKind:'reported'};
 const recorded=recordedQuizzes().find(q=>q.buildingId===house)!,parking=recorded.questions.find(q=>q.topics?.includes('parking'))!;
-const written=():Candidate[]=>recorded.questions.map(q=>({rule:q.ruleId,section:q.section,applies:q.condition,everyone:q.everyone??false,topics:(q.topics??['other']) as Candidate['topics'],consequences:(q.consequences??['none']) as Candidate['consequences'],sentences:q.quotes,question:q.prompt,options:q.options.map(o=>({text:o.text,quote:o.quote,right:q.correctOptionIds.includes(o.id)}))}));
+const written=():Candidate[]=>recorded.questions.map(q=>({rule:q.ruleId,section:q.section,applies:q.condition,everyone:q.everyone??false,topics:topicsIn(q.quotes.join(' ')).map(t=>t.id),consequences:(q.consequences??['none']) as Candidate['consequences'],sentences:q.quotes,question:q.prompt,options:q.options.map(o=>({text:o.text,quote:o.quote,right:q.correctOptionIds.includes(o.id)}))}));
 /** The writer's stand-in asks about the rule in other words, unless a test says otherwise. */
 const otherSide=(q:Candidate):Candidate=>({...q,question:'It is late and you are looking for a spot. What goes?'});
 
@@ -57,7 +58,7 @@ test('what most guests got wrong is asked again from another side, and the page 
     await x.guests(11,12);assert.match(await x.view(),/A new quiz will ask again[\s\S]+Parking: 11 of 12 guests didn't get it right\. Their most common wrong choice/);
     const result=await x.make();assert.equal(result.status,'active');
     const [item]=x.asked[0].again;assert.equal(x.asked.length,1);assert.equal(x.asked[0].again.length,1);
-    assert.equal(item.rule,parking.ruleId+'-again');assert.equal(item.most_guests_picked,wrongTexts[0]);assert.deepEqual(item.earlier_questions,[parking.prompt]);
+    assert.equal(item.rule,parking.ruleId+'-again');assert.deepEqual(item.shared_wrong_answer,{text:wrongTexts[0],picked_by:11});assert.deepEqual([item.guests_asked,item.guests_who_missed_it],[12,11]);assert.deepEqual(item.earlier_questions,[parking.prompt]);
     const page=readRules(house).replaceAll('**','');assert(item.sentences.length&&item.sentences.every(s=>page.includes(s)));
     assert(!JSON.stringify(x.asked).includes('Zebulon'));
     const quiz=await x.store.currentQuiz(house),question=quiz.questions.find(q=>q.ruleId===parking.ruleId)!;
@@ -65,7 +66,7 @@ test('what most guests got wrong is asked again from another side, and the page 
     // The page alone decides what is right.
     assert.deepEqual(question.options.filter(o=>question.correctOptionIds.includes(o.id)).map(o=>o.text).sort(),parking.options.filter(o=>parking.correctOptionIds.includes(o.id)).map(o=>o.text).sort());
     assert.equal(quiz.generation!.strategy,'by risk and past mistakes');
-    assert.deepEqual(quiz.generation!.learned,[{ruleId:parking.ruleId,subject:'Parking',shown:12,didntKnow:11,wrongPick:wrongTexts[0],asked:true,contradicts:1}]);
+    assert.deepEqual(quiz.generation!.learned,[{ruleId:parking.ruleId,subject:'Parking',shown:12,didntKnow:11,wrongPick:wrongTexts[0],pickedBy:11,asked:true,contradicts:1}]);
     let page1=await x.view();assert.match(page1,/This quiz asks again about parking, from another side\. Before, 11 of 12 guests didn't get it right[\s\S]+Nobody has answered the new question yet/);assert.match(page1,/Wait until 10 guests/);
     await x.guests(1,3);page1=await x.view();
     assert.match(page1,/With the new question it's 1 of 3\./);assert.match(page1,/Asked from another side since: 1 of 3\. Before: 11 of 12\./);assert(!page1.includes('Fewer guests miss it'));
@@ -82,7 +83,7 @@ test('a rule guests still miss after the new question is said to be unclear on t
     await x.guests(10,10);await x.make();await x.guests(9,10,1);
     assert.match(await x.view(),/Guests miss this rule however we ask/);
     x.write=()=>written().map(q=>q.rule===parking.ruleId?{...q,question:'A third side of parking?'}:q);await x.make();
-    const [item]=x.asked.at(-1)!.again;assert.equal(item.most_guests_picked,wrongTexts[1]);assert.equal(item.earlier_questions.length,2);
+    const [item]=x.asked.at(-1)!.again;assert.equal(item.shared_wrong_answer?.text,wrongTexts[1]);assert.equal(item.earlier_questions.length,2);
     const {shown,didntKnow}=(await x.store.currentQuiz(house)).generation!.learned![0];assert.deepEqual([didntKnow,shown],[9,10]);
   } finally {await x.store.close();}
 });
@@ -94,7 +95,7 @@ test('below the limits nothing is learned and the writer gets the same request a
     await x.guests(0,3);assert.match(await x.view(),/No rule is missed by 70% of the guests or more/);
     await x.make();assert.deepEqual(x.asked.map(a=>a.again),[[]]);assert.deepEqual((await x.store.currentQuiz(house)).generation!.learned,[]);
     assert.equal(writerTask('page',10,[],[],[],[]),writerTask('page',10));
-    const again=[{rule:'parking',sentences:['Book a spot.'],most_guests_picked:'It is free',earlier_questions:['Where?']}];
+    const again=[{rule:'parking',sentences:['Book a spot.'],guests_asked:12,guests_who_missed_it:11,shared_wrong_answer:{text:'It is free',picked_by:11},earlier_questions:['Where?']}];
     assert(writerTask('page',10,[],[],[],again).startsWith(writerTask('page',10)));assert(writerTask('page',10,[],[],[],again).includes(JSON.stringify(again)));
   } finally {await x.store.close();}
 });
@@ -156,25 +157,25 @@ test('answers under an older rules page teach nothing',async()=>{
 });
 
 test('at most three rules, the most missed first, and never in place of a required topic',()=>{
-  const row=(id:string,didntKnow:number)=>({ruleId:id,quotes:['Parking'],section:'',shown:20,didntKnow,mostCommonWrongPick:null,again:null});
+  const row=(id:string,didntKnow:number)=>({ruleId:id,quotes:['Parking'],section:'',shown:20,didntKnow,picks:{},again:null});
   const missed=missedRules([row('a',16),row('b',20),row('c',15),row('d',18),row('e',17)]);
   assert.deepEqual(missed.map(m=>m.ruleId),['b','d','e']);assert.equal(missed.length,config.generation.learnRules);
-  const all=recorded.questions as Quiz['questions'],plain=chooseCandidates(all,config.minQuestions,true),topics=(list:typeof all)=>config.selection.requiredTopics.filter(topic=>list.some(q=>q.topics?.includes(topic)));
-  const left=all.filter(q=>!plain.includes(q)).map(q=>q.ruleId),chosen=chooseCandidates(all,config.minQuestions,true,left);
+  const all=recorded.questions as Quiz['questions'],plain=chooseCandidates(all,config.minQuestions,true,[],config.buildings[0].mustAsk.slice(0,4)),topics=(list:typeof all)=>config.buildings[0].mustAsk.slice(0,4).filter(topic=>list.some(q=>q.topics?.includes(topic)));
+  const left=all.filter(q=>!plain.includes(q)).map(q=>q.ruleId),chosen=chooseCandidates(all,config.minQuestions,true,left,config.buildings[0].mustAsk.slice(0,4));
   assert.deepEqual(topics(chosen),topics(plain));assert(chosen.some(q=>left.includes(q.ruleId)));assert.equal(chosen.length,config.minQuestions);
 });
 
 test('21 of 30 triggers both learning and the notice threshold, while 20 of 30 does not',()=>{
-  const row=(didntKnow:number)=>({ruleId:'parking',quotes:['Book a spot.'],section:'Parking',shown:30,didntKnow,mostCommonWrongPick:null,again:null});
+  const row=(didntKnow:number)=>({ruleId:'parking',quotes:['Book a spot.'],section:'Parking',shown:30,didntKnow,picks:{},again:null});
   assert.equal(config.flagShare,0.7);assert.equal(missedRules([row(21)]).length,1);assert.equal(missedRules([row(20)]).length,0);
 });
 
 test('eight places protect the stay, lock and car before a learned rule without cost',()=>{
   const template=recorded.questions[0];
-  const costly=Array.from({length:8},(_,i)=>({...template,id:'severe-'+i,ruleId:'severe-'+i,topics:i<4?[config.selection.requiredTopics[i]]:['other'],consequences:['losing-stay','lockout','towing'][i%3]?[['losing-stay','lockout','towing'][i%3]]:[]}));
+  const costly=Array.from({length:8},(_,i)=>({...template,id:'severe-'+i,ruleId:'severe-'+i,topics:i<4?[config.buildings[0].mustAsk[i]]:['other'],consequences:['losing-stay','lockout','towing'][i%3]?[['losing-stay','lockout','towing'][i%3]]:[]}));
   const learned={...template,id:'learned',ruleId:'learned',topics:['other'],consequences:['none']};
   const chosen=chooseCandidates([learned,...costly],8,true,['learned']);assert.equal(chosen.length,8);assert(chosen.every(q=>q.ruleId!=='learned'));
-  for(const topic of config.selection.requiredTopics) assert(chosen.some(q=>q.topics?.includes(topic)));
+  for(const topic of config.buildings[0].mustAsk) assert(chosen.some(q=>q.topics?.includes(topic)));
 });
 
 // The lead's run with the real writer, 29 Dec 2026: the old question had two right answers, height and booking. Guests believed they could park first and pay later.
@@ -219,4 +220,22 @@ test('a question about another part of the rule does not count as asked again: w
       assert.equal(new Set(quiz.questions.map(q=>q.ruleId)).size,quiz.questions.length);
     } finally {await store.close();}
   }
+});
+
+test('one slip is no belief: the writer hears of a wrong answer only if five guests share it and they are half of those who missed the rule',()=>{
+  assert.equal(sharedBelief({'It is free':1},9),null);
+  assert.equal(sharedBelief({'It is free':4},4),null);
+  assert.equal(sharedBelief({'It is free':5,'Any spot':3},11),null);
+  assert.deepEqual(sharedBelief({'It is free':5,'Any spot':3},10),{text:'It is free',pickedBy:5});
+  assert.equal(sharedBelief({},12),null);
+});
+
+test('a rule missed for many reasons is asked again without inventing a belief',async()=>{
+  const x=await setup();
+  try {
+    await x.guests(4,4,0);await x.guests(4,4,1);await x.guests(0,2);
+    await x.make();const [item]=x.asked[0].again;
+    assert.equal(item.shared_wrong_answer,null);assert.deepEqual([item.guests_asked,item.guests_who_missed_it],[10,8]);assert(item.sentences.length);
+    assert.match(writerTask('page',5,[],[],[],[item]),/Where it is null, guests missed the rule for different reasons/);
+  } finally {await x.store.close();}
 });

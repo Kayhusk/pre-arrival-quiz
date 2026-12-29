@@ -2,21 +2,27 @@
   "host": "127.0.0.1",
   "port": 8813,
   "dataDir": "./data/postgres",
-  "hostedAccess": "open",
-  "demoAccess": { "sessionDays": 3, "minimumLength": 20, "failureDelayMs": 1000 },
+  "demoAccess": {
+    "sessionDays": 3,
+    "minimumLength": 20,
+    "failureDelayMs": 1000
+  },
   "hostedDailyQuizLimit": 10,
-  "maxPoints": 4,
-  "weightRatio": 1.1,
-  "minQuestions": 5,
-  "maxQuestions": 8,
-  "maxCorrectOptions": 2,
   "bodyLimitBytes": 65536,
   "guestNameLimit": 80,
   "smallSampleSize": 10,
   "arrivalWindowDays": 14,
   "recordedRevision": 6,
   "demoTimeoutMs": 10000,
-  "testCalendar": {"days": [2, 7], "months": [6]},
+  "testCalendar": {
+    "days": [
+      2,
+      7
+    ],
+    "months": [
+      6
+    ]
+  },
   "rulesMemorySeconds": 30,
   "partsShown": 10,
   "generation": {
@@ -36,87 +42,35 @@
     "judgeAttempts": 2,
     "maxTokens": 16000,
     "writerModel": "claude-opus-5-6",
-    "writerEffort": "medium",
     "judgeModel": "typesafe-ai/jev-1.16.0",
     "gatewayUrl": "https://ai-gateway.vercel.sh/typesafe",
-    "relationThreshold": 0.8,
-    "beforeArrivalThreshold": 0.5,
     "judgeConcurrency": 4,
     "writerInputUsdPerMillion": 4,
     "writerOutputUsdPerMillion": 20,
     "priceSource": "https://www.anthropic.com/claude/opus",
-    "topicPatterns": {
-      "parking": ["\\b(parking|garage|vehicles?)\\b"],
-      "noise": ["\\b(noise|quiet|parties|party)\\b"],
-      "check-in": ["\\b(check.in|keys|door code|concierge)\\b"],
-      "deposits": ["\\b(deposit|damage|refundable)\\b"]
+    "consequenceCosts": {
+      "none": 0,
+      "money": 1,
+      "towing": 2,
+      "lockout": 3,
+      "losing-stay": 4
     },
-    "consequenceCosts": {"none": 0, "money": 1, "towing": 2, "lockout": 3, "losing-stay": 4}
+    "retryBaseMs": 500,
+    "retryMaxMs": 5000,
+    "beliefMinGuests": 5,
+    "beliefMinShare": 0.5
   },
   "selection": {
-    "requiredTopics": ["parking", "noise", "check-in", "deposits"],
-    "protectedConsequences": ["losing-stay", "lockout", "towing"],
-    "costlyConsequences": ["money", "towing", "losing-stay", "lockout"]
-  },
-  "subjects": {
-    "animal": [
-      "pets?",
-      "dogs?",
-      "cats?",
-      "animals?"
+    "protectedConsequences": [
+      "losing-stay",
+      "lockout",
+      "towing"
     ],
-    "smoke": [
-      "smok\\w*",
-      "vap\\w+"
-    ],
-    "car": [
-      "parking",
-      "garage",
-      "cars?",
-      "vehicles?",
-      "campers?"
-    ],
-    "pool": [
-      "pool"
-    ],
-    "gym": [
-      "gym",
-      "fitness"
-    ],
-    "laundry": [
-      "laundry",
-      "washing machine"
-    ],
-    "waste": [
-      "trash",
-      "recycl\\w+",
-      "waste",
-      "bins?",
-      "garbage"
-    ],
-    "quiet": [
-      "quiet",
-      "noise",
-      "music",
-      "parties",
-      "party"
-    ],
-    "visitors": [
-      "visitors?",
-      "occupancy"
-    ],
-    "money": [
-      "deposit",
-      "damage",
-      "refund",
-      "charged"
-    ],
-    "key": [
-      "check-?in",
-      "check-?out",
-      "keys?",
-      "door code",
-      "arrival"
+    "costlyConsequences": [
+      "money",
+      "towing",
+      "losing-stay",
+      "lockout"
     ]
   },
   "buildings": [
@@ -126,11 +80,20 @@
       "desk": "the front desk",
       "deskContact": "",
       "arrivalNote": "The door code goes out either way.",
-      "rulesUrl": "/raw-rules/harbor-lofts",
+      "rulesUrl": "https://pre-arrival-quiz.vercel.app/raw-rules/harbor-lofts",
       "art": "harbor.svg",
       "timeZone": "America/New_York",
       "rulesFile": "house-rules-harbor-lofts.md",
-      "intro": "Check-in opens at **4:00 PM**."
+      "intro": "Check-in opens at **4:00 PM**.",
+      "mustAsk": [
+        "parking",
+        "noise",
+        "check-in",
+        "deposits",
+        "pets",
+        "visitors",
+        "parties"
+      ]
     },
     {
       "id": "pine-court",
@@ -138,11 +101,19 @@
       "desk": "the concierge",
       "deskContact": "",
       "arrivalNote": "The concierge meets them at check-in either way.",
-      "rulesUrl": "/raw-rules/pine-court",
+      "rulesUrl": "https://pre-arrival-quiz.vercel.app/raw-rules/pine-court",
       "art": "street.svg",
       "timeZone": "America/New_York",
       "rulesFile": "house-rules-pine-court.md",
-      "intro": "Check-in is from **3:00 PM**."
+      "intro": "Check-in is from **3:00 PM**.",
+      "mustAsk": [
+        "parking",
+        "noise",
+        "check-in",
+        "deposits",
+        "pets",
+        "visitors"
+      ]
     }
   ],
   "flagShare": 0.7,
@@ -153,5 +124,161 @@
     "maxConnections": 2,
     "connectionTimeoutMs": 10000,
     "idleTimeoutMs": 30000
-  }
+  },
+  "topics": [
+    {
+      "id": "smoking",
+      "name": "Smoking",
+      "drawing": "smoke",
+      "words": [
+        "\\b(?:smok\\w*)\\b",
+        "\\b(?:vap\\w+)\\b"
+      ]
+    },
+    {
+      "id": "pets",
+      "name": "Animals",
+      "drawing": "animal",
+      "words": [
+        "\\b(?:pets?)\\b",
+        "\\b(?:dogs?)\\b",
+        "\\b(?:cats?)\\b",
+        "\\b(?:animals?)\\b"
+      ],
+      "stay": {
+        "ask": "Are you bringing an animal?",
+        "says": "Bringing an animal"
+      }
+    },
+    {
+      "id": "parking",
+      "name": "Parking",
+      "drawing": "car",
+      "words": [
+        "\\b(?:parking)\\b",
+        "\\b(?:garage)\\b",
+        "\\b(?:cars?)\\b",
+        "\\b(?:vehicles?)\\b",
+        "\\b(?:campers?)\\b"
+      ],
+      "stay": {
+        "ask": "Are you, or is a visitor of yours, coming by car?",
+        "says": "Coming by car",
+        "more": {
+          "one": "One car",
+          "more": "More than one",
+          "says": "Coming with more than one car"
+        }
+      }
+    },
+    {
+      "id": "noise",
+      "name": "Quiet hours",
+      "drawing": "quiet",
+      "words": [
+        "\\b(?:quiet)\\b",
+        "\\b(?:noise)\\b",
+        "\\b(?:music)\\b",
+        "\\b(?:parties)\\b",
+        "\\b(?:party)\\b"
+      ]
+    },
+    {
+      "id": "check-in",
+      "name": "Arrival and keys",
+      "drawing": "key",
+      "words": [
+        "\\b(?:check-?in)\\b",
+        "\\b(?:check-?out)\\b",
+        "\\b(?:keys?)\\b",
+        "\\b(?:door code)\\b",
+        "\\b(?:arrival)\\b"
+      ],
+      "stay": {
+        "ask": "Will you arrive before check-in opens, or late in the evening?",
+        "says": "Arriving early or late",
+        "onlyAdds": true
+      }
+    },
+    {
+      "id": "deposits",
+      "name": "Deposits and damage",
+      "drawing": "money",
+      "words": [
+        "\\b(?:deposit)\\b",
+        "\\b(?:damage)\\b",
+        "\\b(?:refund)\\b",
+        "\\b(?:charged)\\b"
+      ]
+    },
+    {
+      "id": "visitors",
+      "name": "Visitors",
+      "drawing": "visitors",
+      "words": [
+        "\\b(?:visitors?)\\b",
+        "\\b(?:occupancy)\\b"
+      ],
+      "stay": {
+        "ask": "Do you expect visitors?",
+        "says": "Expecting visitors"
+      }
+    },
+    {
+      "id": "parties",
+      "name": "Parties",
+      "drawing": "quiet",
+      "words": [
+        "\\bpart(?:y|ies)\\b"
+      ]
+    },
+    {
+      "id": "pool",
+      "name": "Pool",
+      "drawing": "pool",
+      "words": [
+        "\\b(?:pool)\\b"
+      ]
+    },
+    {
+      "id": "gym",
+      "name": "Gym",
+      "drawing": "gym",
+      "words": [
+        "\\b(?:gym)\\b",
+        "\\b(?:fitness)\\b"
+      ]
+    },
+    {
+      "id": "laundry",
+      "name": "Laundry",
+      "drawing": "laundry",
+      "words": [
+        "\\b(?:laundry)\\b",
+        "\\b(?:washing machine)\\b"
+      ]
+    },
+    {
+      "id": "waste",
+      "name": "Trash",
+      "drawing": "waste",
+      "words": [
+        "\\b(?:trash)\\b",
+        "\\b(?:recycl\\w+)\\b",
+        "\\b(?:waste)\\b",
+        "\\b(?:bins?)\\b",
+        "\\b(?:garbage)\\b"
+      ]
+    },
+    {
+      "id": "other",
+      "name": "House rules",
+      "drawing": "house",
+      "words": [
+        "\\bhouse rules\\b"
+      ]
+    }
+  ],
+  "demoDailyLimit": 100,
+  "demoGuestName": "Sample guest"
 }

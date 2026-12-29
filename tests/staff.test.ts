@@ -4,57 +4,102 @@ import { Store } from './store-fixture.ts';
 import { deskPage, managerPage } from '../src/staff.ts';
 import { addDays, dayInZone, shortDay } from '../src/dates.ts';
 import { getBuilding } from '../src/config.ts';
-import { h, resultPage, start } from '../src/views.ts';
+import { h, resultPage } from '../src/views.ts';
+import type { StayAnswer } from '../src/stay.ts';
 import { readRules } from '../src/rules.ts';
 
 const today = dayInZone(getBuilding('harbor-lofts').timeZone);
-async function guest(store: Store, name: string, days: number, wrong: string[] | null, unsure: string[] = []) {
+type Trip = Record<string, StayAnswer>;
+async function guest(store: Store, name: string, days: number, wrong: string[] | null, unsure: string[] = [], trip?: Trip) {
   const arrival = await store.createArrival({ buildingId: 'harbor-lofts', guestName: name, arrivalDate: addDays(today, days) });
   if (!wrong) return arrival;
-  const attempt = await store.start(arrival.token), quiz = await store.quiz(attempt.quizId);
+  let attempt = await store.start(arrival.token); const quiz = await store.quiz(attempt.quizId);
+  if (trip) attempt = await store.saveStay(arrival.token, attempt.id, 0, trip);
   const answers = Object.fromEntries(quiz.questions.map(q => [q.id, unsure.includes(q.id) ? { optionIds: [], unsure: true }
     : { optionIds: wrong.includes(q.id) ? [q.options.find(o => !q.correctOptionIds.includes(o.id))!.id] : q.correctOptionIds, unsure: false }]));
-  const saved = await store.save(arrival.token, attempt.id, 0, answers);
+  const saved = await store.save(arrival.token, attempt.id, attempt.revision, answers);
   await store.submit(arrival.token, attempt.id, saved.revision);
   return arrival;
 }
+const at = 'http://127.0.0.1:8813';
+const cardOf = (page: string, name: string) => { const from = page.indexOf(`<h3>${name}`), end = page.indexOf('<li class="arrival', from); assert(from > 0, name); return page.slice(from, end < 0 ? undefined : end); };
 
-test('the desk goes by day: today first, each date once, whoever has an action is counted', async () => {
+test('the desk goes by day: only who has to be contacted stands open, everybody else is folded and counted', async () => {
   const store = new Store(); await store.init();
   try {
-    await guest(store, 'Tomorrow Settle', 1, ['parking', 'animals', 'early-check-in', 'gym']);
-    await guest(store, 'Tomorrow None', 1, null);
-    await guest(store, 'Today None', 0, null);
-    await guest(store, 'Later Settle', 6, ['parking']);
-    const page = deskPage('harbor-lofts', await store.desk('harbor-lofts'), 'http://127.0.0.1:8813');
-    const at = ['>Today None<', '>Tomorrow Settle<', '>Tomorrow None<', '>Later Settle<'].map(name => page.indexOf(name));
-    assert(at.every(i => i > 0)); assert.deepEqual(at, at.toSorted((a, b) => a - b));
-    assert.equal(page.split('<h2>Tomorrow').length - 1, 1);
+    await guest(store, 'Tomorrow Contact', 1, ['parking', 'animals', 'early-check-in', 'gym']);
+    await guest(store, 'Tomorrow None', 1, null); await guest(store, 'Today None', 0, null); await guest(store, 'Later Contact', 6, ['parking']);
+    await guest(store, 'Tomorrow Noise', 1, ['noise']); await guest(store, 'Tomorrow Fine', 1, []);
+    const page = deskPage('harbor-lofts', await store.desk('harbor-lofts'), at);
+    const order = ['<h2>Today', '<h3>Today None', '<h2>Tomorrow', '<h3>Tomorrow Contact', 'Without the quiz (1)', '<h3>Tomorrow None', 'Good to tell them (1)', '<h3>Tomorrow Noise', 'Nothing to do (1)', '<h3>Tomorrow Fine', '<h3>Later Contact'].map(text => page.indexOf(text, text.startsWith('Without') ? page.indexOf('<h2>Tomorrow') : 0));
+    assert(order.every(i => i > 0), JSON.stringify(order)); assert.deepEqual(order, order.toSorted((a, b) => a - b));
     assert(page.includes('1 to contact, 2 without the quiz, 1 later'));
-    // What the guest believed and all three rules stand on the card, the gym stays in the fold.
-    const card = page.slice(page.indexOf('>Tomorrow Settle<'), page.indexOf('>Tomorrow None<')), open = card.slice(0, card.indexOf('<details>'));
-    assert(open.includes('Picked “A spot is included in your reservation”'));
+    // What the guest believed, and right below it what the house says. The gym costs nothing and stays in the fold.
+    const card = cardOf(page, 'Tomorrow Contact'), open = card.slice(0, card.indexOf('<details>'));
+    assert(/Picked “A spot is included in your reservation”<\/p><blockquote class="says">&ldquo;A spot must be booked in advance/.test(open));
     for (const condition of ["If you're coming by car", "If you're bringing an animal", 'If you want to check in early']) assert(open.includes(h(condition)));
-    assert(!open.includes('gym') && card.includes('Also didn&#39;t know: Gym'));
+    assert(!open.includes('gym') && card.includes('Also missed (1)') && !/[Ss]core|decides nothing/.test(page));
   } finally { await store.close(); }
 });
 
-test('a settled guest keeps the whole card, and the page opens there with a word on what happened', async () => {
+test('no car, no word about parking; a clear yes and "I need help" bring a guest onto the list', async () => {
   const store = new Store(); await store.init();
   try {
-    const arrival = await guest(store, 'Settled Guest', 1, ['parking', 'animals', 'gym', 'noise']);
-    const row = async () => (await store.desk('harbor-lofts'))[0];
-    const render = async (did = '') => deskPage('harbor-lofts', await store.desk('harbor-lofts'), 'http://127.0.0.1:8813', new Date(), { guest: did && arrival.id, did });
-    const before = await render(), topics = /Also didn&#39;t know: [^<]+/.exec(before)![0];
-    await store.mark(arrival.id, (await row()).attempt!.id, 'settled', '', 0);
-    const after = await render('settled');
-    assert(after.includes(topics) && after.includes(h("If you're coming by car")) && after.includes('<textarea'));
-    assert(after.includes('<details class="nothing" open>') && after.includes('Marked as settled.') && after.includes('value="undo"'));
-    assert((await render()).includes('<details class="nothing">'), 'closed when nobody was just settled');
-    // The address stays in the browser: after an undo it must not claim the guest is still settled.
-    await store.mark(arrival.id, (await row()).attempt!.id, 'undo', '', 1);
-    assert(!(await render('settled')).includes('class="did"') && (await render('undo')).includes('Undone.'));
-    assert(!(await render('toString')).includes('class="did"'));
+    const state = async (name: string) => { const row = (await store.desk('harbor-lofts')).find(r => r.arrival.guestName === name)!; return [row.state, row.message.includes('$18')]; };
+    await guest(store, 'No car', 1, ['parking'], [], { parking: 'no', pets: 'no', 'check-in': 'no' }); assert.deepEqual(await state('No car'), ['ok', false]);
+    await guest(store, 'Car', 1, ['parking'], [], { parking: 'yes' }); assert.deepEqual(await state('Car'), ['contact', true]);
+    const van = await guest(store, 'Tall van', 1, [], [], { parking: 'yes' }); assert.deepEqual(await state('Tall van'), ['quiet', false]);
+    assert(deskPage('harbor-lofts', await store.desk('harbor-lofts'), at).includes('Coming by car. Knows the rule, hasn&#39;t said whether it works.'));
+    const attempt = (await store.latest(van.id))!; await store.reply(van.token, attempt.id, 'parking', 'help');
+    const page = deskPage('harbor-lofts', await store.desk('harbor-lofts'), at), card = cardOf(page, 'Tall van');
+    assert(card.includes('Asks for help: Coming by car') && card.includes('Knew the rule') && card.includes('Coming by car: you asked for help.') && page.indexOf('<h3>Tall van') < page.indexOf('<h3>Car'));
+  } finally { await store.close(); }
+});
+
+test('asking for help opens a closed line again and beats a button pressed at the same time; twice is once; the answers stay', async () => {
+  const store = new Store(); await store.init();
+  try {
+    const van = await guest(store, 'Tall van', 1, ['parking'], [], { parking: 'yes' }), attempt = (await store.latest(van.id))!, row = async () => (await store.desk('harbor-lofts'))[0];
+    await store.mark(van.id, attempt.id, 'arranged', '', 0); assert.equal((await row()).actions.outcome, 'arranged');
+    await store.reply(van.token, attempt.id, 'parking', 'help'); const first = await row();
+    assert(first.actions.settledAt === null && first.actions.outcome === 'reopened' && first.help.includes('parking') && deskPage('harbor-lofts', [first], at).includes('<mark>New</mark>'));
+    await store.reply(van.token, attempt.id, 'parking', 'help'); assert.equal((await row()).actions.revision, first.actions.revision);
+    await assert.rejects(() => store.mark(van.id, attempt.id, 'not_about', '', 1), /has changed/);
+    await store.reply(van.token, attempt.id, 'parking', 'works'); const works = await row();
+    assert(works.state === 'contact' && works.issues[0].works && deskPage('harbor-lofts', [works], at).includes('says it works. Still to be arranged.'), 'saying it works is no booking');
+    assert.deepEqual(await store.attempt(van.token, attempt.id), attempt);
+    for (const [topic, said] of [['pets', 'help'], ['', 'works'], ['parking', 'yes'], [null, 'help']]) await assert.rejects(() => store.reply(van.token, attempt.id, topic, said), /Use a topic/);
+    const draft = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'Draft', arrivalDate: addDays(today, 1) }), open = await store.start(draft.token);
+    await assert.rejects(() => store.reply(draft.token, open.id, '', 'help'), /Send your answers first/);
+    await assert.rejects(() => store.saveStay(van.token, attempt.id, attempt.revision, { parking: 'no' }), /already been sent/);
+    for (const stay of [{ gym: 'yes' }, { pets: 'more' }, { parking: 'maybe' }, []]) await assert.rejects(() => store.saveStay(draft.token, open.id, 0, stay), /Use/);
+  } finally { await store.close(); }
+});
+
+test('nobody jumps away: a marked guest stays in place with the message, and the page says what happened', async () => {
+  const store = new Store(); await store.init();
+  try {
+    const arrival = await guest(store, 'Marked Guest', 1, ['parking', 'animals', 'gym']); await guest(store, 'Second', 1, ['parking']);
+    const row = async () => (await store.desk('harbor-lofts')).find(r => r.arrival.id === arrival.id)!, render = async (did = '') => deskPage('harbor-lofts', await store.desk('harbor-lofts'), at, new Date(), { guest: did && arrival.id, did });
+    for (const [action, words, revision] of [['sent', 'Marked as sent.', 0], ['arranged', 'Marked as arranged.', 1], ['undo', 'Undone.', 2], ['not_about', 'Marked as doesn&#39;t apply.', 3]] as const) {
+      await store.mark(arrival.id, (await row()).attempt!.id, action, '', revision);
+      // The same press again on a bad connection finds it done.
+      await store.mark(arrival.id, (await row()).attempt!.id, action, '', revision); assert.equal((await row()).actions.revision, revision + 1);
+      const page = await render(action), card = cardOf(page, 'Marked Guest');
+      assert(page.includes(words) && page.indexOf('<h3>Marked Guest') < page.indexOf('<h3>Second') && card.includes('Copy message') && card.includes('<textarea') && card.includes('value="undo"'), action);
+    }
+    assert(!(await render('arranged')).includes('class="did"') && !(await render('toString')).includes('class="did"'), 'the address stays in the browser and must not claim an old state');
+  } finally { await store.close(); }
+});
+
+test('marks on a sample guest count on the day they were made', async () => {
+  let now = new Date('2026-12-29T17:00:00Z'); const store = new Store('memory://', undefined, () => now); await store.init();
+  try {
+    const arrival = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'Sample', arrivalDate: '2026-12-30' }), attempt = await store.start(arrival.token);
+    await store.submit(arrival.token, attempt.id, 0, true); await store.db.query('UPDATE arrivals SET is_demo=true WHERE id=$1', [arrival.id]);
+    await store.db.query(`INSERT INTO desk_actions(arrival_id,context,settled_at,outcome,revision) VALUES ($1,$2,'2026-12-29T17:00:00Z','arranged',1)`, [arrival.id, attempt.id]);
+    const row = async () => (await store.desk('harbor-lofts'))[0]; assert((await row()).actions.settledAt && deskPage('harbor-lofts', [await row()], at, now).includes('Sample guest'));
+    now = new Date('2026-12-30T17:00:00Z'); assert.equal((await row()).actions.settledAt, null); assert.equal((await row()).actions.revision, 1);
   } finally { await store.close(); }
 });
 
@@ -62,15 +107,13 @@ test('one changed word elsewhere on the rules page takes nothing from the desk',
   const store = new Store(); await store.init();
   try {
     await guest(store, 'One', 0, ['parking', 'noise']); await guest(store, 'Two', 1, null); await guest(store, 'Three', 1, []);
-    const render = async () => deskPage('harbor-lofts', await store.desk('harbor-lofts'), 'http://127.0.0.1:8813');
     const before = await store.desk('harbor-lofts');
     store.source = id => readRules(id).replace('never in the chute.', 'and never in the chute.');
-    const page = await render(), after = await store.desk('harbor-lofts');
+    const after = await store.desk('harbor-lofts'), page = deskPage('harbor-lofts', after, at);
     assert.equal(after[0].message, before[0].message); assert(page.includes('1 to contact, 1 without the quiz') && page.includes('Copy message'));
-    assert.equal(page.split('The house rules page has changed.').length - 1, 1); assert(page.includes('Everything these guests were told is still on it'));
-    assert(!page.includes('no longer says it') && page.includes('Knew every rule'));
+    assert.equal(page.split('The house rules have changed.').length - 1, 1); assert(page.includes('Everything these guests were told is still true.') && !page.includes('No longer on the rules page'));
     // The quiz is paused for whoever hasn't started, so the desk offers the rules and not a link that leads nowhere.
-    assert(page.includes('take the quiz until it fits the page again') && page.includes('Copy house rules') && !page.includes('Copy quiz link'));
+    assert(page.includes('New guests get the house rules instead of the quiz') && page.includes('Copy house rules') && !page.includes('Copy quiz link'));
     assert(after.find(r => r.arrival.guestName === 'Two')!.message.endsWith('/rules/harbor-lofts'));
   } finally { await store.close(); }
 });
@@ -78,20 +121,17 @@ test('one changed word elsewhere on the rules page takes nothing from the desk',
 test('a changed sentence is marked with what the guest was told, and never goes into a message', async () => {
   const store = new Store(); await store.init();
   try {
-    await guest(store, 'Van', 1, ['parking']); await guest(store, 'Early', 1, ['early-check-in']); await guest(store, 'Knew it', 1, []);
+    await guest(store, 'Van', 1, ['parking']); await guest(store, 'Early', 1, ['early-check-in']); await guest(store, 'Knew it', 1, []); await guest(store, 'No car', 1, [], [], { parking: 'no', 'check-in': 'no' });
     store.source = id => readRules(id).replace('taller than **2.0 m**', 'taller than **1.8 m**').replace('Early check-in is possible only if', 'Early check-in costs $20 and is possible only if');
-    const rows = await store.desk('harbor-lofts'), row = (name: string) => rows.find(r => r.arrival.guestName === name)!;
-    const page = deskPage('harbor-lofts', rows, 'http://127.0.0.1:8813');
-    const card = (name: string) => { const at = page.indexOf(`>${name}<`), end = page.indexOf('<li class="arrival', at); return page.slice(at, end < 0 ? undefined : end); };
+    const rows = await store.desk('harbor-lofts'), row = (name: string) => rows.find(r => r.arrival.guestName === name)!, page = deskPage('harbor-lofts', rows, at);
     // One of two sentences still stands: it goes into the message, the other doesn't.
     assert(row('Van').message.includes('A spot must be booked in advance') && !row('Van').message.includes('2.0 m'));
-    assert(card('Van').includes('The rules page no longer says it:') && card('Van').includes('Vehicles taller than 2.0 m') && card('Van').includes('Copy message') && card('Van').includes('leaves out what has changed'));
+    assert(cardOf(page, 'Van').includes('No longer on the rules page:') && cardOf(page, 'Van').includes('Vehicles taller than 2.0 m') && cardOf(page, 'Van').includes('leaves out what has changed'));
     // Nothing left: no message, but the buttons and a next step.
-    assert.equal(row('Early').message, '');
-    assert(!card('Early').includes('data-copy') && card('Early').includes('value="sent"') && card('Early').includes('value="settled"') && card('Early').includes('write to the guest yourself'));
+    assert.equal(row('Early').message, ''); const early = cardOf(page, 'Early');
+    assert(!early.includes('data-copy') && early.includes('value="sent"') && early.includes('value="arranged"') && early.includes('write to the guest yourself'));
     // Somebody who answered right was told the old sentence too.
-    assert.equal(row('Knew it').state, 'settle'); assert(card('Knew it').includes('Knew it as it was then') && card('Knew it').includes('Knew 8 of 8 rules'));
-    assert(page.includes('3 guests were told something that is no longer on it'));
+    assert.equal(row('Knew it').state, 'contact'); assert(cardOf(page, 'Knew it').includes('Was told something that has changed') && cardOf(page, 'Knew it').includes('Knew the rule'));
   } finally { await store.close(); }
 });
 
@@ -129,8 +169,8 @@ test('half past midnight in the house: yesterday stays on the page, open guests 
     now = new Date('2026-12-30T05:30:00Z'); const page = await render();
     const at = ['<h2>Today', '>Due Today<', '<h2>Yesterday', '>Late Van<', '>Late No Quiz<'].map(text => page.indexOf(text));
     assert(at.every(i => i > 0)); assert.deepEqual(at, at.toSorted((a, b) => a - b));
-    assert(page.includes('1 to contact, 1 still open from yesterday') && page.includes('Still to settle.') && !page.includes('Arrived in the last'));
-    assert((await store.desk('harbor-lofts')).find(r => r.arrival.guestName === 'Late Van')!.message.includes('About your stay:'));
+    assert(page.includes('1 to contact, 1 still open from yesterday') && !page.includes('Arrived in the last'));
+    assert((await store.desk('harbor-lofts')).find(r => r.arrival.guestName === 'Late Van')!.message.includes('A few things that are different here:'));
     now = new Date('2027-01-02T17:00:00Z'); const later = await render();
     assert(later.includes('<details class="later"><summary>Arrived in the last 7 days (3)</summary>') && later.includes('>Late Van<'));
     now = new Date('2027-01-20T17:00:00Z'); assert(!(await render()).includes('Late Van'));
@@ -152,14 +192,4 @@ test('equal numbers on the manager page: the wrong belief comes before the gap',
 test('the year appears as soon as it is not the current one', () => {
   assert.equal(shortDay('2026-12-31', '2026-12-29'), 'Thu, Dec 31');
   assert.equal(shortDay('2027-01-01', '2026-12-29'), 'Fri, Jan 1, 2027');
-});
-
-test('the welcome page says whom it is for and when they arrive, and does not mention a score', async () => {
-  const store = new Store(); await store.init();
-  try {
-    const arrival = await guest(store, 'Ana', 1, null), page = start(arrival, await store.currentQuiz('harbor-lofts'), null);
-    assert(page.includes('Ana, you arrive tomorrow, '));
-    assert(page.includes('Check-in opens at 4:00 PM.') && !page.includes('&ldquo;Check-in'));
-    assert(page.includes('The front desk sees your answers') && !page.includes('score'));
-  } finally { await store.close(); }
 });

@@ -23,7 +23,16 @@
   .staff > .notice { margin-inline: 1.125rem; }
   .card, .missed { border-radius: 0; padding-inline: 1.125rem; }
   .line { padding-inline: 1.125rem; }
-  .nothing > summary, .staff > .nothing > summary { margin-left: 1.125rem; }
+  .staff > .nothing > summary { margin-left: 1.125rem; }
+  .folds { margin-inline: 1.125rem; gap: 0 1.5rem; }
+  .do, .do form { display: contents; }
+  .arrival > .do { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .do button { padding-inline: 0.5rem; }
+  /* One sentence per rule on a phone, right below the wrong pick. The message carries them all. */
+  .cases .says + .says { display: none; }
+  .day { margin-top: 1.25rem; }
+  .card { padding-block: 1rem 0.25rem; }
+  .cases { gap: 0.875rem; margin-top: 0.625rem; padding-top: 0.75rem; }
   .missed .heads:not(h2) { display: none; }
   .missed .about, .choices { grid-column: 1 / -1; }
   .choices summary { padding-inline: 0; }

@@ -1,21 +1,25 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { basicPassword, checkCode, sessionCookie, signedIn } from './access.ts';
+import { basicPassword, checkCode, sessionCookie, signedIn, signOutCookie } from './access.ts';
 import { formBody, handler } from './http.ts';
+import { staffDisplay } from './staff-display.ts';
+import { t } from './text.ts';
+import { h } from './view-common.ts';
 import { doorPage } from './door.ts';
+import { localOpen, requiredRole, roleCode, staffCodes, type Codes, type StaffRole } from './roles.ts';
 import type { Store } from './store.ts';
 import { setTimeout as pause } from 'node:timers/promises';
 import { AppError, config } from './config.ts';
 
 const assets = new Set(['/door.css', '/fonts/dm-sans.woff2', '/fonts/source-serif-4-normal.woff2']);
 
-export function hostedHandler(store: Store, origin: string, code: string, mode=config.hostedAccess) {
-  return protectedHandler(async()=>store, origin, code, mode);
+export function localHandler(store:Store, origin:string, codes=staffCodes()) {
+  return protectedHandler(async()=>store, origin, codes, { local: true });
 }
 
-function door(res: ServerResponse, retry: string | null = null) {
+function door(res: ServerResponse, role:StaffRole, retry: string | null, closed:boolean) {
   res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(doorPage(retry === 'wrong'));
+  res.end(doorPage(retry === 'wrong', role, closed));
 }
 
 function redirect(res: ServerResponse, url: URL) {
@@ -25,30 +29,25 @@ function redirect(res: ServerResponse, url: URL) {
 
 // An expired sign-in must never replay an action. Resume at its readable page.
 function resume(url: URL, form: URLSearchParams) {
-  if (/^\/guest\/[^/]+\/(start|attempts\/[^/]+\/(answer|submit))$/.test(url.pathname)) {
-    url.pathname = url.pathname.replace(/\/(start|answer|submit)$/, '');
-  } else if (['/arrivals','/manager/quizzes','/desk/actions'].includes(url.pathname)) {
-    const id = form.get('buildingId');
-    const building = config.buildings.find(b => b.id === id);
-    url.pathname = url.pathname === '/arrivals' ? (building ? '/buildings/' + building.id : '/') : url.pathname.split('/').slice(0,2).join('/');
-    if (building && !url.pathname.startsWith('/buildings/')) url.searchParams.set('building', building.id);
-  }
+  const building = config.buildings.find(b => b.id === form.get('buildingId'));
+  if (url.pathname === '/arrivals') url.pathname = building ? '/buildings/' + building.id : '/desk';
+  if (url.pathname.startsWith('/manager/')) url.pathname = '/manager/quizzes';
+  if (url.pathname.startsWith('/desk/')) url.pathname = '/desk';
+  if (building && !url.pathname.startsWith('/buildings/')) url.searchParams.set('building',building.id);
 }
 
-export function protectedHandler(load:()=>Promise<Store>, origin:string, configuredCode:string, mode=config.hostedAccess) {
-  const code = configuredCode.trim();
-  const closed = [...code].length < config.demoAccess.minimumLength;
-  if (mode === 'code' && closed) console.error('Demo closed. DEMO_ACCESS_CODE is missing or shorter than the configured minimum.');
+export function protectedHandler(load:()=>Promise<Store>, origin:string, codes:Codes, options:{local?:boolean}={}) {
+  const open = options.local === true && localOpen(origin,codes);
   return async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
-    const app = async () => handler(await load(), origin)(req, res);
-    if (mode === 'open') return app();
+    const app = () => staffDisplay.run({open},async()=>handler(await load(),origin)(req,res));
+
 
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
-    if (closed) { res.writeHead(401); res.end('This demo is closed.'); return; }
+
 
     const raw = req.url ?? '/';
     if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || /[\r\n\t]/.test(raw)) {
@@ -64,33 +63,56 @@ export function protectedHandler(load:()=>Promise<Store>, origin:string, configu
       res.writeHead(200, { 'Content-Type': url.pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'font/woff2' });
       res.end(content); return;
     }
-    if (signedIn(req.headers.cookie, code, origin)) return app();
+    if (url.pathname === '/sign-out' && req.method === 'POST') {
+      if (req.headers.origin !== origin) {res.writeHead(403);res.end();return;}
+      res.setHeader('Set-Cookie',signOutCookie());
+      return redirect(res,new URL('/',origin));
+    }
+    const role = requiredRole(url.pathname);
+    if (!read && req.headers.origin && req.headers.origin !== origin) {res.writeHead(403);res.end();return;}
+    if (role === 'unknown') {res.writeHead(404,{'Content-Type':'text/html; charset=utf-8'});res.end(`<p>${h(t('door.missing'))} <a href="/">${h(t('nav.back'))}</a></p>`);return;}
+    if (role === 'public' || open) return app();
 
+    const code = roleCode(codes,role);
+    const api = url.pathname.startsWith('/api/');
+    // One host cookie, scoped to this origin and role. Changing roles overwrites it.
+    const scope = origin + '/' + role;
+    const signed = signedIn(req.headers.cookie,code,scope);
     const authorization = req.headers.authorization;
-    const formPost = req.method === 'POST' && req.headers['content-type']?.split(';')[0].trim() === 'application/x-www-form-urlencoded';
-    // A browser can keep sending Basic credentials from an older deployment.
-    // Always take the submitted form first and never send a browser challenge.
+    if (api) {
+      if (code && (authorization ? checkCode(basicPassword(authorization),code) : signed)) {
+        if (!read && !authorization && req.headers.origin !== origin) {res.writeHead(403);res.end();return;}
+        return app();
+      }
+      if (code && authorization) await pause(config.demoAccess.failureDelayMs);
+      res.writeHead(401,{'Content-Type':'application/json; charset=utf-8'});
+      res.end(JSON.stringify({error:'staff_access_required',message:t('door.api')}));
+      return;
+    }
+    if (!code) return door(res,role,null,true);
+    const formPost = req.method==='POST' && req.headers['content-type']?.split(';')[0].trim()==='application/x-www-form-urlencoded';
+    if (!read && req.headers.origin !== origin) { res.writeHead(403); res.end(); return; }
+    if (signed) return app();
     if (formPost) {
-      if (req.headers.origin !== origin) { res.writeHead(403); res.end(); return; }
       let data: URLSearchParams;
       try { data = await formBody(req); }
       catch (error) { res.writeHead(error instanceof AppError ? error.status : 400); res.end(); return; }
       url.searchParams.delete('access');
       url.searchParams.delete('code');
-      resume(url, data);
-      if (!data.has('code')) return redirect(res, url);
+      resume(url,data);
+      if (!data.has('code')) return redirect(res,url);
       if (data.size === 1 && checkCode(data.get('code')!.trim(), code)) {
-        res.setHeader('Set-Cookie', sessionCookie(code, origin));
+        res.setHeader('Set-Cookie', sessionCookie(code,scope));
       } else {
         await pause(config.demoAccess.failureDelayMs);
-        url.searchParams.set('access', 'wrong');
+        url.searchParams.set('access','wrong');
       }
-      return redirect(res, url);
+      return redirect(res,url);
     }
     if (authorization) {
-      if (checkCode(basicPassword(authorization), code)) return app();
+      if (checkCode(basicPassword(authorization),code)) return app();
       await pause(config.demoAccess.failureDelayMs);
     }
-    return door(res, url.searchParams.get('access'));
+    return door(res,role,url.searchParams.get('access'),false);
   };
 }
