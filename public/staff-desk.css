@@ -53,4 +53,4 @@
 .calm { margin-top: 1rem; }
 #copy-status:not(:empty) { position: sticky; bottom: 0; margin-top: 1rem; padding: 0.75rem 1.5rem; background: var(--wall); font-weight: 600; }
 .staff > .small { margin-top: 2rem; }
-.staff > .foot { margin-top: 0.5rem; }
+.staff > .foot { margin-top: 1rem; }

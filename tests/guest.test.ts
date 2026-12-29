@@ -111,7 +111,7 @@ test('no words are quoted twice, and a partly right answer says at once what was
     quotes.forEach((q, i) => assert(!quotes.some((other, j) => i !== j && other.includes(q)), q));
   }
   const [first, second] = parking.correctOptionIds;
-  assert(result(live, { [parking.id]: [first] }).includes(`<p class="half">${h(`You knew this, and there's one more: “${parking.options.find(o => o.id === second)!.text}”`)}</p>`));
+  assert(result(live, { [parking.id]: [first] }).includes(`<p class="half">${h(`Right, and there's one more: “${parking.options.find(o => o.id === second)!.text}”`)}</p>`));
 });
 
 test('what cannot come at all stands before what has to be booked under the same heading', () => {

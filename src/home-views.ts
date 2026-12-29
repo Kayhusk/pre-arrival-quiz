@@ -25,7 +25,7 @@ export function home(open=false, full=false) {
         </form>
       </section>`).join('')}</div>
     <p class="personal">${h(t('home.link'))}</p>
-    <nav class="doors" aria-label="${h(t('home.staff'))}">
+    <nav class="doors" aria-labelledby="staff"><span id="staff">${h(t('home.staff'))}</span>
       <a href="/desk">${h(t('nav.desk'))}</a>
       <a href="/manager">${h(t('nav.manager'))}</a>
     </nav>

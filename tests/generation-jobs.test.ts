@@ -10,6 +10,7 @@ import {RuleSource} from '../src/rule-source.ts';
 import {logTo} from '../src/run-log.ts';
 import {QuizGeneration as Engine} from '../src/generation.ts';
 import type {AiClients,ChoiceReply} from '../src/ai-clients.ts';
+import {generationPanel} from '../src/generation-view.ts';
 
 async function setup() {
   const now=()=>new Date('2026-12-29T17:00:00Z'),store=new Store('memory://',undefined,now);await store.init();
@@ -80,6 +81,57 @@ test('a failed background run remains a failure on repeat and never spends twice
     const again=await startGeneration(g,x.current.buildingId,identity,p=>kept.push(p));assert.equal(again.status,'failed');assert.equal(calls,1);
     assert.equal((await x.store.currentQuiz(x.current.buildingId)).id,x.current.id);
   } finally {quiet();await x.store.close();}
+});
+
+test('the quiz request key binds the full API body, including fields the job does not use',async()=>{
+  const x=await setup(),kept:Promise<unknown>[]=[];
+  const g={jobs:x.jobs,ready:()=>true,unavailableReason:()=>'',make:async(_b:string,id:string)=>x.jobs.finish(id,{})} as unknown as QuizGeneration;
+  const identity={key:randomUUID(),role:'manager',path:'/api/buildings/harbor-lofts/quizzes'};
+  try {
+    await startGeneration(g,x.current.buildingId,identity,p=>kept.push(p),{note:'one'});
+    await assert.rejects(startGeneration(g,x.current.buildingId,identity,p=>kept.push(p),{note:'two'}),/already used/);
+  } finally {await Promise.allSettled(kept);await x.store.close();}
+});
+
+test('a request refused by the daily limit stays refused the next day without a run or a charge',async()=>{
+  const x=await setup(),kept:Promise<unknown>[]=[];let calls=0;
+  const g={jobs:x.jobs,ready:()=>true,unavailableReason:()=>'',make:async(_b:string,id:string)=>{calls++;await x.jobs.finish(id,{});}} as unknown as QuizGeneration;
+  const identity={key:randomUUID(),role:'manager',path:'/manager/quizzes'};
+  try {
+    await x.store.db.query('INSERT INTO generation_budgets(building_id,day,used) VALUES ($1,$2,$3)',[x.current.buildingId,'2026-12-29',999]);
+    await assert.rejects(startGeneration(g,x.current.buildingId,identity,p=>kept.push(p)),{code:'generation_limit'});
+    assert.equal((await x.store.db.query('SELECT id FROM generation_runs')).rows.length,0);
+    assert.equal((await x.store.db.query('SELECT run_id FROM generation_locks')).rows.length,0);
+    x.jobs.now=()=>new Date('2026-12-30T17:00:00Z');
+    await assert.rejects(startGeneration(g,x.current.buildingId,identity,p=>kept.push(p)),{code:'generation_limit'});
+    assert.equal(calls,0);assert.equal(kept.length,0);
+    const fresh=await startGeneration(g,x.current.buildingId,{...identity,key:randomUUID()},p=>kept.push(p));
+    assert(fresh.id);await Promise.all(kept);assert.equal(calls,1);
+    assert.equal((await x.store.db.query<{used:number}>("SELECT used FROM generation_budgets WHERE day='2026-12-30'")).rows[0].used,1);
+  } finally {await Promise.allSettled(kept);await x.store.close();}
+});
+
+test('changed held questions lose their use button, but an unreadable source keeps the draft for another press',async()=>{
+  for(const change of ['changed','unreadable'] as const) {
+    const x=await setup();
+    try {
+      const id=await x.jobs.reserve(x.current.buildingId);await x.jobs.hold(id,{},x.draft);
+      if(change==='changed') x.setPage(x.current.rulesText+'\nAn altered rule.');
+      else x.source.fetcher=async()=>new Response('unavailable',{status:503});
+      const g={jobs:x.jobs,source:x.source} as QuizGeneration;
+      await assert.rejects(promoteGeneration(g,x.current.buildingId,id,{key:randomUUID(),role:'manager',path:'/manager/use'}),{code:change==='changed'?'rules_changed':'rules_unreachable'});
+      const run=(await x.jobs.get(id))!;
+      assert.equal(run.status,change==='changed'?'failed':'pending');
+      const page=generationPanel(x.current.buildingId,true,x.current,run);
+      assert.equal(page.includes('Use them anyway'),change==='unreadable');
+      if(change==='changed') assert(page.includes('The house rules changed after these questions were written'));
+      if(change==='changed') {
+        assert.equal(run.report.error,'rules_changed');
+        assert.equal((await x.store.db.query<{draft:unknown}>('SELECT draft FROM generation_runs WHERE id=$1',[id])).rows[0].draft,null);
+      }
+      assert.equal((await x.store.currentQuiz(x.current.buildingId)).id,x.current.id);
+    } finally {await x.store.close();}
+  }
 });
 
 test('the joined engine writes, checks and saves a complete draft with recorded candidates and stand-in services',async()=>{

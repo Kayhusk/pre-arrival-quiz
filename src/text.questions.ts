@@ -36,6 +36,10 @@ export const questionsText = {
   'questions.problem.limit.all': 'All tries for today are used up, counting every building. {keep} You can write new ones tomorrow.',
   'questions.problem.limit.unset': "New questions can't be written here yet, because no daily limit is set. {keep}",
   'questions.problem.ai': "The AI isn't connected here, so you can't write new questions. The README says how to connect it.",
+  'questions.problem.stale': "The current questions changed after these were written, so these can't be used any more. Please write new ones.",
+  'questions.problem.rules': "The house rules changed after these questions were written, so they can't be used any more. Please write new ones.",
+  'questions.problem.unreachable': "We couldn't load the house rules just now, so nothing changed. {keep} Please try again in a moment.",
+  'questions.problem.draft': "These questions aren't waiting any more. Below are the ones guests get now.",
 
   // New questions without one on a topic that must be asked.
   'questions.held': 'The new questions are ready, but none of them is about {topics}. {keep}',
@@ -43,7 +47,7 @@ export const questionsText = {
   'questions.gap': "Guests aren't asked about {topics}.",
 
   // Taking one out. When the last question on a topic would go, the first button is questions.out.anyway, with questions.out.topic above it.
-  'questions.out': 'Take this question out', 'questions.out.label': 'Take out question {n}',
+  'questions.out': 'Take this question out',
   'questions.out.what': "New guests won't get this question any more. Guests who have started keep it.",
   'questions.out.topic': "This is the only question about {topic}. Without it, new guests won't be asked about that.",
   'questions.out.why': 'Why are you taking it out?',
@@ -73,7 +77,8 @@ type Key = keyof typeof questionsText;
 export const questionsProblem: Record<string, Key> = {
   generation_timeout: 'questions.problem.time', generation_expired: 'questions.problem.time',
   not_enough_checked: 'questions.problem.few', question_pulled: 'questions.problem.pulled',
-  rules_changed_during_generation: 'questions.problem.changed', rules_unreachable: 'questions.problem.unread',
+  rules_changed_during_generation: 'questions.problem.changed', rules_unreachable: 'questions.problem.unreachable',
+  stale_quiz: 'questions.problem.stale', rules_changed: 'questions.problem.rules', draft_unavailable: 'questions.problem.draft',
   rules_fetch_failed: 'questions.problem.link', rules_format: 'questions.problem.link', rules_too_large: 'questions.problem.link', rules_encoding: 'questions.problem.link', rules_relative_path: 'questions.problem.link',
   generation_limit: 'questions.problem.limit', hosted_generation_limit: 'questions.problem.limit.all', hosted_limit_required: 'questions.problem.limit.unset',
   recorded_mode: 'questions.problem.ai', generation_busy: 'questions.running',

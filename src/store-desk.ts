@@ -26,8 +26,9 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
   const date = today ?? dayInZone(building.timeZone, this.now());
   // Marks on a sample guest count on the day they were made, or the sample desk is empty after one visitor.
   const isToday = (at: string | null) => at !== null && dayInZone(building.timeZone, new Date(at)) === date;
+  // What a guest said about the trip reaches the desk together with the answers, not before.
   return rows.map(({ arrival: stored, attempt, actions, replies }) => {
-    const arrival = demoArrival(stored, this.now()), quiz = attempt ? quizzes.get(attempt.quizId)! : currentQuiz, stay = attempt?.stay ?? null, said = replies ?? {};
+    const arrival = demoArrival(stored, this.now()), quiz = attempt ? quizzes.get(attempt.quizId)! : currentQuiz, stay = attempt?.submittedAt ? attempt.stay ?? null : null, said = replies ?? {};
     if (arrival.isDemo && !isToday(actions.messageSentAt)) actions = { ...actions, messageSentAt: null, sentBy: '' };
     if (arrival.isDemo && !isToday(actions.settledAt)) actions = { ...actions, settledAt: null, settledBy: '', outcome: '' };
     const help = Object.keys(said).filter(topic => said[topic] === 'help');

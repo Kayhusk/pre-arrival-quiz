@@ -23,7 +23,7 @@ const whom = (arrival: Arrival, today: string) => h(arrival.arrivalDate < today 
 export function start(arrival: Arrival, quiz: Quiz, attempt: Attempt | null, now = new Date(), rulesText = quiz.rulesText) {
   const b = getBuilding(arrival.buildingId), today = dayInZone(b.timeZone, now);
   return layout(b.name, `${postcard(arrival)}
-    <p class="rule">${whom(arrival, today)}${b.intro && onPage(rulesText)(b.intro) ? `<br>${clean(b.intro)}` : ''}</p>
+    <p class="rule">${whom(arrival, today)}${b.intro && onPage(rulesText)(b.intro) ? ` <br>${clean(b.intro)}` : ''}</p>
     <p>${h(t('guest.start.what', { n: quiz.questions.length, desk: sentenceStart(b.desk) }))}</p>
     <p>${h(t('guest.start.unsure'))}</p>
     <p class="quiet small">${h(t('guest.start.score'))}</p>

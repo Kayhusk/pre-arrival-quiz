@@ -19,7 +19,7 @@ export async function apiRoutes(req:IncomingMessage,res:ServerResponse,url:URL,s
       if(liveMatch&&store.generation) {
         const id=getBuilding(liveMatch[1]).id;
         if(method==='GET') { json(res,{ready:store.generation.ready(),run:publicGenerationRun(await store.generation.jobs.latest(id))});return true; }
-        if(method==='POST') { await objectBody(req);const result=await startGeneration(store.generation,id,{key:checkedRequestKey(req.headers['idempotency-key']),role:'manager',path});json(res,publicGenerationRun(result),202);return true; }
+        if(method==='POST') { const data=await objectBody(req);const result=await startGeneration(store.generation,id,{key:checkedRequestKey(req.headers['idempotency-key']),role:'manager',path},undefined,data);json(res,publicGenerationRun(result),202);return true; }
       }
       liveMatch=/^\/raw-rules\/([^/]+)$/.exec(path);
       if(method==='GET'&&liveMatch) {const text=readRules(getBuilding(liveMatch[1]).id);res.writeHead(200,{'Content-Type':'text/markdown; charset=utf-8'});res.end(text);return true;}

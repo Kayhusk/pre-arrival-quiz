@@ -72,6 +72,9 @@ export class GenerationStore {
     });
   }
   /** Only the latest held set, while both its source and the current version still stand. */
+  async discardDraft(id:string,code:string) {
+    await this.db.query(`UPDATE generation_runs SET status='failed',draft=NULL,finished_at=$2,report=report || $3::jsonb WHERE id=$1 AND status='pending'`,[id,this.now().toISOString(),JSON.stringify({error:code})]);
+  }
   async useDraft(id:string) {
     await this.db.transaction(async tx=>{
       const run=(await tx.query<{building_id:string;base_quiz_id:string|null;status:string;draft:Draft|null}>('SELECT building_id,base_quiz_id,status,draft FROM generation_runs WHERE id=$1 FOR UPDATE',[id])).rows[0];

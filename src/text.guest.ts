@@ -23,7 +23,7 @@ export const guestText = {
   'guest.done.late': "Your answers were already sent, so your last change wasn't saved. This is what {desk} has.",
   'guest.done.allright': 'You knew every rule we asked about.', 'guest.done.before': 'Before you arrive', 'guest.done.know': 'Good to know for your stay',
   // The house rule stands right below these four.
-  'guest.done.picked': 'You picked {options}, but:', 'guest.done.unsure': "You weren't sure", 'guest.done.skipped': 'You left this open', 'guest.done.half': "You knew this, and there's one more: {options}",
+  'guest.done.picked': 'You picked {options}, but:', 'guest.done.unsure': "You weren't sure", 'guest.done.skipped': 'You left this open', 'guest.done.half': "Right, and there's one more: {options}",
   'guest.done.unasked.topic': "We didn't ask you about this.", 'guest.done.unasked.link': 'Read the house rules',
   'guest.reply.ask': 'Does this work for you?', 'guest.reply.works': 'That works for me', 'guest.reply.help': 'I need help with this',
   'guest.reply.works.said': 'You said this works for you.', 'guest.reply.works.arrange': "You said this works for you. It isn't arranged yet, so please reply to the message with your link.",

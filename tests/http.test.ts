@@ -148,6 +148,18 @@ test('REST journeys for both buildings: hidden key, submission, repeated send, s
   } finally { await instance.close(); }
 });
 
+test('the desk hears about the trip only once the guest has sent', async () => {
+  const instance = await app();
+  try {
+    const { store } = instance, arrival = await store.createArrival({buildingId:'harbor-lofts',guestName:'By car',arrivalDate:'2026-12-30'});
+    const started = await store.start(arrival.token), saved = await store.saveStay(arrival.token,started.id,started.revision,{parking:'yes'});
+    const row = async () => (await (await fetch(instance.base+'/api/desk?buildingId=harbor-lofts')).json() as {arrivals:{arrival:{id:string};stay:string[]}[]}).arrivals.find(r => r.arrival.id === arrival.id)!;
+    assert.deepEqual((await row()).stay,[]);
+    await store.submit(arrival.token,started.id,saved.revision,true);
+    assert.deepEqual((await row()).stay,['Coming by car']);
+  } finally { await instance.close(); }
+});
+
 test('plain HTML forms work without JavaScript: the stay may stay empty, a pick beats "not sure", open questions are confirmed once', async () => {
   const instance = await app();
   try {

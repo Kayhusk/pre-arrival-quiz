@@ -1,4 +1,5 @@
 /* The manager */
+.hint a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .staff > .notice { margin-top: 1rem; border-radius: 0.65rem; }
 .todo { max-width: 48rem; margin-top: 1rem; }
 .todo h2 { font-size: 1.375rem; }
