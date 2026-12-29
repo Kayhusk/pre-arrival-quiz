@@ -21,13 +21,16 @@ This release came from my own walkthrough of 0.2.0 as a guest, at the front desk
 
 **What managers notice**
 - **Manager** has its own access code (`MANAGER_ACCESS_CODE`) and never sees guest names or guest links.
-- **Missed rules** comes first, ranked by share of guests asked (sample guests are labelled and excluded from learning).
+- **Missed rules** comes first, ranked by share of guests asked (sample guests are labelled and excluded from learning). The list stays when the rules page changes or can't be read; only answers about a changed rule are left out.
 - **Questions** is now its own page. **Write new questions** runs in the background so you can leave the page and shows each step in plain words. **Take this question out** pulls a bad question for new guests down to five, and keeps it out for that rule until its sentence in the house rules changes. If a required topic is missing, the draft waits for **Try again** or **Use them anyway**.
 
 **What developers notice**
 - Split HTTP routing, storage, generation, views, copy, and message building into single-purpose files.
 - Unified `topics` and per-building `mustAsk` in `config.json`, while locking the scoring contract (`src/quiz-contract.ts`) and calibration cutoffs (`src/judge-limits.ts`) in code.
 - Added stable per-building rule IDs (`building_rules`), idempotent request keys (`request_results`), jittered retries with `Retry-After` (`src/provider-call.ts`), structured JSON step logs (`src/run-log.ts`), tighter learning thresholds (`5` guests and `50%` share), live default `rulesUrl`, and checks on headings, questions, and quotes.
+- A new building or an edited rule needs no code and keeps the build green. A saved set that no longer matches its rules page is not used.
+- The API says which header or building is missing, and whether a question takes one answer or several. `localhost` forwards to `127.0.0.1`.
+- Without keys, the app runs on two sets written by the 0.3.0 engine.
 
 ## 0.2.0, 29 December 2026
 
