@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 export type Settings = {
   host: string; port: number; dataDir: string; maxPoints: number; weightRatio: number;
+  demoAccess: { sessionDays: number; minimumLength: number; failureDelayMs: number };
   hostedAccess: 'code'|'open'; hostedDailyQuizLimit: number;
   minQuestions: number; maxQuestions: number; maxCorrectOptions: number;
   bodyLimitBytes: number; guestNameLimit: number; smallSampleSize: number; arrivalWindowDays: number;
@@ -24,6 +25,9 @@ export type Building = { id: string; name: string; desk: string; deskContact: st
 export function checkedSettings(input: unknown): Settings {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Settings must be an object.');
   const value = input as Settings;
+  for (const key of ['sessionDays','minimumLength','failureDelayMs'] as const) {
+    if (!Number.isSafeInteger(value.demoAccess?.[key]) || value.demoAccess[key] <= 0) throw new Error('Invalid demo access setting: '+key);
+  }
   if(!['code','open'].includes(value.hostedAccess)) throw new Error('Hosted access must be code or open, explicitly in config.json.');
   if(!Number.isSafeInteger(value.hostedDailyQuizLimit)||value.hostedDailyQuizLimit<=0) throw new Error('A positive hosted daily quiz limit is required.');
   for (const key of ['port','maxPoints','weightRatio','minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','flagShare','soonDays','pastDays','messageLineLength'] as const) if (!Number.isFinite(value[key]) || value[key] <= 0) throw new Error(`Invalid settings: ${key}`);

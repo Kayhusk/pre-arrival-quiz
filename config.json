@@ -3,6 +3,7 @@
   "port": 8813,
   "dataDir": "./data/postgres",
   "hostedAccess": "open",
+  "demoAccess": { "sessionDays": 3, "minimumLength": 20, "failureDelayMs": 1000 },
   "hostedDailyQuizLimit": 10,
   "maxPoints": 4,
   "weightRatio": 1.1,

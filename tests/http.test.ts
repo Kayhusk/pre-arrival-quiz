@@ -26,7 +26,7 @@ const form = (data: URLSearchParams) => ({ method: 'POST', redirect: 'manual' as
 
 test('an unauthenticated hosted request never initializes the database',async()=>{
   let loads=0;
-  const server=createServer(protectedHandler(async()=>{loads++;throw new Error('Database must stay asleep.');},'https://demo.example','unit-test-code','code'));
+  const server=createServer(protectedHandler(async()=>{loads++;throw new Error('Database must stay asleep.');},'https://demo.example','unit-test-code-for-demo-only','code'));
   server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');
   try {for(const path of ['/','/api/health','/style.css']) assert.equal((await fetch(`http://127.0.0.1:${address.port}${path}`)).status,401);assert.equal(loads,0);}
   finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
@@ -72,11 +72,11 @@ test('one demo command fills both desks and repeats without duplicate guests or 
 });
 
 test('hosted demo password protects pages, files and APIs, including writes; empty code stays closed', async () => {
-  const instance = await app('test-code');
+  const instance = await app('test-code-local-only');
   try {
     for (const path of ['/','/style.css','/api/health','/api/manager','/api/desk','/rules/pine-court']) {
-      const refused = await fetch(instance.base+path); assert.equal(refused.status,401); assert(refused.headers.has('www-authenticate'));
-      const allowed = await fetch(instance.base+path,{headers:{authorization:'Basic '+Buffer.from('demo:test-code').toString('base64')}});
+      const refused = await fetch(instance.base+path); assert.equal(refused.status,401); assert(!refused.headers.has('www-authenticate'));
+      const allowed = await fetch(instance.base+path,{headers:{authorization:'Basic '+Buffer.from('demo:test-code-local-only').toString('base64')}});
       assert.equal(allowed.status,200,path);
     }
     assert.equal((await fetch(instance.base+'/api/arrivals',json({buildingId:'pine-court',guestName:'Unauthenticated',arrivalDate:'2026-12-30'}))).status,401);

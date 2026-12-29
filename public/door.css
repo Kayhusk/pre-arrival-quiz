@@ -1,0 +1,120 @@
+/* The two faces and paper colours match the guest pages. Only this sheet is public at the door. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("/fonts/dm-sans.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Serif";
+  src: url("/fonts/source-serif-4-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --wall: #e6f2ef;
+  --paper: #fffaf0;
+  --ink: #143938;
+  --edge: #607e76;
+  --act: #105c57;
+  --act-ink: #fffaf0;
+  --alarm: #a7391c;
+  --stucco: #f9c584;
+  --shade: #efa06d;
+  --trim: #fff1cc;
+  --brick: #d47851;
+  --deep: #103b3d;
+  --paint: #20726b;
+  --leaf: #398260;
+  --glass: #ffdc8b;
+  --glow: #fff3b6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wall: #0b2024;
+    --paper: #112f30;
+    --ink: #fff4d9;
+    --edge: #85a59e;
+    --act: #a6e9d0;
+    --act-ink: #092d2c;
+    --alarm: #ffad91;
+    --stucco: #94594a;
+    --shade: #694643;
+    --trim: #d69970;
+    --brick: #673e38;
+    --deep: #09262a;
+    --paint: #145453;
+    --leaf: #296455;
+    --glass: #ffc171;
+    --glow: #ffe89b;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100svh;
+  padding: 1rem;
+  display: flex;
+  background: var(--wall);
+  color: var(--ink);
+  font: 400 1rem/1.45 "DM Sans", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+main {
+  width: min(100%, 28rem);
+  margin: auto;
+  background: var(--paper);
+  border-radius: 1.125rem;
+  box-shadow: 0 12px 44px #142b2814;
+}
+svg {
+  width: 100%;
+  display: block;
+  border-radius: 1.125rem 1.125rem 0 0;
+}
+.paper { padding: clamp(1.25rem, 6vw, 2.25rem); }
+h1 {
+  margin: 0;
+  text-align: center;
+  font: 550 clamp(1.8rem, 7.8vw, 2.4rem)/1.1 "Source Serif", Georgia, serif;
+  letter-spacing: -.035em;
+}
+#hint { margin: .65rem 0 1.5rem; text-align: center; text-wrap: balance; }
+label { display: block; font-weight: 620; }
+input, button {
+  display: block;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: .7rem .875rem;
+  border: 1px solid var(--edge);
+  border-radius: .6rem;
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+}
+input { margin-top: .35rem; }
+input[aria-invalid] { border-color: var(--alarm); }
+#problem { margin: .7rem 0 0; color: var(--alarm); font-weight: 550; }
+button {
+  margin-top: 1.25rem;
+  background: var(--act);
+  color: var(--act-ink);
+  border-color: var(--act);
+  cursor: pointer;
+  font-weight: 660;
+}
+button span { margin-left: .35rem; font-size: 1.25rem; line-height: 1; }
+button:hover { text-decoration: underline; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--act); outline-offset: 3px; }
+@media (max-height: 32rem) {
+  svg { display: none; }
+  #hint { margin-bottom: 1rem; }
+  .paper { padding-block: 1rem; }
+}
+@media (forced-colors: active) {
+  svg { display: none; }
+  main { border: 1px solid CanvasText; }
+  button { border-color: ButtonText; }
+}

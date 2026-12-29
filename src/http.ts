@@ -35,7 +35,7 @@ async function objectBody(req: IncomingMessage): Promise<Record<string, unknown>
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new AppError(400, 'object_required', 'Use a JSON object.');
   return data as Record<string, unknown>;
 }
-async function formBody(req: IncomingMessage) {
+export async function formBody(req: IncomingMessage) {
   if (!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')) throw new AppError(415, 'form_required', 'Use the form on this page.');
   return new URLSearchParams(await body(req));
 }
