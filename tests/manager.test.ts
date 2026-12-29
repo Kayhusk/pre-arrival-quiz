@@ -1,17 +1,20 @@
-import { readRules } from "./store-fixture.ts";
+import { addDays, dayInZone, readAt } from "../src/dates.ts";
+import { getBuilding } from "../src/config.ts";
+import { readRules, LiveStore, checkedRecordings, Store } from "./store-fixture.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { Store } from "./store-fixture.ts";
 import { managerPage } from "../src/staff.ts";
 import { handler } from "../src/http.ts";
 import { sourceHash } from "../src/rules.ts";
-import { recordedProvider } from "../src/quizzes.ts";
+import { generationPanel } from "../src/generation-view.ts";
+import { h } from "../src/view-common.ts";
 import type { Quiz } from "../src/model.ts";
 
 const building = "pine-court";
-const now = () => new Date("2026-12-29T17:00:00Z");
+const instant = new Date();
+const now = () => new Date(instant);
 async function changeQuiz(store: Store, edit: (quiz: Quiz) => void) {
   const quiz = await store.currentQuiz(building);
   quiz.id += "-next";
@@ -19,10 +22,10 @@ async function changeQuiz(store: Store, edit: (quiz: Quiz) => void) {
   await store.init({ loadCheckedQuizzes: async () => [quiz] }, { migrations: false });
   await store.db.query("UPDATE current_quizzes SET quiz_id=$1 WHERE building_id=$2", [quiz.id, building]);
 }
-async function guest(store: Store, changes: Record<string, string[] | "unsure">) {
+async function guest(store: Store, changes: Record<string, string[] | "unsure">, buildingId = building) {
   const { token } = await store.createArrival({
-    buildingId: building,
-    arrivalDate: "2026-12-30",
+    buildingId,
+    arrivalDate: addDays(dayInZone(getBuilding(buildingId).timeZone, store.now()), 1),
     guestName: "Sample guest",
   });
   const start = await store.start(token);
@@ -39,7 +42,7 @@ async function guest(store: Store, changes: Record<string, string[] | "unsure">)
 
 test("all eight saved Pine Court questions survive the kitchen edit and a failed refresh", async () => {
   let rules = readRules(building);
-  const store = new Store(
+  const store = new LiveStore(
     "memory://",
     () => {
       if (!rules) throw Error("offline");
@@ -47,7 +50,7 @@ test("all eight saved Pine Court questions survive the kitchen edit and a failed
     },
     now,
   );
-  await store.init(recordedProvider);
+  await store.init();
   try {
     const quiz = await store.currentQuiz(building);
     const misses = Object.fromEntries(quiz.questions.map((q) => [q.id, "unsure" as const]));
@@ -64,6 +67,58 @@ test("all eight saved Pine Court questions survive the kitchen edit and a failed
   } finally {
     await store.close();
   }
+});
+
+test("the manager sees the height most guests missed before the one wrong pick about towing", async () => {
+  const house = "harbor-lofts";
+  const store = new LiveStore("memory://", readRules, now);
+  await store.init();
+  try {
+    const quiz = await store.currentQuiz(house);
+    const garage = quiz.questions.find((q) => q.ruleId === "garage-booking")!;
+    const height = garage.options.find((o) => o.quote.includes("2.0 m"))!;
+    const tow = garage.options.find((o) => o.quote.includes("towed"))!;
+    const partial = garage.correctOptionIds.filter((id) => id !== height.id);
+    for (const picks of [
+      partial,
+      partial,
+      [...garage.correctOptionIds, tow.id],
+      "unsure" as const,
+      garage.correctOptionIds,
+      garage.correctOptionIds,
+    ])
+      await guest(store, { [garage.id]: picks }, house);
+    const report = await store.manager(house);
+    const row = report.rules[0];
+    assert.deepEqual([row.shown, row.didntKnow, row.incomplete, row.wrong, row.unsure], [6, 4, 2, 1, 1]);
+    const html = managerPage(house, report, now(), quiz);
+    assert.match(html, /67%/);
+    const first = html.indexOf("Vehicles taller than 2.0 m");
+    assert(first > 0 && first < html.indexOf("is towed"), "height comes before towing");
+    assert.match(html, /2 guests missed this part/);
+    assert.equal(row.mostCommonWrongPick, tow.text);
+  } finally {
+    await store.close();
+  }
+});
+
+test("Questions shows every choice in order, marks the key and warns before replacement", async () => {
+  const quiz = checkedRecordings()[0];
+  const page = generationPanel(quiz.buildingId, true, quiz, null);
+  const warning = page.indexOf("switch back");
+  assert(warning >= 0 && warning < page.indexOf('action="/manager/quizzes"'));
+  for (const [i, q] of quiz.questions.entries()) {
+    const item = page.split('id="item-' + i + '"')[1].split("</ul>")[0];
+    assert.equal((item.match(/<li/g) ?? []).length, 4);
+    let last = -1;
+    for (const option of q.options) {
+      const label = q.correctOptionIds.includes(option.id) ? "Right" : "Wrong";
+      const found = item.indexOf(">" + label + "</strong> " + h(option.text));
+      assert(found > last, option.text);
+      last = found;
+    }
+  }
+  assert(!generationPanel(quiz.buildingId, false, quiz, null).includes("switch back"));
 });
 
 test("unrelated edits and an outage preserve the ranking but never feed the writer", async () => {
@@ -99,7 +154,7 @@ test("unrelated edits and an outage preserve the ranking but never feed the writ
     assert.equal(cached.rulesReadAt, now().toISOString());
     assert.deepEqual(cached.rules, JSON.parse(JSON.stringify(original.rules)));
     const page = await (await fetch(url + "/manager?building=" + building)).text();
-    assert.match(page, /These are from Tue, Dec 29, 12:00 PM/);
+    assert(page.includes("These are from " + readAt(cached.rulesReadAt, getBuilding(building).timeZone)));
     assert.match(page, /2 of 2 guests answered/);
     assert.match(page, /open until 10:00 PM/);
     assert.doesNotMatch(page, /no list|Nobody has answered/);

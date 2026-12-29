@@ -51,11 +51,13 @@ function questionList(quiz: Quiz, editable: boolean) {
       </form>
       </details>`;
     const answers = q.options
-      .filter((o) => q.correctOptionIds.includes(o.id))
-      .map((o) => `<li>${h(o.text)}</li>`)
+      .map((o) => {
+        const right = q.correctOptionIds.includes(o.id);
+        return `<li><strong class="${right ? "right" : "wrong"}">${h(t(right ? "mgr.right" : "mgr.wrong"))}</strong> ${h(o.text)}</li>`;
+      })
       .join("");
     return `<li id="item-${i}" tabindex="-1">${subjectImage(q, 48)}<h2 class="ask" id="prompt-${i}">${h(q.prompt)}</h2>
-      <ul class="rights" aria-label="${h(t("mgr.right"))}">${answers}</ul>${action}</li>`;
+      <ul class="answers" role="list" aria-labelledby="prompt-${i}">${answers}</ul>${action}</li>`;
   });
   return `<div class="questions">${floor ? `<p>${h(t("questions.out.few", { min: config.minQuestions }))}</p>` : ""}<ol>${items.join("")}</ol></div>`;
 }
@@ -132,11 +134,11 @@ export function generationPanel(
             : "";
   const write =
     ready && !running
-      ? `<form method="post" action="/manager/quizzes">${fields(b.id)}<button class="main">${h(t(held || problem ? "questions.held.again" : "questions.write"))}</button></form>`
+      ? `<form method="post" action="/manager/quizzes">${fields(b.id)}<button class="main"${current ? ' aria-describedby="replace"' : ""}>${h(t(held || problem ? "questions.held.again" : "questions.write"))}</button></form>`
       : "";
   const use =
     held && run
-      ? `<form method="post" action="/manager/use">${fields(b.id)}${hidden("runId", run.id)}<button>${h(t("questions.held.use"))}</button></form>`
+      ? `<form method="post" action="/manager/use">${fields(b.id)}${hidden("runId", run.id)}<button${current ? ' aria-describedby="replace"' : ""}>${h(t("questions.held.use"))}</button></form>`
       : "";
   const last =
     run && report && !running
@@ -152,6 +154,7 @@ export function generationPanel(
     ${feedback ? `<p class="progress" role="${problem ? "alert" : "status"}">${h(feedback)}</p>` : ""}
     ${running ? stepList(stepKey(step ?? "rules"), self(b.id)) : ""}
     ${counts?.rulesAvailable && ready && !running && !held ? nextPanel(current, counts) : ""}
+    ${current && (write || use) ? `<p id="replace">${h(t(held ? "questions.replace.held" : "questions.replace"))}</p>` : ""}
     ${write}${use}
     ${!running && !held && (!feedback || !ready) ? `<p>${h(t(ready ? "questions.how" : "questions.problem.ai"))}</p>` : ""}
     ${

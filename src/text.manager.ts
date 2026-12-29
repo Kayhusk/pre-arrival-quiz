@@ -21,6 +21,8 @@ export const managerText = {
   "mgr.split.unsure.one": "1 wasn't sure",
   "mgr.split.unsure": "{u} weren't sure",
   "mgr.split.open": "{o} left it open",
+  "mgr.part.one": "1 guest missed this part.",
+  "mgr.part": "{n} guests missed this part.",
   "mgr.pick": "Most common wrong answer: “{option}”",
   "mgr.flag":
     "Most guests missed this. If the question is unclear, take it out. If it's clear, explain the rule better in the house rules.",

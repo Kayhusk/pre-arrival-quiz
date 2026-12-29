@@ -8,7 +8,9 @@ export const questionsText = {
   "questions.title": "Questions for guests at {building}",
   "questions.write": "Write new questions",
   "questions.how":
-    "An AI writes them from the house rules, and a second AI checks them. New guests get them as soon as they pass. Guests who have started keep the old ones.",
+    "An AI writes them from the house rules, and a second AI checks them. Guests who have started keep their questions.",
+  "questions.replace": "Once the checks pass, new guests get the new questions right away and you can't switch back.",
+  "questions.replace.held": "If you use this set, new guests get it right away and you can't switch back.",
   "questions.now": "Guests get these {n} questions. Last changed {date}.",
   "questions.none": "There are no questions yet, so guests get the house rules.",
   "questions.old":

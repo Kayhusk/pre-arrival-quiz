@@ -65,6 +65,7 @@ export async function manager(this: Store, buildingId: string, { includeDemo = t
       // Count a guest once per rule, even if a quiz asks about it twice.
       const outcomes = new Map<string, "right" | "wrong" | "incomplete" | "unsure" | "leftOpen">();
       const previous = new Map<string, boolean>();
+      const seen = new Map<string, Set<string>>();
       for (const [index, question] of quiz.questions.entries()) {
         const id = question.ruleId;
         const scored = attempt.result!.questions.find((q) => q.questionId === question.id)!;
@@ -85,6 +86,21 @@ export async function manager(this: Store, buildingId: string, { includeDemo = t
         const row = byRule.get(id) ?? managerRule(question, quiz.weights[index]);
         byRule.set(id, row);
         countChoices(row, question, attempt.answers[question.id]);
+        // A blank or unsure answer does not say which part the guest missed.
+        // Several options or questions may point to the same sentence.
+        if (forManager && !scored.unsure && !scored.leftOpen) {
+          const counted = seen.get(id) ?? new Set<string>();
+          seen.set(id, counted);
+          for (const optionId of [...scored.wrongOptionIds, ...scored.missedOptionIds]) {
+            const option = question.options.find((o) => o.id === optionId)!;
+            const sentence = wholeRule(quiz.rulesText, option.quote);
+            if (counted.has(sentence)) continue;
+            counted.add(sentence);
+            const part = row.parts.get(sentence) ?? { sentence, prompt: question.prompt, guests: 0 };
+            part.guests++;
+            row.parts.set(sentence, part);
+          }
+        }
       }
       for (const [id, missed] of previous) {
         if (outcomes.has(id)) continue;
@@ -118,20 +134,28 @@ export async function manager(this: Store, buildingId: string, { includeDemo = t
     }
   }
   const rules = [...byRule.values()]
-    .map(({ variants, ...row }) => {
+    .map(({ variants, parts, ...row }) => {
       const questions = [...variants.values()].sort((a, b) => b.shown - a.shown);
       const mostCommonWrongPick =
         Object.entries(row.picks).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
       const matches = (o: ManagerQuestion["options"][number]) =>
         !o.correct && o.picked > 0 && o.text === mostCommonWrongPick;
       const example = questions.find((q) => q.options.some(matches)) ?? questions[0];
+      const mostCommonWrongQuote = example.options.find(matches)?.quote ?? null;
+      const wrongSentence = mostCommonWrongQuote && wholeRule(current.text, mostCommonWrongQuote);
+      // On a tie, keep the manager's concrete example of a wrong pick first.
+      const mostMissed =
+        [...parts.values()].sort(
+          (a, b) => b.guests - a.guests || Number(b.sentence === wrongSentence) - Number(a.sentence === wrongSentence),
+        )[0] ?? null;
       return {
         ...row,
-        prompt: example.prompt,
+        mostMissed,
+        prompt: mostMissed?.prompt ?? example.prompt,
         quotes: example.quotes,
         questions,
         mostCommonWrongPick,
-        mostCommonWrongQuote: example.options.find(matches)?.quote ?? null,
+        mostCommonWrongQuote,
         before: earlier.get(row.ruleId) ?? null,
         again: beforeAndSince([...byQuiz.get(row.ruleId)!.values()]),
         few: row.shown < config.smallSampleSize,
@@ -182,6 +206,7 @@ function managerRule(question: Quiz["questions"][number], weight: number) {
     unsure: 0,
     leftOpen: 0,
     picks: Object.create(null) as Record<string, number>,
+    parts: new Map<string, { sentence: string; prompt: string; guests: number }>(),
     variants: new Map<string, ManagerQuestion>(),
   };
 }

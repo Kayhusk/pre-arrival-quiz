@@ -2,7 +2,7 @@ import { config, getBuilding } from "./config.ts";
 import { t } from "./text.ts";
 import { h } from "./views.ts";
 import { subjectImage } from "./subjects.ts";
-import { wholeRules } from "./whole-rule.ts";
+import { wholeRule, wholeRules } from "./whole-rule.ts";
 import type { Quiz } from "./model.ts";
 import type { Store } from "./store.ts";
 import { enough, oftenMissed } from "./learning.ts";
@@ -74,10 +74,17 @@ export function managerPage(
       wholeRules(current?.rulesText ?? "", quotes)
         .map(rule)
         .join("");
-    const evidence =
+    const part = r.mostMissed;
+    const wrong =
       r.mostCommonWrongPick && r.mostCommonWrongQuote
         ? `<p class="belief">${h(t("mgr.pick", { option: r.mostCommonWrongPick }))}</p>${says([r.mostCommonWrongQuote])}`
-        : says(r.quotes);
+        : "";
+    const same =
+      r.mostCommonWrongQuote && part?.sentence === wholeRule(current?.rulesText ?? "", r.mostCommonWrongQuote);
+    const evidence =
+      part && !same
+        ? `<p>${h(t(part.guests === 1 ? "mgr.part.one" : "mgr.part", { n: part.guests }))}</p>${rule(part.sentence)}${wrong}`
+        : wrong || says(r.quotes);
     const rounded = Math.round((100 * r.didntKnow) / r.shown);
     const percent =
       rounded === 0 && r.didntKnow ? "<1%" : rounded === 100 && r.didntKnow < r.shown ? ">99%" : rounded + "%";
