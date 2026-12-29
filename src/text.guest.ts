@@ -131,6 +131,7 @@ export const guestText = {
   "message.blank": "The questions came back without answers, so please read the house rules before you come:",
   "message.blank.past": "The questions came back without answers, so please read the house rules:",
   "message.plans": "Is one of these true for you? Then just reply here:",
+  "message.plans.too": "And is one of these true for you? Please tell us that too:",
   "message.blank.ask": "Is there anything you'd like to ask or arrange first? Just reply here.",
   "message.blank.ask.past": "Is there anything you'd like to ask? Just reply here.",
   "message.unasked": "please read what the house rules say about it:",

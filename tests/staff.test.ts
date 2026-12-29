@@ -186,6 +186,59 @@ test("the desk sees who didn't say how they come: quiet until the day before, in
   }
 });
 
+test("whoever left out the trip and also missed something is asked about it: on the line and in the message, not after arrival", async () => {
+  const store = new Store();
+  await store.init();
+  const no: Trip = { parking: "no", pets: "no", visitors: "no", "check-in": "no" };
+  try {
+    await guest(store, "Noise, silent", 1, ["noise"]);
+    await guest(store, "Noise, unsure", 1, ["noise"], [], { ...no, "check-in": "unsure" });
+    await guest(store, "Noise, said no", 1, ["noise"], [], no);
+    await guest(store, "Car wrong, silent", 1, ["parking"]);
+    await guest(store, "Dog, unsure", 1, [], [], { ...no, pets: "yes", "check-in": "unsure" });
+    const rows = async (days = 0) => store.desk("harbor-lofts", addDays(today, days)),
+      row = async (name: string) => (await rows()).find((r) => r.arrival.guestName === name)!,
+      asks = "Is one of these true for you? Then just reply here:",
+      too = "And is one of these true for you? Please tell us that too:";
+    const page = deskPage("harbor-lofts", await rows(), at),
+      line = (name: string) => cardOf(page, name).split("</summary>")[0];
+    assert(line("Noise, silent").includes("Quiet hours. Didn&#39;t say anything about the trip."));
+    assert(line("Noise, unsure").includes("Quiet hours. Not sure yet about arriving early or late."));
+    assert(line("Noise, said no").includes("<span>Quiet hours</span>"));
+
+    // One greeting, the rule, then one question.
+    const { state, message } = await row("Noise, silent"),
+      parts = message.split("\n\n");
+    assert.equal(state, "tell");
+    assert.equal(message.match(/Hi /g)!.length, 1);
+    assert.equal(parts.length, 4);
+    assert(parts[1].startsWith("- ") && parts[2].startsWith(`${asks}\n- `), message);
+    assert(parts[2].includes("- Coming by car") && !message.includes("If you have a question"), message);
+    const unsure = (await row("Noise, unsure")).message;
+    assert(unsure.includes(`${asks}\n- Arriving early or late\n\n`), unsure);
+    assert(!/true for you/.test((await row("Noise, said no")).message));
+
+    // Where the rules need an answer too, the trip comes second.
+    for (const [name, is] of [
+      ["Car wrong, silent", "contact"],
+      ["Dog, unsure", "quiet"],
+    ]) {
+      const { state, message } = await row(name);
+      assert.equal(state, is);
+      assert(message.indexOf("Does this work for you?") < message.indexOf(too) && message.includes(too), message);
+      assert(message.includes("- Arriving early or late") && !message.includes(asks), message);
+    }
+
+    const after = new Date();
+    after.setUTCDate(after.getUTCDate() + 2);
+    const late = await rows(2);
+    assert(late.every((r) => !/true for you/.test(r.message)));
+    assert(cardOf(deskPage("harbor-lofts", late, at, after), "Noise, silent").includes("<span>Quiet hours</span>"));
+  } finally {
+    await store.close();
+  }
+});
+
 test('no car, no word about parking; a clear yes and "I need help" bring a guest onto the list', async () => {
   const store = new Store();
   await store.init();

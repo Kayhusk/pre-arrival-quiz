@@ -29,6 +29,7 @@ export type MessageFacts = {
   /** Topics the guest asked for help with, as they stand inside a sentence; '' for something else. */ help: string[];
   /** Nothing depends on it and nothing has to be arranged, it is only good to tell them. */ tell: boolean;
   /** Sent without one answer. */ blank: boolean;
+  /** What they left out of "Your stay" or aren't sure about, as long as asking still helps. */ unsaid?: string[];
   /** The rules page as it is now. */ page: string;
   /** Is this sentence still on it? */ stands: (sentence: string) => boolean;
 };
@@ -55,6 +56,7 @@ export function guestMessage({
   help,
   tell,
   blank,
+  unsaid = [],
   page,
   stands,
 }: MessageFacts): string {
@@ -80,7 +82,7 @@ export function guestMessage({
       ...extra(),
       ...lines(byRisk.filter((m) => m.arrange && m.question.everyone)),
       plans.length
-        ? `${t("message.plans")}\n${plans.map((plan) => `- ${plan}`).join("\n")}`
+        ? asks("message.plans", plans)
         : asked
           ? ""
           : t(past ? "message.blank.ask.past" : "message.blank.ask"),
@@ -106,12 +108,17 @@ export function guestMessage({
       ...(list.length ? [`${t(past ? "message.help.more.past" : "message.help.more")}\n${list.join("\n")}`, all] : []),
     ].join("\n\n");
   const open = tell ? "message.open.tell" : past ? "message.open.past" : works ? "message.open.works" : "message.open";
+  const reply = tell || works;
+  // Where the rules need no answer, the question about the trip is the only one. Otherwise it comes after "Does this work for you?".
   return [
     `${hello} ${t(open, { arriving })}`,
     list.join("\n"),
-    t(tell || works ? "message.reply" : "message.ask"),
+    reply && unsaid.length ? "" : t(reply ? "message.reply" : "message.ask"),
+    unsaid.length ? asks(reply ? "message.plans" : "message.plans.too", unsaid) : "",
     all,
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   /** What the guest is bringing or expecting, with what the house says about it. */
   function extra() {
@@ -144,6 +151,9 @@ export function guestMessage({
   }
 }
 
+const asks = (label: "message.plans" | "message.plans.too", says: string[]) =>
+  [t(label), ...says.map((topic) => `- ${topic}`)].join("\n");
+
 /** A line of the desk, as far as its message needs it. */
 export type Line = Pick<
   DeskRow,
@@ -163,7 +173,8 @@ export function deskMessage(line: Line): string {
   const arriving = arrivalDay(arrival.arrivalDate, today),
     past = arrival.arrivalDate < today,
     hello = t("message.hello", { name: arrival.guestName, desk: building.desk, building: building.name }),
-    rules = `/rules/${building.id}`;
+    rules = `/rules/${building.id}`,
+    unsaid = [...line.unsaid.skipped, ...line.unsaid.unsure];
   if (state === "ok") return "";
   if (state === "none")
     return past || line.rulesOnly
@@ -172,7 +183,7 @@ export function deskMessage(line: Line): string {
   if (state === "ask")
     return [
       `${hello} ${t("message.open.works", { arriving })}`,
-      [t("message.plans"), ...[...line.unsaid.skipped, ...line.unsaid.unsure].map((says) => `- ${says}`)].join("\n"),
+      asks("message.plans", unsaid),
       `${t("message.all")} ${rules}`,
     ].join("\n\n");
   return guestMessage({
@@ -200,6 +211,7 @@ export function deskMessage(line: Line): string {
     help: line.help.map((id) => id && topicInSentence(id)),
     tell: state === "tell" && !line.arrange,
     blank: line.blank,
+    unsaid: past ? [] : unsaid,
     page,
     stands,
   });

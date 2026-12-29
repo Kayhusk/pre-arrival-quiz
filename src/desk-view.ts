@@ -238,11 +238,12 @@ export function deskPage(
         message(row) + fold(minor, "desk.missedrules"),
       );
     if (row.state === "tell" || row.state === "ask") {
-      const about = row.state === "ask" ? open : unique(minor.map((i) => subjectName(i.question))).join(", ");
+      const unknown = isPast(row) ? "" : open,
+        about = [unique(minor.map((i) => subjectName(i.question))).join(", "), unknown].filter(Boolean).join(". ");
       return brief(
         row,
         sent ? t("desk.sentby.none", { time: time(sent) }) : about,
-        `<div class="do">${send}</div>${row.stay.length ? `<p class="quiet">${h(row.stay.join(" · "))}</p>` : ""}${minor.length ? `<ul class="cases">${topicCards(minor)}</ul>` : ""}${message(row)}`,
+        `<div class="do">${send}</div>${sent && unknown ? `<p class="quiet">${h(unknown)}</p>` : ""}${row.stay.length ? `<p class="quiet">${h(row.stay.join(" · "))}</p>` : ""}${minor.length ? `<ul class="cases">${topicCards(minor)}</ul>` : ""}${message(row)}`,
       );
     }
     return line(row, "line", h(row.stay.join(" · ")));
