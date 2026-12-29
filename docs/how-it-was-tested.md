@@ -10,11 +10,11 @@ See the [planted test](../fixtures/trust/harbor-lofts.json#L237-L243), [parking 
 
 <picture>
   <source media="(prefers-reduced-motion: reduce), print" srcset="figures/questions-still.svg">
-  <img src="figures/questions.svg" width="640" alt="Saved Harbor Lofts quiz. Claude drafted 10 questions. Jev split 50/50 on service animal paperwork, so that question failed. Nine passed and the app chose eight.">
+  <img src="figures/questions.svg" width="640" alt="A Harbor Lofts quiz from version 0.2.0. Claude drafted 10 questions. Jev split 50/50 on service animal paperwork, so that question failed. Nine passed and the app chose eight.">
 </picture>
 
 1. **Claude writes** four answers with quotes; code checks shape, page quotes, numbers in right answers, and answer leaks.
-2. **Jev reads** the full page without the key (0.8 cutoff). Service animal papers are due before arrival, not at check-in, so [that question](../fixtures/checked-live.json#L2634-L2745) dropped out.
+2. **Jev reads** the full page without the key (0.8 cutoff). In the 0.2.0 run drawn above, Jev was split 50/50 on one answer about service animal papers, so [that question](../fixtures/recorded-live-0.2.0.json#L2634-L2745) dropped out.
 3. **Headings, questions, and quotes** are checked too (`0.6` for wording, `0.5` for all quotes of a question). Mid-run rule edits cancel activation.
 
 ## Caught and missed, side by side

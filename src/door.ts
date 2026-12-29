@@ -1,10 +1,17 @@
-import {sessionText} from './text.session.ts';
-import type { StaffRole } from './roles.ts';
-import { t } from './text.ts';
-import { h } from './view-common.ts';
+import { sessionText } from "./text.session.ts";
+import type { StaffRole } from "./roles.ts";
+import { t } from "./text.ts";
+import { h } from "./view-common.ts";
 // The entry page loads before the app. It takes no code, path or guest data.
-export function doorPage(wrong = false, role:StaffRole = 'desk', closed = false, expired = false, switching?:StaffRole): string {
-  const title=h(t(role==='desk'?'door.desk':'door.manager')), name=t(role==='desk'?'door.role.desk':'door.role.manager');
+export function doorPage(
+  wrong = false,
+  role: StaffRole = "desk",
+  closed = false,
+  expired = false,
+  switching?: StaffRole,
+): string {
+  const title = h(t(role === "desk" ? "door.desk" : "door.manager")),
+    name = t(role === "desk" ? "door.role.desk" : "door.role.manager");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -18,18 +25,22 @@ export function doorPage(wrong = false, role:StaffRole = 'desk', closed = false,
     ${entrance}
     <div class="paper">
       <h1>${title}</h1>
-      ${closed ? `<p>${h(t('door.closed'))}</p>` : `
-      ${expired?`<p role="alert">${h(sessionText.expired)}</p>`:''}
-      ${switching?`<p role="status">${h(sessionText[switching])}</p>`:''}
+      ${
+        closed
+          ? `<p>${h(t("door.closed"))}</p>`
+          : `
+      ${expired ? `<p role="alert">${h(sessionText.expired)}</p>` : ""}
+      ${switching ? `<p role="status">${h(sessionText[switching])}</p>` : ""}
       <form method="post">
-        <label for="code">${h(t('door.code',{role:name}))}</label>
+        <label for="code">${h(t("door.code", { role: name }))}</label>
         <input id="code" name="code" type="password" autocomplete="current-password"
           autocapitalize="none" spellcheck="false" required
           ${wrong ? 'aria-invalid="true" aria-describedby="problem" autofocus' : 'aria-describedby="hint"'}>
-        ${wrong ? `<p id="problem" role="alert">${h(t('door.error',{role:name}))}</p>` : `<p id="hint">${h(t('door.hint'))}</p>`}
-        <button type="submit">${h(t('door.button'))}</button>
-      </form>`}
-      <a href="/">${h(t('nav.back'))}</a>
+        ${wrong ? `<p id="problem" role="alert">${h(t("door.error", { role: name }))}</p>` : `<p id="hint">${h(t("door.hint"))}</p>`}
+        <button type="submit">${h(t("door.button"))}</button>
+      </form>`
+      }
+      <a href="/">${h(t("nav.back"))}</a>
     </div>
   </main>
 </body>

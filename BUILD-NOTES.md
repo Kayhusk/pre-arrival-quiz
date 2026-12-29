@@ -15,13 +15,15 @@ Each area lives in small single-purpose files.
 
 `src/roles.ts` maps every parsed pathname to `public`, `desk`, `manager`, or `unknown` (404). One signed cookie is active per browser (`origin + "/" + role`, Secure, HttpOnly, SameSite=Lax); switching roles replaces it, and `POST /sign-out` clears the cookie in this browser (a copied session cookie remains valid for up to `demoAccess.sessionDays`, 3 days, unless the code changes). API callers may also pass the role code as the HTTP Basic password. Wrong codes pause for 1 second.
 
-On `127.0.0.1` with neither `DESK_ACCESS_CODE` nor `MANAGER_ACCESS_CODE` set, both staff roles open locally and say so. Online, a missing, short (under 20 characters), or duplicated code closes that role. API errors return `{ "error", "message" }` with standard statuses (400, 401, 403, 404, 409, 421, 502 to 504).
+On `127.0.0.1` with neither `DESK_ACCESS_CODE` nor `MANAGER_ACCESS_CODE` set, both staff roles open locally and say so. Online, a missing, short (under 20 characters), or duplicated code closes that role. `http://localhost:8813` forwards to `127.0.0.1`. API errors return `{ "error", "message" }` with standard statuses (400, 401, 403, 404, 409, 421, 502 to 504).
 
 | Role | Routes |
 | --- | --- |
 | Public | `GET /`, `POST /try`, `GET /rules/:id`, `GET /raw-rules/:id`, `GET /api/health`, `GET /api/buildings`, assets, `/guest/:token` (start, stay, answer, check, submit, reply), `/api/guest/:token` (`GET`, `POST /attempts`, `PUT /stay`, `PATCH`, `POST /submit`, `POST /replies`) |
 | Front desk | `GET /desk`, `POST /desk/actions`, `GET /desk/links/:token`, `POST /desk/sample-guests`, `GET /buildings/:id`, `POST /arrivals`, `POST /api/arrivals`, `GET /api/desk`, `POST /api/desk/:arrivalId/actions` |
 | Manager | `GET /manager`, `GET /manager/quizzes`, `POST /manager/quizzes`, `POST /manager/use` (HTML form only: `buildingId`, `runId`, `requestId`; re-fetches rules and discards the draft if they changed), `POST /manager/remove`, `GET /api/manager`, `GET /api/buildings/:id/quizzes`, `POST /api/buildings/:id/quizzes` |
+
+`GET /api/desk` and `GET /api/manager` need `?buildingId=`: `400` without it, `404` for an unknown building. Guest questions carry `pick` (`one` or `several`) and the `instruction` the page shows.
 
 Responses serialize fields explicitly. Guest routes hide keys, quotes, and weights before submission, and omit rejected candidates, costs, and other guests' counts afterwards. Desk routes never expose keys for unsubmitted attempts. Generation routes omit candidate keys.
 
@@ -79,6 +81,8 @@ SQL migrations in `migrations/` run in order against PGlite locally (`data/postg
 - **In `config.json`:** `buildings` (id, name, desk, contact, `rulesUrl`, `timeZone`, `rulesFile`, `intro`, and `mustAsk`, which must leave at least one free slot under 8), one shared `topics` registry (id, name, drawing, match words, optional "Your stay" wording), sample limits (`demoDailyLimit: 100`, `demoGuestNames`), windows (`arrivalWindowDays: 14`, `soonDays: 2`, `pastDays: 7`, `smallSampleSize: 10`, `flagShare: 0.7`, `rulesMemorySeconds: 30`), AI models and budgets (`claude-opus-5-6`, `typesafe-ai/jev-1.16.0`, `dailyLimit: 3`, `hostedDailyQuizLimit: 10`, `totalTimeoutMs: 240000`, `writerTimeoutMs: 140000`, `judgeTimeoutMs: 6000`, `sourceTimeoutMs: 6000`, `refillTimeoutMs: 90000`, `activationReserveMs: 10000`, `retryBaseMs: 500`, `retryMaxMs: 5000`, `beliefMinGuests: 5`, `beliefMinShare: 0.5`), and PostgreSQL pool limits.
 - **Fixed in code on purpose:** `src/quiz-contract.ts` locks `options: 4`, `maxPoints: 4`, `weightRatio: 1.1`, `minQuestions: 5`, `maxQuestions: 8`, and `maxCorrectOptions: 2`; startup rejects overrides. `src/judge-limits.ts` locks measured cutoffs (`wholePage: 0.8`, `wording: 0.6`, `quoted: 0.5`, `beforeArrival: 0.5`), and `writerEffort` stays `medium`.
 
+To add a building, add one entry under `buildings` and its rules page as a file in `rules/` (`rulesFile`); `rulesUrl` is the address the live app reads. To change a rule, edit the page. Neither needs code, and the tests stay green: a saved set whose page has changed is not used, and guests read the house rules until there are new questions.
+
 ## Making questions step by step
 
 1. **Reserve and idempotency:** Acquire the building lock, spend one daily budget slot (failed runs count), and insert a `running` job. Replaying a `requestId` or `Idempotency-Key` with the same role, path, and body returns the first result (including a refused start); reusing a key for a different request returns `409`. `POST /api/buildings/:id/quizzes` requires `Idempotency-Key` (16 to 128 letters, digits, `-`, or `_`), else `400`.
@@ -97,12 +101,13 @@ SQL migrations in `migrations/` run in order against PGlite locally (`data/postg
 
 | Failure | What happens |
 | --- | --- |
-| Missing AI keys | Returns `503` (`recorded_mode`); guests keep saved sets in `fixtures/checked-live.json`. |
+| Missing AI keys | Returns `503` (`recorded_mode`); guests keep the two saved 0.3.0 sets in `fixtures/checked-live.json` (the 0.2.0 sets stay in `fixtures/recorded-live-0.2.0.json` for the tests). |
 | Bad or unreachable `rulesUrl` | Stops before any AI call; pages show stored rules with their read date and warn staff. |
 | Transient provider error (timeout, `408`, `429`, `5xx`, stream drop) | `provider-call.ts` retries with jittered exponential backoff and `Retry-After` if budget remains. |
 | Non-transient error (refusal, bad key, invalid form) | Fails immediately with no retry. |
 | Under 5 surviving rules or missing `mustAsk` | Under 5 fails with no activation; missing `mustAsk` holds a `pending` draft for **Try again** or **Use them anyway**. |
 | Mid-run rules edit or `rulesHash` mismatch | The run ends without activating. New guests get the house rules page instead of old questions; a guest who has started keeps their set. |
+| Rules page changed or unreadable, manager's list | **Missed rules** stays. Only answers about a sentence that changed are left out, and the page says how many. |
 | Pulled question repeated | The question is dropped and the run goes on with the others. **Use them anyway** on a waiting set that still holds it returns `409`. |
 | Expired lock or timeout | Run stops without activating; the lock clears after its grace window so a new run can start. |
 
@@ -110,6 +115,6 @@ SQL migrations in `migrations/` run in order against PGlite locally (`data/postg
 
 Deploy as an **Other** project on Vercel, Node `24.x`, region `iad1`. `vercel.json` runs `npm ci`, builds with `npm run build:hosted` (typecheck, tests, and one `npm run migrate` against `DATABASE_URL_UNPOOLED`), bundles `config.json`, `fixtures/**`, `rules/**`, and `public/**`, sets `maxDuration: 300`, keeps assets inside `api/index.ts` via empty `static/`, and rewrites all paths to `api/index.ts`.
 
-Set environment values in Vercel, never in Git: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `DESK_ACCESS_CODE`, `MANAGER_ACCESS_CODE` (distinct, 20+ chars), `ANTHROPIC_API_KEY`, and `AI_GATEWAY_API_KEY` (or Vercel OIDC). Optional `APP_ORIGIN` sets your own domain as the only accepted address; without it, the Vercel system URLs are accepted. Any other `Host` header returns 421. Queries are parameterized and transaction-local, using `attachDatabasePool` and `retryingApplication`. Run `npm run build`, `npm run test:calendar`, and `npm run trust:test` offline.
+Set environment values in Vercel, never in Git: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `DESK_ACCESS_CODE`, `MANAGER_ACCESS_CODE` (distinct, 20+ chars), `ANTHROPIC_API_KEY`, and `AI_GATEWAY_API_KEY` (or Vercel OIDC). Optional `APP_ORIGIN` sets your own domain as the only accepted address; without it, the Vercel system URLs are accepted. Any other `Host` header returns 421. Queries are parameterized and transaction-local, using `attachDatabasePool` and `retryingApplication`. Run `npm run build`, `npm run test:calendar`, and `npm run trust:test` offline. `npm run build` also checks the code format; `npm run format` repairs it.
 
 References: [Vercel Node Functions](https://vercel.com/docs/functions/runtimes/node-js), [vercel.json](https://vercel.com/docs/project-configuration/vercel-json), [pool suspension](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package), [Neon Vercel integration](https://neon.com/docs/guides/vercel-managed-integration), [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [TypeSafe citation recipe](https://docs.typesafe.ai/cookbooks/citation_check/typescript).

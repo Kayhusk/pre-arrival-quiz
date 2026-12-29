@@ -1,51 +1,141 @@
-import type { Question, QuestionResult, Unasked } from './model.ts';
-import { wholeRules } from './whole-rule.ts';
-import { listed, t } from './text.ts';
+import type { Question, QuestionResult, Unasked } from "./model.ts";
+import { wholeRules } from "./whole-rule.ts";
+import { listed, t } from "./text.ts";
+import { rulesLeft } from "./rules-page.ts";
+import { topicsOf } from "./stay.ts";
+import { config } from "./config.ts";
 
-export type Told = { question: Question; result: QuestionResult; /** How much it can cost this guest, see `riskOf`. */ risk: number; /** Has to be arranged before arrival. */ arrange: boolean; /** Has read the rule since and says it works. */ works: boolean };
+export type Told = {
+  question: Question;
+  result: QuestionResult;
+  /** How much it can cost this guest, see `riskOf`. */ risk: number;
+  /** Has to be arranged before arrival. */ arrange: boolean;
+  /** Has read the rule since and says it works. */ works: boolean;
+};
 export type MessageFacts = {
-  /** "Hi Ana, this is the front desk at Harbor Lofts." */ hello: string; /** "tomorrow, Wed, Dec 30" */ arriving: string; past: boolean; /** The address of the house rules. */ rules: string;
-  /** Everything this guest missed that may concern them. */ missed: Told[]; /** What they said yes to and nobody asked them about. */ unasked: Unasked[]; /** Topics the guest asked for help with, as they stand inside a sentence; '' for something else. */ help: string[]; /** Nothing depends on it, it is only good to tell them. */ tell: boolean;
-  /** Sent without one answer. */ blank: boolean; /** The rules page as it is now. */ page: string; /** Is this sentence still on it? */ stands: (sentence: string) => boolean;
+  /** "Hi Ana, this is the front desk at Harbor Lofts." */ hello: string;
+  /** "tomorrow, Wed, Dec 30" */ arriving: string;
+  past: boolean;
+  /** The address of the house rules. */ rules: string;
+  /** Everything this guest missed that may concern them. */ missed: Told[];
+  /** What they said yes to and nobody asked them about. */ unasked: Unasked[];
+  /** All topics the guest said yes to, whether the quiz asked about them or not. */ topics?: Unasked[];
+  /** The rules behind the questions on arriving outside check-in hours. null: the quiz has none. */ arrivalRules?:
+    string[] | null;
+  /** Topics the guest asked for help with, as they stand inside a sentence; '' for something else. */ help: string[];
+  /** Nothing depends on it and nothing has to be arranged, it is only good to tell them. */ tell: boolean;
+  /** Sent without one answer. */ blank: boolean;
+  /** The rules page as it is now. */ page: string;
+  /** Is this sentence still on it? */ stands: (sentence: string) => boolean;
 };
 
 /** The sentences that put right what this guest got wrong: first the one that says no to their pick, then what they missed. */
 export function correction(question: Question, result: QuestionResult, page: string): string[] {
-  return wholeRules(page, [...result.wrongOptionIds, ...result.missedOptionIds].map(id => question.options.find(o => o.id === id)!.quote));
+  return wholeRules(
+    page,
+    [...result.wrongOptionIds, ...result.missedOptionIds].map((id) => question.options.find((o) => o.id === id)!.quote),
+  );
 }
-const about = (question: Question) => question.condition.replace(/[:.]$/, '');
+const about = (question: Question) => question.condition.replace(/[:.]$/, "");
 
-/** The ready message for a guest who has sent the quiz: every rule they missed that may concern them, the costliest first, one line each. '' if there is nothing to say. */
-export function guestMessage({ hello, arriving, past, rules, missed, unasked, help, tell, blank, page, stands }: MessageFacts): string {
-  const said = new Set<string>(), asked = help.some(Boolean) ? t('message.help', { topics: listed(help.filter(Boolean)) }) : help.length ? t('message.help.any') : '';
-  const byRisk = missed.toSorted((a, b) => b.risk - a.risk || Number(b.arrange) - Number(a.arrange));
+/** The ready message for a guest who has sent the quiz: every rule they missed that may concern them, one line each: first what has to be arranged before arrival, then the costliest. '' if there is nothing to say. */
+export function guestMessage({
+  hello,
+  arriving,
+  past,
+  rules,
+  missed,
+  unasked,
+  topics = unasked,
+  arrivalRules = null,
+  help,
+  tell,
+  blank,
+  page,
+  stands,
+}: MessageFacts): string {
+  const said = new Set<string>(),
+    asked = help.some(Boolean)
+      ? t("message.help", { topics: listed(help.filter(Boolean)) })
+      : help.length
+        ? t("message.help.any")
+        : "";
+  const byRisk = missed.toSorted((a, b) => Number(b.arrange) - Number(a.arrange) || b.risk - a.risk);
   if (blank) {
     // Nobody reads eight rules in a message. What every guest has to do stands in full, the rest is a question.
-    const plans = [...new Set(byRisk.filter(m => m.arrange && !m.question.everyone).map(m => about(m.question).replace(/^if (.)/i, (_, first: string) => first.toUpperCase())))];
-    return [`${hello} ${t(past ? 'message.blank.past' : 'message.blank', { arriving })} ${rules}`, asked,
-      ...extra(), ...lines(byRisk.filter(m => m.arrange && m.question.everyone)), plans.length ? `${t('message.plans')}\n${plans.map(plan => `- ${plan}`).join('\n')}` : asked ? '' : t(past ? 'message.blank.ask.past' : 'message.blank.ask')].filter(Boolean).join('\n\n');
+    const plans = [
+      ...new Set(
+        byRisk
+          .filter((m) => m.arrange && !m.question.everyone)
+          .map((m) => about(m.question).replace(/^if (.)/i, (_, first: string) => first.toUpperCase())),
+      ),
+    ];
+    return [
+      `${hello} ${t(past ? "message.blank.past" : "message.blank", { arriving })} ${rules}`,
+      asked,
+      ...extra(),
+      ...lines(byRisk.filter((m) => m.arrange && m.question.everyone)),
+      plans.length
+        ? `${t("message.plans")}\n${plans.map((plan) => `- ${plan}`).join("\n")}`
+        : asked
+          ? ""
+          : t(past ? "message.blank.ask.past" : "message.blank.ask"),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
   }
-  const list = [...extra(), ...lines(byRisk)];
-  if (!list.length && !asked) return '';
-  const all = `${t('message.all')} ${rules}`, works = [...missed, ...unasked].every(m => m.works);
+  const grouped = new Map<string, string[]>();
+  for (const line of [...lines(byRisk), ...extra()]) {
+    const at = line.indexOf(": "),
+      heading = line.slice(0, at),
+      words = line.slice(at + 2);
+    grouped.set(heading, [...(grouped.get(heading) ?? []), words]);
+  }
+  const list = [...grouped].map(([heading, words]) => `${heading}: ${words.join(" ")}`);
+  if (!list.length && !asked) return "";
+  const all = `${t("message.all")} ${rules}`,
+    works = [...missed, ...topics].every((m) => m.works);
   // One question per message: whoever asked for help is asked what they need, and only reads the rest.
-  if (asked) return [`${hello} ${asked}`, ...(list.length ? [`${t(past ? 'message.help.more.past' : 'message.help.more')}\n${list.join('\n')}`, all] : [])].join('\n\n');
-  const open = tell ? 'message.open.tell' : past ? 'message.open.past' : works ? 'message.open.works' : 'message.open';
-  return [`${hello} ${t(open, { arriving })}`, list.join('\n'), t(tell ? 'message.reply' : works ? 'message.ask.works' : 'message.ask'), all].join('\n\n');
+  if (asked)
+    return [
+      `${hello} ${asked}`,
+      ...(list.length ? [`${t(past ? "message.help.more.past" : "message.help.more")}\n${list.join("\n")}`, all] : []),
+    ].join("\n\n");
+  const open = tell ? "message.open.tell" : past ? "message.open.past" : works ? "message.open.works" : "message.open";
+  return [
+    `${hello} ${t(open, { arriving })}`,
+    list.join("\n"),
+    t(tell || works ? "message.reply" : "message.ask"),
+    all,
+  ].join("\n\n");
 
   /** What the guest is bringing or expecting, with what the house says about it. */
   function extra() {
-    return unasked.map(({ says, rules, works }) => { rules.forEach(rule => said.add(rule)); return `- ${says}: ${works ? t('message.works') : rules.join(' ')}`; });
+    return topics.flatMap(({ id, says, rules: sentences, part }) => {
+      const topic = config.topics.find((topic) => topic.id === id),
+        words = topic?.words;
+      // Whoever arrives early or late and was asked about exactly that needs no check-out rules on top.
+      const open =
+        topic?.stay?.onlyAdds && arrivalRules
+          ? arrivalRules.filter((rule) => !said.has(rule))
+          : words
+            ? rulesLeft(page, words, [...said])
+            : sentences.filter((rule) => !said.has(rule));
+      open.forEach((rule) => said.add(rule));
+      if (open.length) return [`- ${says}: ${open.join(" ")}`];
+      return !sentences.length && part ? [`- ${says}: ${t("message.unasked")} ${rules}#${part}`] : [];
+    });
   }
   /** One line per heading, no sentence twice. */
   function lines(told: Told[]) {
     const out = new Map<string, string[]>();
-    for (const { question, result, works, arrange } of told) {
-      // Whoever has read the rule doesn't need it a second time, only what is still to do.
-      const words = works ? (arrange ? [t('message.works')] : []) : correction(question, result, page).filter(rule => stands(rule) && !said.has(rule));
-      words.forEach(rule => said.add(rule));
-      if (words.length) out.set(about(question), [...out.get(about(question)) ?? [], ...words]);
+    for (const { question, result } of told) {
+      const words = correction(question, result, page).filter((rule) => stands(rule) && !said.has(rule));
+      words.forEach((rule) => said.add(rule));
+      const known = topics.find((topic) => topicsOf(question, config.topics).includes(topic.id)),
+        heading = known?.says ?? about(question);
+      if (words.length) out.set(heading, [...(out.get(heading) ?? []), ...words]);
     }
-    return [...out].map(([heading, words]) => `- ${heading}: ${words.join(' ')}`);
+    return [...out].map(([heading, words]) => `- ${heading}: ${words.join(" ")}`);
   }
 }

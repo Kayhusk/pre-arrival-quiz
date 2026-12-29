@@ -3,6 +3,9 @@
   "version": "0.3.0",
   "private": true,
   "type": "module",
+  "prettier": {
+    "printWidth": 120
+  },
   "engines": {
     "node": ">=24 <25"
   },
@@ -15,7 +18,9 @@
     "fixtures:record": "node --env-file-if-exists=.env scripts/record-live-quizzes.ts",
     "test:calendar": "node scripts/test-calendar.ts",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm test",
+    "format": "prettier --write --ignore-unknown src scripts api tests",
+    "format:check": "prettier --check --ignore-unknown src scripts api tests",
+    "check": "npm run typecheck && npm test && npm run format:check",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
     "test:postgres": "node --env-file-if-exists=.env scripts/test-postgres.ts",
     "seed:demo": "node --env-file-if-exists=.env scripts/seed-demo.ts"
@@ -34,6 +39,7 @@
     "@types/markdown-it": "14.2.0",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
+    "prettier": "3.10.3",
     "typescript": "7.1.2"
   }
 }

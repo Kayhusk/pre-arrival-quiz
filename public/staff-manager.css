@@ -65,7 +65,7 @@
 #quiz-making > form { display: inline-block; margin: .25rem .75rem .75rem 0; }
 #quiz-making .progress { padding: .875rem 1.125rem; margin-bottom: 1rem; background: var(--pick); border-radius: .65rem; font-weight: 600; }
 /* Failed, or held back for the manager to decide: never in the colour of "it worked". */
-#quiz-making .progress:is([role=alert], :has(+ form + form)) { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--lamp-edge); }
+#quiz-making .progress:is([role=alert], :has(~ form + form)) { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--lamp-edge); }
 #quiz-making > form + p:not(:has(+ .questions)) { font-size: .9375rem; color: var(--soft); }
 #quiz-making > p:has(+ .questions) { margin-top: 1.25rem; font-weight: 600; }
 #quiz-making > .questions { margin-top: .625rem; }
@@ -91,9 +91,12 @@
 .questions > ol > li:focus { outline: none; }
 .questions .subject { grid-row: 1 / span 2; }
 .questions .ask { font: 650 1.125rem/1.35 var(--sans); }
-.questions .rights { grid-column: 2; display: grid; gap: .25rem; margin: 0; }
-.questions .rights li { display: flex; gap: .625rem; margin: 0; color: var(--soft); }
-.questions .rights li::before { content: ""; flex: none; width: .8rem; height: .8rem; margin-top: .35rem; background: var(--act); clip-path: polygon(14% 44%, 0 60%, 42% 100%, 100% 17%, 84% 3%, 40% 68%); }
+.questions .answers { grid-column: 2; display: grid; gap: .375rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+.questions .answers li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: .5rem; align-items: baseline; margin: 0; color: var(--soft); overflow-wrap: anywhere; }
+.questions .answers li:has(.right) { color: var(--ink); font-weight: 600; }
+.questions .answers strong { font-size: .875rem; font-weight: 550; color: var(--soft); }
+.questions .answers .right { color: var(--act); font-weight: 750; }
+#quiz-making > #replace { margin: .75rem 0 .5rem; }
 .questions .remove { grid-column: 3; grid-row: 1 / span 2; }
 .questions .remove > summary { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: -.6rem; padding: 0; list-style: none; color: var(--act); font-size: .9375rem; font-weight: 550; text-decoration: underline; text-underline-offset: .2em; }
 .questions .remove > summary::-webkit-details-marker { display: none; }
