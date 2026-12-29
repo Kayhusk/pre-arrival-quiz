@@ -10,20 +10,20 @@ export function normalizeAnswer(question: Question, input: unknown): Answer {
   return { optionIds: raw.unsure ? [] : ids.slice().sort(), unsure: raw.unsure, leftOpen: !raw.unsure && ids.length === 0 };
 }
 
-export function questionScore(question: Question, answer: Answer): number {
+export function questionScore(question: Question, answer: Answer, maxPoints = config.maxPoints): number {
   if (answer.unsure || answer.leftOpen || !answer.optionIds.length) return 0;
   const right = question.correctOptionIds;
   const selectedRight = answer.optionIds.filter(id => right.includes(id)).length;
   const selectedWrong = answer.optionIds.length - selectedRight;
-  if (right.length === 1) return selectedRight === 1 && selectedWrong === 0 ? config.maxPoints : 0;
-  return config.maxPoints * Math.max(0, selectedRight / right.length - selectedWrong / (question.options.length - right.length));
+  if (right.length === 1) return selectedRight === 1 && selectedWrong === 0 ? maxPoints : 0;
+  return maxPoints * Math.max(0, selectedRight / right.length - selectedWrong / (question.options.length - right.length));
 }
 
 export function scoreQuiz(quiz: Quiz, answers: Answers): Score {
   if (quiz.weights.length !== quiz.questions.length || quiz.weights.some(w => !Number.isFinite(w) || w <= 0)) throw new Error('Invalid frozen quiz weights.');
   const questions = quiz.questions.map(question => {
     const answer = answers[question.id] ?? { optionIds: [], unsure: false, leftOpen: true };
-    return { questionId: question.id, ruleId: question.ruleId, score: questionScore(question, answer),
+    return { questionId: question.id, ruleId: question.ruleId, score: questionScore(question, answer, Number(quiz.settingsSnapshot?.maxPoints ?? config.maxPoints)),
       missedOptionIds: question.correctOptionIds.filter(id => !answer.optionIds.includes(id)),
       wrongOptionIds: answer.optionIds.filter(id => !question.correctOptionIds.includes(id)), unsure: answer.unsure, leftOpen: answer.leftOpen };
   });

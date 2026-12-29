@@ -1,51 +1,29 @@
 import { PGlite } from '@electric-sql/pglite';
 import { randomUUID } from 'node:crypto';
+import type { Database } from './database.ts';
+import { migrate } from './migrate.ts';
 import { AppError, config, getBuilding } from './config.ts';
 import { recordedProvider, validateQuiz } from './quizzes.ts';
 import type { QuizProvider } from './quizzes.ts';
 import { normalizeAnswer, scoreQuiz } from './scoring.ts';
 import type { ActionState, Answers, Arrival, Attempt, DeskRow, Issue, Quiz } from './model.ts';
 
-const schema = `
-CREATE TABLE IF NOT EXISTS quiz_versions (
-  id text PRIMARY KEY, building_id text NOT NULL, rules_hash text NOT NULL,
-  definition jsonb NOT NULL, retired_question_ids jsonb NOT NULL DEFAULT '[]'
-);
-CREATE TABLE IF NOT EXISTS current_quizzes (building_id text PRIMARY KEY, quiz_id text NOT NULL REFERENCES quiz_versions(id));
-CREATE TABLE IF NOT EXISTS arrivals (
-  id text PRIMARY KEY, building_id text NOT NULL, guest_name text NOT NULL,
-  arrival_date text NOT NULL, token text NOT NULL UNIQUE
-);
-CREATE INDEX IF NOT EXISTS arrivals_building_date ON arrivals(building_id, arrival_date);
-CREATE TABLE IF NOT EXISTS attempts (
-  id text PRIMARY KEY, arrival_id text NOT NULL REFERENCES arrivals(id), quiz_id text NOT NULL REFERENCES quiz_versions(id),
-  number integer NOT NULL CHECK (number > 0), revision integer NOT NULL DEFAULT 0,
-  answers jsonb NOT NULL DEFAULT '{}', result jsonb,
-  started_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP, submitted_at timestamptz,
-  UNIQUE(arrival_id, number), CHECK ((result IS NULL) = (submitted_at IS NULL))
-);
-CREATE UNIQUE INDEX IF NOT EXISTS attempts_one_draft ON attempts(arrival_id) WHERE submitted_at IS NULL;
-CREATE TABLE IF NOT EXISTS desk_actions (
-  arrival_id text NOT NULL REFERENCES arrivals(id), context text NOT NULL,
-  message_sent_at timestamptz, settled_at timestamptz,
-  sent_by text NOT NULL DEFAULT '', settled_by text NOT NULL DEFAULT '',
-  PRIMARY KEY (arrival_id, context)
-);
-`;
+
 const attemptColumns = `id, arrival_id AS "arrivalId", quiz_id AS "quizId", number, revision, answers, result,
   started_at::text AS "startedAt", submitted_at::text AS "submittedAt"`;
 const arrivalColumns = `id, building_id AS "buildingId", guest_name AS "guestName", arrival_date AS "arrivalDate", token`;
 
 export class Store {
-  db: PGlite;
-  constructor(dataDir = 'memory://') { this.db = new PGlite(dataDir); }
+  db: Database;
+  constructor(database: string | Database = 'memory://') { this.db = typeof database === 'string' ? new PGlite(database) : database; }
   async init(provider: QuizProvider = recordedProvider) {
-    await this.db.exec(schema);
+    await migrate(this.db);
     for (const quiz of await provider.loadCheckedQuizzes()) {
       validateQuiz(quiz);
       await this.db.transaction(async tx => {
         await tx.query('INSERT INTO quiz_versions(id,building_id,rules_hash,definition) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [quiz.id, quiz.buildingId, quiz.rulesHash, JSON.stringify(quiz)]);
         await tx.query('INSERT INTO current_quizzes(building_id,quiz_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [quiz.buildingId, quiz.id]);
+        await tx.query(`UPDATE current_quizzes c SET quiz_id=$1 FROM quiz_versions old WHERE c.building_id=$2 AND old.id=c.quiz_id AND old.id LIKE $3 AND COALESCE((old.definition->>'recordedRevision')::int,1)<$4`, [quiz.id,quiz.buildingId,`${quiz.buildingId}-recorded-%`,quiz.recordedRevision ?? 1]);
       });
     }
   }
@@ -85,6 +63,7 @@ export class Store {
     return result.rows[0];
   }
   async start(token: string, retake = false): Promise<Attempt> {
+    if (retake) throw new AppError(409, 'one_attempt_only', 'This link has one locked try. You can still read the answers.');
     const arrival = await this.arrival(token);
     const quiz = await this.currentQuiz(arrival.buildingId);
     const id = await this.db.transaction(async tx => {
@@ -135,6 +114,8 @@ export class Store {
       const attempt = await this.latest(arrival.id);
       const quiz = attempt ? await this.quiz(attempt.quizId) : currentQuiz;
       const issues: Issue[] = (attempt?.result?.questions ?? []).filter(q => q.score < config.maxPoints).map(r => ({ question: quiz.questions.find(q => q.id === r.questionId)!, result: r }));
+      issues.sort((a,b) => quiz.weights[quiz.questions.indexOf(b.question)] - quiz.weights[quiz.questions.indexOf(a.question)]);
+      const settleIssues = issues.filter(i=>i.question.beforeArrival), informationIssues = issues.filter(i=>!i.question.beforeArrival);
       const state = !attempt?.submittedAt ? 'none' : issues.some(i => i.question.beforeArrival) ? 'settle' : issues.length ? 'mention' : 'ok';
       const context = attempt?.submittedAt ? attempt.id : 'no-quiz';
       const actions = (await this.db.query<ActionState & { sentBy: string; settledBy: string }>('SELECT message_sent_at::text AS "messageSentAt",settled_at::text AS "settledAt",sent_by AS "sentBy",settled_by AS "settledBy" FROM desk_actions WHERE arrival_id=$1 AND context=$2', [arrival.id, context])).rows[0] ?? { messageSentAt: null, settledAt: null, sentBy: '', settledBy: '' };
@@ -144,16 +125,20 @@ export class Store {
       if (state === 'none') {
         message = arrival.arrivalDate <= date ? `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. Before you arrive, please read the house rules: /rules/${buildingId}` : `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. Here are ${quiz.questions.length} short questions about the house, so we can sort things out before you arrive on ${arrival.arrivalDate}: /guest/${arrival.token}`;
       } else if (issues.length) {
-        const relevant = state === 'settle' ? issues.filter(i => i.question.beforeArrival) : issues;
-        message = `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. ${state === 'settle' ? `Before you arrive on ${arrival.arrivalDate}` : 'Good to know for your stay'}:\n${relevant.map(i => `${i.question.condition}: "${i.question.quotes.join(' ')}"`).join('\n')}\n${state === 'settle' ? 'Is this about you? Then reply here and we will sort it out before you come.' : ''}`.trim();
+        const relevant = state === 'settle' ? settleIssues : issues;
+        message = `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. ${state === 'settle' ? `Before you arrive on ${arrival.arrivalDate}` : 'Good to know for your stay'}:\n${relevant.map(i => {
+          const ids = [...i.result.wrongOptionIds,...i.result.missedOptionIds];
+          const quotes = [...new Set([...(i.question.contextQuotes ?? []),...i.question.options.filter(o=>ids.includes(o.id)).map(o=>o.quote)].map(q=>q.replaceAll('**','')))];
+          return `${i.question.condition}:\n${quotes.map(q=>`"${q}"`).join('\n')}`;
+        }).join('\n')}\n${state === 'settle' ? 'Please reply here and we will sort it out before you come.' : ''}`.trim();
       }
-      result.push({ arrival, attempt, quiz, state, issues, actions: { ...actions, initials: actions.settledBy || actions.sentBy }, reopened: previous.rows.length > 0 && issues.length > 0 && !actions.settledAt, message });
+      result.push({ arrival, attempt, quiz, state, issues, settleIssues, informationIssues, actions: { ...actions, initials: actions.settledBy || actions.sentBy }, reopened: previous.rows.length > 0 && issues.length > 0 && !actions.settledAt, message });
     }
     return result;
   }
   async mark(arrivalId: string, attemptId: string | null, action: string, initials: string) {
     if (!['sent', 'settled', 'undo'].includes(action)) throw new AppError(400, 'invalid_action', 'Choose Message sent or Settled.');
-    if (typeof initials !== 'string' || !/^[\p{L}0-9 .-]{1,20}$/u.test(initials.trim())) throw new AppError(400, 'invalid_initials', 'Use your initials, up to 20 characters.');
+    if (typeof initials !== 'string' || !/^[\p{L}0-9 .-]{0,20}$/u.test(initials.trim())) throw new AppError(400, 'invalid_initials', 'Initials are optional, up to 20 characters.');
     await this.db.transaction(async tx => {
       const latest = (await tx.query<{ id: string; submitted_at: string | null }>('SELECT id,submitted_at FROM attempts WHERE arrival_id=$1 ORDER BY number DESC LIMIT 1', [arrivalId])).rows[0];
       const expected = latest?.submitted_at ? latest.id : null;
@@ -185,6 +170,7 @@ export class Store {
         byRule.set(question.ruleId, row);
       }
     }
-    return { firstAttempts: attempts.rows.length, rules: [...byRule.values()].map(row => ({ ...row, mostCommonWrongPick: Object.entries(row.picks).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null, few: row.shown < config.smallSampleSize })).sort((a,b) => (b.wrong+b.unsure+b.leftOpen)/b.shown - (a.wrong+a.unsure+a.leftOpen)/a.shown) };
+    const totalArrivals = Number((await this.db.query<{count:string}>('SELECT count(*) FROM arrivals WHERE building_id=$1',[buildingId])).rows[0].count);
+    return { firstAttempts: attempts.rows.length, totalArrivals, rules: [...byRule.values()].map(row => ({ ...row, didntKnow: row.wrong+row.unsure+row.leftOpen, mostCommonWrongPick: Object.entries(row.picks).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null, few: row.shown < config.smallSampleSize })).sort((a,b) => b.didntKnow/b.shown - a.didntKnow/a.shown) };
   }
 }

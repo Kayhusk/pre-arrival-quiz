@@ -3,23 +3,445 @@
   "provenance": "Recorded PoC quiz. Authored and checked against the supplied synthetic rules; no live Claude or Jev call has been made.",
   "quizzes": {
     "harbor-lofts": [
-      { "id": "early-check-in", "ruleId": "early-check-in", "section": "Check-in and check-out", "prompt": "When is early check-in possible?", "options": ["Only if the front desk confirms it in writing the same day", "Whenever you arrive before 4:00 PM", "When another guest gives you their door code", "Only a confirmation written the previous week is needed"], "correct": [0], "quotes": ["Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned."], "beforeArrival": true, "condition": "If you want to check in early" },
-      { "id": "door-code", "ruleId": "door-code", "section": "Check-in and check-out", "prompt": "When does your door code arrive by SMS?", "options": ["Two hours before check-in", "Two hours after check-in", "At check-out", "Only after check-out"], "correct": [0], "quotes": ["Your door code arrives by SMS **two hours before check-in**. It stops working at check-out time."], "beforeArrival": false, "condition": "For your arrival" },
-      { "id": "gym", "ruleId": "gym-hours", "section": "Amenities", "prompt": "Which statements about the gym are right?", "options": ["It opens at 6:00 AM", "It closes at 11:00 PM", "It opens at 11:00 PM", "It closes at 6:00 AM"], "correct": [0,1], "quotes": ["The gym on the ground floor is open **6:00 AM to 11:00 PM** with your door code."], "beforeArrival": false, "condition": "If you use the gym" },
-      { "id": "parking", "ruleId": "garage-booking", "section": "Parking", "prompt": "What is right about a garage spot?", "options": ["It must be booked in advance", "It costs $18 per night", "It is included free in your reservation", "You can book it only after parking there"], "correct": [0,1], "quotes": ["A spot must be booked in advance and costs **$18 per night**; it is not included in the reservation."], "beforeArrival": true, "condition": "If you are coming by car" },
-      { "id": "height", "ruleId": "garage-height", "section": "Parking", "prompt": "Does a vehicle taller than 2.0 m fit in the garage?", "options": ["No, it does not fit", "Yes, every vehicle fits", "Yes, there is no height limit", "Yes, vehicles above 2.0 m are the only ones that fit"], "correct": [0], "quotes": ["Vehicles taller than **2.0 m** do not fit in the garage."], "beforeArrival": true, "condition": "If you are coming in a tall vehicle" },
-      { "id": "visitors", "ruleId": "late-visitors", "section": "Guests and visitors", "prompt": "What is required if your visitor stays past 10:00 PM?", "options": ["Register them as a guest at the front desk with an ID", "They remain an unregistered visitor", "They must never show an ID", "No registration is needed after 10:00 PM"], "correct": [0], "quotes": ["Anyone staying past 10:00 PM counts as a guest and must be registered at the front desk with an ID."], "beforeArrival": true, "condition": "If a visitor will stay late" },
-      { "id": "service-animal", "ruleId": "service-animal", "section": "Smoking and pets", "prompt": "What is right about animals at Harbor Lofts?", "options": ["Registered service animals are an exception, with documentation sent before arrival", "All pets are welcome without documentation", "A registered service animal is never allowed, even with the required documentation", "Documentation for service animals must be sent only after arrival"], "correct": [0], "quotes": ["Pets are not allowed, except registered service animals with documentation sent before arrival."], "beforeArrival": true, "condition": "If you are bringing a registered service animal" },
-      { "id": "smoking", "ruleId": "no-smoking", "section": "Smoking and pets", "prompt": "Where is smoking or vaping allowed in the building?", "options": ["Nowhere, including balconies", "On every balcony", "In all units", "Everywhere except balconies"], "correct": [0], "quotes": ["Smoking and vaping are not allowed anywhere in the building, including balconies."], "beforeArrival": false, "condition": "During your stay" }
+      {
+        "id": "gym",
+        "ruleId": "gym-hours",
+        "section": "Amenities",
+        "prompt": "What's true about the gym?",
+        "options": [
+          "It closes at 10:00 PM, like the roof terrace",
+          "It opens at 6:00 AM",
+          "It's open around the clock with your door code",
+          "It closes at 11:00 PM"
+        ],
+        "correct": [
+          1,
+          3
+        ],
+        "optionQuotes": [
+          "The gym on the ground floor is open **6:00 AM to 11:00 PM** with your door code.",
+          "The gym on the ground floor is open **6:00 AM to 11:00 PM** with your door code.",
+          "The gym on the ground floor is open **6:00 AM to 11:00 PM** with your door code.",
+          "The gym on the ground floor is open **6:00 AM to 11:00 PM** with your door code."
+        ],
+        "quotes": [
+          "The gym on the ground floor is open **6:00 AM to 11:00 PM** with your door code."
+        ],
+        "beforeArrival": false,
+        "condition": "If you use the gym"
+      },
+      {
+        "id": "door-code",
+        "ruleId": "door-code",
+        "section": "Check-in and check-out",
+        "prompt": "How do you get your door code?",
+        "options": [
+          "By SMS at the moment check-in opens",
+          "You pick it up at the front desk",
+          "By SMS two hours before check-in",
+          "By email the day before"
+        ],
+        "correct": [
+          2
+        ],
+        "optionQuotes": [
+          "Your door code arrives by SMS **two hours before check-in**.",
+          "Your door code arrives by SMS **two hours before check-in**.",
+          "Your door code arrives by SMS **two hours before check-in**.",
+          "Your door code arrives by SMS **two hours before check-in**."
+        ],
+        "quotes": [
+          "Your door code arrives by SMS **two hours before check-in**."
+        ],
+        "beforeArrival": false,
+        "condition": "For your arrival"
+      },
+      {
+        "id": "deposit",
+        "ruleId": "security-deposit",
+        "section": "Deposits and damages",
+        "prompt": "What happens with the security deposit?",
+        "options": [
+          "$250 is a non-refundable cleaning fee",
+          "$250 is held on your card at check-in",
+          "It's released within 7 days after check-out if no damage is found",
+          "There's none if you've already paid for your stay"
+        ],
+        "correct": [
+          1,
+          2
+        ],
+        "optionQuotes": [
+          "A **$250 security deposit** is held on your card at check-in and released within **7 days** after check-out if no damage is found.",
+          "A **$250 security deposit** is held on your card at check-in and released within **7 days** after check-out if no damage is found.",
+          "A **$250 security deposit** is held on your card at check-in and released within **7 days** after check-out if no damage is found.",
+          "A **$250 security deposit** is held on your card at check-in and released within **7 days** after check-out if no damage is found."
+        ],
+        "quotes": [
+          "A **$250 security deposit** is held on your card at check-in and released within **7 days** after check-out if no damage is found."
+        ],
+        "beforeArrival": false,
+        "condition": "For your card"
+      },
+      {
+        "id": "noise",
+        "ruleId": "quiet-hours",
+        "section": "Noise",
+        "prompt": "What's true about noise at night?",
+        "options": [
+          "Two noise complaints end your stay without a refund",
+          "Quiet hours begin at 11:00 PM",
+          "On weekends quiet hours begin later",
+          "Quiet hours last until 8:00 AM"
+        ],
+        "correct": [
+          0,
+          3
+        ],
+        "optionQuotes": [
+          "Two noise complaints in one stay end the stay without a refund.",
+          "Quiet hours are **10:00 PM to 8:00 AM** every day.",
+          "Quiet hours are **10:00 PM to 8:00 AM** every day.",
+          "Quiet hours are **10:00 PM to 8:00 AM** every day."
+        ],
+        "quotes": [
+          "Two noise complaints in one stay end the stay without a refund.",
+          "Quiet hours are **10:00 PM to 8:00 AM** every day."
+        ],
+        "beforeArrival": false,
+        "condition": "During your stay"
+      },
+      {
+        "id": "smoking",
+        "ruleId": "no-smoking",
+        "section": "Smoking and pets",
+        "prompt": "Where can you smoke or vape?",
+        "options": [
+          "On your balcony",
+          "Vaping is fine indoors, smoking isn't",
+          "In your unit with the window open",
+          "Nowhere in the building"
+        ],
+        "correct": [
+          3
+        ],
+        "optionQuotes": [
+          "Smoking and vaping are not allowed anywhere in the building, including balconies.",
+          "Smoking and vaping are not allowed anywhere in the building, including balconies.",
+          "Smoking and vaping are not allowed anywhere in the building, including balconies.",
+          "Smoking and vaping are not allowed anywhere in the building, including balconies."
+        ],
+        "quotes": [
+          "Smoking and vaping are not allowed anywhere in the building, including balconies."
+        ],
+        "beforeArrival": false,
+        "condition": "If you smoke or vape"
+      },
+      {
+        "id": "early-check-in",
+        "ruleId": "early-check-in",
+        "section": "Check-in and check-out",
+        "prompt": "You'd like to get in before check-in opens. What do you need?",
+        "options": [
+          "A call to say you're on your way",
+          "A written confirmation from the front desk the same day",
+          "A confirmation the front desk gave you a week ago",
+          "Nothing, if the unit is empty"
+        ],
+        "correct": [
+          1
+        ],
+        "optionQuotes": [
+          "Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned.",
+          "Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned.",
+          "Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned.",
+          "Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned."
+        ],
+        "quotes": [
+          "Early check-in is possible only if the front desk confirms it in writing the same day; the unit may still be being cleaned."
+        ],
+        "beforeArrival": true,
+        "condition": "If you want to check in early"
+      },
+      {
+        "id": "animals",
+        "ruleId": "service-animal",
+        "section": "Smoking and pets",
+        "prompt": "You'd like to bring your dog. What applies?",
+        "options": [
+          "Only registered service animals are allowed",
+          "Small dogs are fine",
+          "Papers for a service animal must be sent before you arrive",
+          "Any pet is fine for a cleaning fee"
+        ],
+        "correct": [
+          0,
+          2
+        ],
+        "optionQuotes": [
+          "Pets are not allowed, except registered service animals with documentation sent before arrival.",
+          "Pets are not allowed, except registered service animals with documentation sent before arrival.",
+          "Pets are not allowed, except registered service animals with documentation sent before arrival.",
+          "Pets are not allowed, except registered service animals with documentation sent before arrival."
+        ],
+        "quotes": [
+          "Pets are not allowed, except registered service animals with documentation sent before arrival."
+        ],
+        "beforeArrival": true,
+        "condition": "If you're bringing an animal"
+      },
+      {
+        "id": "parking",
+        "ruleId": "garage-booking",
+        "section": "Parking",
+        "prompt": "You're coming by car. What's true about the garage?",
+        "options": [
+          "A spot is included in your reservation",
+          "A van that's 2.5 m tall fits in",
+          "You need to book a spot in advance",
+          "A spot costs $18 per night"
+        ],
+        "correct": [
+          2,
+          3
+        ],
+        "optionQuotes": [
+          "A spot must be booked in advance and costs **$18 per night**; it is not included in the reservation.",
+          "Vehicles taller than **2.0 m** do not fit in the garage.",
+          "A spot must be booked in advance and costs **$18 per night**; it is not included in the reservation.",
+          "A spot must be booked in advance and costs **$18 per night**; it is not included in the reservation."
+        ],
+        "quotes": [
+          "A spot must be booked in advance and costs **$18 per night**; it is not included in the reservation.",
+          "Vehicles taller than **2.0 m** do not fit in the garage."
+        ],
+        "beforeArrival": true,
+        "condition": "If you're coming by car"
+      }
     ],
     "pine-court": [
-      { "id": "late-check-out", "ruleId": "late-check-out", "section": "Money", "prompt": "On which days can late check-out until 1:00 PM be booked for $50, subject to the next arrival?", "options": ["Friday", "Saturday", "Sunday", "Thursday"], "correct": [0,1], "quotes": ["Late check-out is not available Sunday to Thursday. On Friday and Saturday it can be booked until **1:00 PM** for **$50**, subject to the next arrival."], "beforeArrival": false, "condition": "If you want late check-out" },
-      { "id": "pool", "ruleId": "pool-access", "section": "Pool", "prompt": "Which statements about the pool are right?", "options": ["It opens at 8:00 AM on days it is open", "It is closed on Mondays for cleaning", "It closes at 10:00 PM", "It is open every Monday"], "correct": [0,1], "quotes": ["The pool is open **8:00 AM to 8:00 PM**.", "The pool is closed on Mondays for cleaning."], "beforeArrival": false, "condition": "If you use the pool" },
-      { "id": "second-car", "ruleId": "second-car-permit", "section": "Cars", "prompt": "What does a second car need?", "options": ["A $12 per night payment and a permit from the concierge", "Only the free space already included for the first car", "No permit because every second car is free", "A permit is forbidden for a second car"], "correct": [0], "quotes": ["A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city."], "beforeArrival": true, "condition": "If you are bringing a second car" },
-      { "id": "dogs", "ruleId": "dog-policy", "section": "Pets", "prompt": "Which dogs are welcome under the stated size and number limits?", "options": ["One dog per unit, up to 15 kg, for a $30 per stay fee", "Two dogs per unit of any size", "Only dogs heavier than 15 kg", "Any number of dogs with no fee"], "correct": [0], "quotes": ["Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours."], "beforeArrival": false, "condition": "If you are bringing a dog" },
-      { "id": "quiet", "ruleId": "quiet-hours", "section": "Quiet", "prompt": "When are quiet hours?", "options": ["9:00 PM to 7:00 AM", "7:00 AM to 9:00 PM", "10:00 PM to 8:00 AM", "Only from noon to 1:00 PM"], "correct": [0], "quotes": ["Quiet hours are **9:00 PM to 7:00 AM**."], "beforeArrival": false, "condition": "During your stay" },
-      { "id": "deposit", "ruleId": "damage-policy", "section": "Money", "prompt": "What is right about deposits and damage charges?", "options": ["No deposit is held; damage is charged to the card on file with photos sent within 48 hours", "A $250 deposit is held at check-in", "Normal wear is always charged", "Damage can never be charged to the card on file"], "correct": [0], "quotes": ["We do not hold a deposit. Instead, damage found at check-out is charged to the card on file, with photos sent to you within **48 hours**. Normal wear is never charged."], "beforeArrival": false, "condition": "For charges after your stay" },
-      { "id": "laundry", "ruleId": "laundry-access", "section": "Kitchen and laundry", "prompt": "How do you pay at the shared laundry room?", "options": ["With the building app, set up by the concierge at check-in", "Only with coins", "The building app is never accepted", "The concierge cannot set up the app"], "correct": [0], "quotes": ["The shared laundry room on the ground floor takes the building app, not coins; the concierge sets it up for you at check-in."], "beforeArrival": false, "condition": "If you use the laundry room" }
+      {
+        "id": "pool",
+        "ruleId": "pool-access",
+        "section": "Pool",
+        "prompt": "What's true about the pool?",
+        "options": [
+          "It's open until 10:00 PM",
+          "It's closed on Mondays",
+          "Children under 12 need an adult with them",
+          "Pool towels are ready for you there"
+        ],
+        "correct": [
+          1,
+          2
+        ],
+        "optionQuotes": [
+          "The pool is open **8:00 AM to 8:00 PM**.",
+          "The pool is closed on Mondays for cleaning.",
+          "Children under 12 must be with an adult.",
+          "Towels are in the unit; pool towels are not provided."
+        ],
+        "quotes": [
+          "The pool is closed on Mondays for cleaning.",
+          "Children under 12 must be with an adult."
+        ],
+        "beforeArrival": false,
+        "condition": "If you use the pool"
+      },
+      {
+        "id": "late-check-out",
+        "ruleId": "late-check-out",
+        "section": "Money",
+        "prompt": "You'd like to stay until 1:00 PM on your last day. When is that possible?",
+        "options": [
+          "On a Friday or Saturday, if the next arrival allows it",
+          "Any day, if you pay $50",
+          "On a Sunday",
+          "Never"
+        ],
+        "correct": [
+          0
+        ],
+        "optionQuotes": [
+          "On Friday and Saturday it can be booked until **1:00 PM** for **$50**, subject to the next arrival.",
+          "Late check-out is not available Sunday to Thursday.",
+          "Late check-out is not available Sunday to Thursday.",
+          "On Friday and Saturday it can be booked until **1:00 PM** for **$50**, subject to the next arrival."
+        ],
+        "quotes": [
+          "Late check-out is not available Sunday to Thursday.",
+          "On Friday and Saturday it can be booked until **1:00 PM** for **$50**, subject to the next arrival."
+        ],
+        "beforeArrival": false,
+        "condition": "If you want to check out late"
+      },
+      {
+        "id": "deposit",
+        "ruleId": "damage-policy",
+        "section": "Money",
+        "prompt": "What's true about deposits and damage?",
+        "options": [
+          "No deposit is held",
+          "You pay for normal wear",
+          "Damage is charged to your card, with photos within 48 hours",
+          "$250 is held on your card at check-in"
+        ],
+        "correct": [
+          0,
+          2
+        ],
+        "optionQuotes": [
+          "We do not hold a deposit.",
+          "Normal wear is never charged.",
+          "Instead, damage found at check-out is charged to the card on file, with photos sent to you within **48 hours**.",
+          "We do not hold a deposit."
+        ],
+        "quotes": [
+          "We do not hold a deposit.",
+          "Instead, damage found at check-out is charged to the card on file, with photos sent to you within **48 hours**."
+        ],
+        "beforeArrival": false,
+        "condition": "For your card"
+      },
+      {
+        "id": "quiet",
+        "ruleId": "quiet-hours",
+        "section": "Quiet",
+        "prompt": "What's true about noise in the evening?",
+        "options": [
+          "Quiet hours begin at 10:00 PM",
+          "Hard shoes are fine indoors until 10:00 PM",
+          "Quiet hours begin at 9:00 PM",
+          "The first complaint brings a written warning"
+        ],
+        "correct": [
+          2,
+          3
+        ],
+        "optionQuotes": [
+          "Quiet hours are **9:00 PM to 7:00 AM**.",
+          "The floors are wood, so please no hard shoes indoors after 9:00 PM.",
+          "Quiet hours are **9:00 PM to 7:00 AM**.",
+          "Residents report noise directly to the concierge, and the first complaint is a written warning."
+        ],
+        "quotes": [
+          "Quiet hours are **9:00 PM to 7:00 AM**.",
+          "Residents report noise directly to the concierge, and the first complaint is a written warning."
+        ],
+        "beforeArrival": false,
+        "condition": "During your stay"
+      },
+      {
+        "id": "smoking",
+        "ruleId": "smoking-area",
+        "section": "Smoking",
+        "prompt": "Where can you smoke?",
+        "options": [
+          "On your balcony",
+          "By the pool",
+          "In the marked area behind the parking lot",
+          "Nowhere on the property"
+        ],
+        "correct": [
+          2
+        ],
+        "optionQuotes": [
+          "Smoking is allowed only in the marked area behind the parking lot.",
+          "Smoking is allowed only in the marked area behind the parking lot.",
+          "Smoking is allowed only in the marked area behind the parking lot.",
+          "Smoking is allowed only in the marked area behind the parking lot."
+        ],
+        "quotes": [
+          "Smoking is allowed only in the marked area behind the parking lot.",
+          "Smoking in a unit, on a balcony or by the pool costs a **$250** cleaning fee and may end the stay."
+        ],
+        "beforeArrival": false,
+        "condition": "If you smoke"
+      },
+      {
+        "id": "dogs",
+        "ruleId": "dog-policy",
+        "section": "Pets",
+        "prompt": "You're bringing a dog. What applies?",
+        "options": [
+          "It costs $30 per night",
+          "One dog up to 15 kg is welcome",
+          "Two small dogs are fine",
+          "A dog of 20 kg is fine on a leash"
+        ],
+        "correct": [
+          1
+        ],
+        "optionQuotes": [
+          "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours.",
+          "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours.",
+          "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours.",
+          "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours."
+        ],
+        "quotes": [
+          "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours."
+        ],
+        "beforeArrival": true,
+        "condition": "If you're bringing a dog"
+      },
+      {
+        "id": "second-car",
+        "ruleId": "second-car-permit",
+        "section": "Cars",
+        "prompt": "You're coming with two cars. What applies to the second one?",
+        "options": [
+          "It costs $12 per night",
+          "It parks for free, like the first one",
+          "It can stand in a resident's empty space for ten minutes",
+          "It needs a permit from the concierge"
+        ],
+        "correct": [
+          0,
+          3
+        ],
+        "optionQuotes": [
+          "A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city.",
+          "A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city.",
+          "Do not park in a resident's numbered space even for a minute.",
+          "A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city."
+        ],
+        "quotes": [
+          "A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city."
+        ],
+        "beforeArrival": true,
+        "condition": "If you're bringing a second car"
+      },
+      {
+        "id": "arrival",
+        "ruleId": "no-self-check-in",
+        "section": "Arrival",
+        "prompt": "How do you get into your unit when you arrive?",
+        "options": [
+          "With a code sent to your phone",
+          "The concierge meets you and hands you two keys",
+          "The concierge is there around the clock",
+          "Every adult on the reservation shows an ID"
+        ],
+        "correct": [
+          1,
+          3
+        ],
+        "optionQuotes": [
+          "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys.",
+          "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys.",
+          "If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM.",
+          "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
+        ],
+        "quotes": [
+          "If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM.",
+          "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
+        ],
+        "beforeArrival": true,
+        "condition": "If you arrive after 11:00 PM",
+        "contextQuotes": [
+          "Check-in is from **3:00 PM**."
+        ]
+      }
     ]
   }
 }

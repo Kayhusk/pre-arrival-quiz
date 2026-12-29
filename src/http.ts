@@ -1,0 +1,152 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { AppError, config, getBuilding } from './config.ts';
+import { guestQuiz } from './quizzes.ts';
+import { Store } from './store.ts';
+import * as views from './views.ts';
+import * as staff from './staff.ts';
+
+function json(res: ServerResponse, data: unknown, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); }
+function html(res: ServerResponse, data: string, status = 200) { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(data); }
+function redirect(res: ServerResponse, path: string) { res.writeHead(303, { Location: path }); res.end(); }
+function revision(value: unknown) {
+  if ((typeof value !== 'number' && typeof value !== 'string') || value === '' || !Number.isSafeInteger(Number(value)) || Number(value) < 0) throw new AppError(400, 'invalid_revision', 'Include the saved answer revision.');
+  return Number(value);
+}
+async function body(req: IncomingMessage) {
+  let size = 0; const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    size += Buffer.byteLength(chunk);
+    if (size > config.bodyLimitBytes) throw new AppError(413, 'body_too_large', 'That request is too large.');
+    chunks.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+async function objectBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  if (!req.headers['content-type']?.startsWith('application/json')) throw new AppError(415, 'json_required', 'Use application/json.');
+  let data: unknown;
+  try { data = JSON.parse(await body(req)); } catch (error) { if (error instanceof AppError) throw error; throw new AppError(400, 'invalid_json', 'That JSON is not valid.'); }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new AppError(400, 'object_required', 'Use a JSON object.');
+  return data as Record<string, unknown>;
+}
+async function formBody(req: IncomingMessage) {
+  if (!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')) throw new AppError(415, 'form_required', 'Use the form on this page.');
+  return new URLSearchParams(await body(req));
+}
+
+export function handler(store: Store, origin: string) {
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    const url = new URL(req.url ?? '/', origin);
+    const path = url.pathname;
+    const method = req.method;
+    try {
+      if (method !== 'GET' && req.headers.origin && req.headers.origin !== origin) throw new AppError(403, 'origin_rejected', 'Use this app to send your answers.');
+      if (method === 'GET' && ['/style.css', '/staff.css', '/app.js', '/icon.svg', '/subjects.svg', '/harbor.svg', '/street.svg', '/fonts/dm-sans.woff2', '/fonts/source-serif-4-normal.woff2', '/fonts/source-serif-4-italic.woff2'].includes(path)) {
+        const contents = await readFile(new URL(`../public${path}`, import.meta.url));
+        res.writeHead(200, { 'Content-Type': path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.js') ? 'text/javascript; charset=utf-8' : path.endsWith('.woff2') ? 'font/woff2' : 'image/svg+xml' }); res.end(contents); return;
+      }
+      if (method === 'GET' && path === '/api/health') { await store.db.query('SELECT 1'); json(res, { status: 'ok', mode: 'recorded-poc', database: 'embedded-postgresql' }); return; }
+      if (method === 'GET' && path === '/api/buildings') { json(res, { buildings: config.buildings.map(({ id,name,desk }) => ({ id,name,desk })) }); return; }
+      if (method === 'POST' && path === '/api/arrivals') {
+        const data = await objectBody(req);
+        const arrival = await store.createArrival(data as unknown as { buildingId:string;guestName:string;arrivalDate:string });
+        json(res, { ...arrival, guestUrl: `/guest/${arrival.token}` }, 201); return;
+      }
+      let match = /^\/api\/guest\/([^/]+)$/.exec(path);
+      if (method === 'GET' && match) {
+        const arrival = await store.arrival(match[1]); const attempt = await store.latest(arrival.id);
+        const quiz = attempt ? await store.quiz(attempt.quizId) : await store.currentQuiz(arrival.buildingId);
+        json(res, { arrival, attempt, quiz: attempt?.submittedAt ? quiz : guestQuiz(quiz) }); return;
+      }
+      match = /^\/api\/guest\/([^/]+)\/attempts$/.exec(path);
+      if (method === 'POST' && match) {
+        const data = await objectBody(req);
+        if (data.retake !== undefined && typeof data.retake !== 'boolean') throw new AppError(400, 'invalid_retake', 'retake must be a boolean.');
+        const attempt = await store.start(match[1], data.retake === true);
+        json(res, { attempt, quiz: attempt.submittedAt ? await store.quiz(attempt.quizId) : guestQuiz(await store.quiz(attempt.quizId)) }, 201); return;
+      }
+      match = /^\/api\/guest\/([^/]+)\/attempts\/([^/]+)(\/submit)?$/.exec(path);
+      if (match && ((method === 'PATCH' && !match[3]) || (method === 'POST' && match[3]))) {
+        const data = await objectBody(req);
+        if (data.confirmUnanswered !== undefined && typeof data.confirmUnanswered !== 'boolean') throw new AppError(400, 'invalid_confirmation', 'confirmUnanswered must be a boolean.');
+        const attempt = method === 'PATCH' ? await store.save(match[1], match[2], revision(data.revision), data.answers as Record<string, unknown>) : await store.submit(match[1], match[2], revision(data.revision), data.confirmUnanswered === true);
+        json(res, { attempt }); return;
+      }
+      if (method === 'GET' && path === '/api/desk') { json(res, { arrivals: await store.desk(url.searchParams.get('buildingId') ?? config.buildings[0].id) }); return; }
+      if (method === 'GET' && path === '/api/manager') { json(res, await store.manager(url.searchParams.get('buildingId') ?? config.buildings[0].id)); return; }
+      match = /^\/api\/desk\/([^/]+)\/actions$/.exec(path);
+      if (method === 'POST' && match) { const data = await objectBody(req); await store.mark(match[1], data.attemptId as string|null, String(data.action ?? ''), String(data.initials ?? '')); json(res, { saved: true }); return; }
+      if (method === 'GET' && path === '/') { html(res, views.home()); return; }
+      match = /^\/buildings\/([^/]+)$/.exec(path);
+      if (method === 'GET' && match) { html(res, views.registration(match[1])); return; }
+      match = /^\/rules\/([^/]+)$/.exec(path);
+      if (method === 'GET' && match) { const b = getBuilding(match[1]); res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(await readFile(new URL(`../rules/${b.rulesFile}`, import.meta.url), 'utf8')); return; }
+      if (method === 'POST' && path === '/arrivals') {
+        const data = await formBody(req);
+        const arrival = await store.createArrival({ buildingId: data.get('buildingId') ?? '', guestName: data.get('guestName') ?? '', arrivalDate: data.get('arrivalDate') ?? '' });
+        redirect(res, `/guest/${arrival.token}`); return;
+      }
+      match = /^\/guest\/([^/]+)(\/start)?$/.exec(path);
+      if (match) {
+        const arrival = await store.arrival(match[1]);
+        if (method === 'POST' && match[2]) {
+          const data = await formBody(req); const attempt = await store.start(arrival.token, data.get('retake') === '1');
+          redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}`); return;
+        }
+        if (method === 'GET' && !match[2]) {
+          const attempt = await store.latest(arrival.id);
+          if (attempt?.submittedAt) { redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}`); return; }
+          html(res, views.start(arrival, await store.currentQuiz(arrival.buildingId), attempt)); return;
+        }
+      }
+      match = /^\/guest\/([^/]+)\/attempts\/([^/]+)(\/(answer|submit))?$/.exec(path);
+      if (match) {
+        const token = match[1], id = match[2]; const arrival = await store.arrival(token);
+        let attempt = await store.attempt(token, id); const quiz = await store.quiz(attempt.quizId);
+        const base = `/guest/${token}/attempts/${id}`;
+        if (method === 'GET' && !match[3]) {
+          if (attempt.submittedAt) html(res, views.resultPage(arrival, attempt, quiz, await store.currentQuiz(arrival.buildingId)));
+          else {
+            const q = url.searchParams.has('q') ? Number(url.searchParams.get('q')) : Math.max(0, quiz.questions.findIndex(q => !attempt.answers[q.id]));
+            if (!Number.isSafeInteger(q) || q < 0 || q >= quiz.questions.length) throw new AppError(400, 'invalid_question', 'Choose a question in this quiz.');
+            html(res, views.questionPage(arrival, attempt, quiz, q));
+          }
+          return;
+        }
+        if (method === 'POST' && match[3]) {
+          const data = await formBody(req);
+          if (attempt.submittedAt) { redirect(res, base); return; }
+          let go = 'send', index = 0;
+          if (match[4] === 'answer') {
+            index = Number(data.get('index')); const questionId = data.get('questionId') ?? '';
+            if (!Number.isInteger(index) || quiz.questions[index]?.id !== questionId) throw new AppError(400, 'invalid_question', 'That question is not in this quiz.');
+            attempt = await store.save(token, id, revision(data.get('revision')), { [questionId]: { optionIds: data.getAll('optionIds'), unsure: data.get('notSure') === '1' } });
+            go = data.get('go') ?? 'next';
+          }
+          if (go !== 'send') { redirect(res, `${base}?q=${Math.max(0, Math.min(quiz.questions.length-1, index+(go === 'back' ? -1 : 1)))}`); return; }
+          try { await store.submit(token, id, attempt.revision, data.get('confirmUnanswered') === '1'); redirect(res, base); }
+          catch (error) { if (error instanceof AppError && error.code === 'unanswered') html(res, views.openQuestions(arrival, attempt, quiz)); else throw error; }
+          return;
+        }
+      }
+      if (method === 'GET' && path === '/desk') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.deskPage(id, await store.desk(id), origin)); return; }
+      if (method === 'GET' && path === '/manager') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.managerPage(id, await store.manager(id))); return; }
+      if (method === 'POST' && path === '/desk/actions') {
+        const data = await formBody(req); const buildingId = data.get('buildingId') ?? ''; getBuilding(buildingId);
+        await store.mark(data.get('arrivalId') ?? '', data.get('attemptId') || null, data.get('state') ?? '', data.get('initials') ?? '');
+        redirect(res, `/desk?building=${buildingId}`); return;
+      }
+      throw new AppError(404, 'not_found', 'That page or API route is not available.');
+    } catch (error) {
+      const status = error instanceof AppError ? error.status : 500;
+      const message = error instanceof AppError ? error.message : 'This page cannot load right now. Please try again.';
+      if (!(error instanceof AppError)) console.error('request_failed', error instanceof Error ? error.name : 'unknown');
+      if (path.startsWith('/api/')) json(res, { error: error instanceof AppError ? error.code : 'internal_error', message }, status);
+      else html(res, views.errorPage(message), status);
+    }
+  };
+}

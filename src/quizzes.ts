@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { config } from './config.ts';
+import { config, quizSettings } from './config.ts';
 import type { Quiz, Question } from './model.ts';
 
 export const normalizeQuote = (text: string) => text.replace(/\*\*/g, '').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
 export const sourceHash = (text: string) => createHash('sha256').update(text).digest('hex');
-type RecordedQuestion = Omit<Question, 'options' | 'correctOptionIds'> & { options: string[]; correct: number[] };
+type RecordedQuestion = Omit<Question, 'options' | 'correctOptionIds'> & { options: string[]; correct: number[]; optionQuotes: string[] };
 const recorded = JSON.parse(readFileSync(new URL('../fixtures/recorded.json', import.meta.url), 'utf8')) as { recordedAt: string; provenance: string; quizzes: Record<string, RecordedQuestion[]> };
 
 export function validateQuiz(quiz: Quiz): void {
@@ -18,20 +18,23 @@ export function validateQuiz(quiz: Quiz): void {
     if (new Set(question.correctOptionIds).size !== question.correctOptionIds.length || question.correctOptionIds.length < 1 || question.correctOptionIds.length > config.maxCorrectOptions || question.correctOptionIds.some(id => !question.options.some(o => o.id === id))) throw new Error('Invalid answer key.');
     if (!question.quotes.length || question.quotes.some(quote => !quote.trim() || !normalizeQuote(quiz.rulesText).includes(normalizeQuote(quote)))) throw new Error(`Quote missing from source: ${question.id}`);
     if (question.options.some(o => !o.quote?.trim() || !normalizeQuote(quiz.rulesText).includes(normalizeQuote(o.quote)))) throw new Error(`Option evidence missing: ${question.id}`);
+    if (question.contextQuotes?.some(quote => !normalizeQuote(quiz.rulesText).includes(normalizeQuote(quote)))) throw new Error(`Context missing: ${question.id}`);
   }
   if (quiz.weights.length !== quiz.questions.length || quiz.weights.some(w => !Number.isFinite(w) || w <= 0)) throw new Error('Invalid weights.');
 }
 
 export function recordedQuizzes(): Quiz[] {
-  return config.buildings.map(building => {
+  return config.buildings.filter(building => recorded.quizzes[building.id]).map(building => {
     const rulesText = readFileSync(new URL(`../rules/${building.rulesFile}`, import.meta.url), 'utf8');
     const rulesHash = sourceHash(rulesText);
-    const questions = recorded.quizzes[building.id].map(({ options, correct, ...q }) => {
-      const sentences = q.quotes.flatMap(quote => quote.split(/(?<=[.!?])\s+(?=[A-Z])/));
-      const evidenceIndices = q.id === 'late-check-out' ? [1, 1, 0, 0] : q.id === 'pool' ? [0, 1, 0, 1] : [0, 0, 0, 0];
-      return { ...q, options: options.map((text, i) => ({ id: String.fromCharCode(97 + i), text, quote: sentences[evidenceIndices[i]] })), correctOptionIds: correct.map(i => String.fromCharCode(97 + i)) };
+    const questions = recorded.quizzes[building.id].map(({ options, correct, optionQuotes, ...q }) => {
+      if (optionQuotes?.length !== 4) throw new Error(`Four option quotes required: ${q.id}`);
+      return { ...q, options: options.map((text, i) => ({ id: String.fromCharCode(97 + i), text, quote: optionQuotes[i] })), correctOptionIds: correct.map(i => String.fromCharCode(97 + i)) };
     });
-    const quiz: Quiz = { id: `${building.id}-recorded-1-${rulesHash.slice(0, 12)}`, buildingId: building.id, rulesHash, rulesText, recordedAt: recorded.recordedAt, provenance: recorded.provenance, questions, weights: questions.map((_, i) => config.weightRatio ** i) };
+    const weights = questions.map((_, i) => config.weightRatio ** i);
+    const settingsSnapshot = quizSettings();
+    const definitionHash = sourceHash(JSON.stringify({ rulesHash, questions, weights, settings:settingsSnapshot }));
+    const quiz: Quiz = { id: `${building.id}-recorded-${config.recordedRevision}-${definitionHash.slice(0, 12)}`, buildingId: building.id, rulesHash, rulesText, recordedAt: recorded.recordedAt, provenance: recorded.provenance, questions, weights, settingsSnapshot, recordedRevision:config.recordedRevision };
     validateQuiz(quiz);
     return quiz;
   });

@@ -17,7 +17,7 @@ test('all 16 pick combinations for every recorded question match an independent 
     assert.equal(questionScore(question, normalizeAnswer(question, { optionIds: ids, unsure: true })), 0);
     checked++;
   }
-  assert.equal(checked, 240);
+  assert.equal(checked, 256);
 });
 
 test('the weighted example is 62/21, not an arithmetic mean or a percentage', () => {
@@ -25,8 +25,8 @@ test('the weighted example is 62/21, not an arithmetic mean or a percentage', ()
   const gym = quiz.questions.find(q => q.id === 'gym')!;
   quiz.questions = [gym, { ...gym, id: 'second' }];
   quiz.weights = [1, 1.1];
-  const full: Answer = { optionIds: ['a', 'b'], unsure: false, leftOpen: false };
-  const half: Answer = { optionIds: ['a'], unsure: false, leftOpen: false };
+  const full: Answer = { optionIds: gym.correctOptionIds, unsure: false, leftOpen: false };
+  const half: Answer = { optionIds: [gym.correctOptionIds[0]], unsure: false, leftOpen: false };
   const result = scoreQuiz(quiz, { gym: full, second: half });
   assert.equal(result.weightedTotal, 6.2);
   assert.equal(result.weightTotal, 2.1);
@@ -58,16 +58,18 @@ test('recorded questions and every option cite the supplied source; no answers l
 test('known traps preserve the actual roles, conditions and per-option evidence', () => {
   const [harbor, pine] = recordedQuizzes();
   const gym = harbor.questions.find(q => q.id === 'gym')!;
-  assert.deepEqual(gym.correctOptionIds, ['a', 'b']);
-  assert.equal(gym.options[0].text, 'It opens at 6:00 AM');
-  assert.equal(gym.options[1].text, 'It closes at 11:00 PM');
-  assert(!gym.correctOptionIds.includes('c'));
+  const rightGym = gym.options.filter(o=>gym.correctOptionIds.includes(o.id)).map(o=>o.text);
+  assert(rightGym.includes('It opens at 6:00 AM'));
+  assert(rightGym.includes('It closes at 11:00 PM'));
+  assert(!rightGym.some(t=>t.includes('10:00 PM')));
   const late = pine.questions.find(q => q.id === 'late-check-out')!;
-  assert.deepEqual(late.correctOptionIds.map(id => late.options.find(o => o.id === id)!.text), ['Friday', 'Saturday']);
+  assert.equal(late.correctOptionIds.length,1);
+  assert(late.options.find(o=>o.id===late.correctOptionIds[0])!.text.includes('Friday or Saturday'));
   assert(late.options[0].quote.includes('subject to the next arrival'));
   assert(late.options[2].quote.includes('not available Sunday to Thursday'));
   const early = harbor.questions.find(q => q.id === 'early-check-in')!;
-  assert(early.options[0].text.includes('in writing the same day'));
+  assert(early.options.find(o=>o.id===early.correctOptionIds[0])!.text.includes('written confirmation'));
   const code = harbor.questions.find(q => q.id === 'door-code')!;
-  assert.equal(code.options[0].text, 'Two hours before check-in');
+  assert(code.options.find(o=>o.id===code.correctOptionIds[0])!.text.includes('two hours before'));
+  for (const quiz of [harbor,pine]) assert(new Set(quiz.questions.filter(q=>q.correctOptionIds.length===1).map(q=>q.correctOptionIds[0])).size>1);
 });

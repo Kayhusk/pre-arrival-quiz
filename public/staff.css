@@ -1,0 +1,100 @@
+/* The desk and the manager, on the shared base in style.css.
+   A pale sea, one ivory sheet for what has to be settled, everything else quieter.
+   The rules speak in serif, the app in sans, as on the guest's pages. */
+
+.staff-page { --band: #143938; --band-ink: #fff6da; --band-soft: #b9d5cc; font-size: 1.0625rem; }
+@media (prefers-color-scheme: dark) { .staff-page { --band: #06171a; } }
+
+.band { background: var(--band); color: var(--band-ink); }
+.band > div { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 2rem; align-items: baseline; max-width: 80rem; margin: 0 auto; padding: 0.75rem 2rem 1.375rem; }
+.band nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-bottom: 0.75rem; font-size: 0.9375rem; }
+.band nav a { display: inline-block; padding: 0.625rem 0; color: var(--band-soft); text-decoration: none; }
+.band nav a:hover { color: var(--band-ink); text-decoration: underline; }
+.band nav a[aria-current] { color: var(--band-ink); font-weight: 650; box-shadow: inset 0 -2px #f79553; }
+.band :focus-visible { outline-color: var(--band-ink); }
+.band h1 { font-size: 2.125rem; font-weight: 560; }
+.band nav + nav, .sum { justify-self: end; }
+.sum { font-size: 1.1875rem; font-weight: 550; }
+
+.staff { max-width: 80rem; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+.subject { display: block; }
+
+/* What has to be settled lies on the sheet */
+.sheet { padding: 1.375rem 1.75rem 0.5rem; background: var(--paper); border-radius: 0.875rem; }
+.sheet > h2 { font-size: 1.5rem; }
+.sheet > ul { margin-top: 0.875rem; }
+.later { border-top: 1px solid var(--line); }
+.later > summary { padding: 1rem 0; font-size: 1.0625rem; }
+.calm { margin-top: 0.875rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+.day { margin-top: 2.25rem; padding: 0 1.75rem; }
+.day > h2 { padding-bottom: 0.5rem; font-size: 1.375rem; }
+
+.arrival { display: grid; grid-template-columns: 3.5rem 11rem minmax(0, 1fr) 26.25rem; gap: 0.25rem 1.25rem; align-items: start; padding: 1.125rem 0; border-top: 1px solid var(--line); }
+.who h3 { font-size: 1.1875rem; }
+.who p { margin-top: 0.125rem; }
+.says { font: 450 1.1875rem/1.36 var(--serif); text-wrap: pretty; }
+.says + .says { margin-top: 0.375rem; }
+.case > p { font-weight: 600; }
+.case + .case { margin-top: 0.875rem; }
+.state, .todo-state { font-weight: 600; }
+.do { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: end; }
+.do form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.do > p { flex-basis: 100%; text-align: right; }
+.extra { grid-column: 3 / -1; display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
+.extra summary, .nothing summary { padding: 0.5rem 0; font-size: 0.9375rem; font-weight: 600; }
+.extra details { max-width: 100%; }
+.extra details[open] { flex-basis: 100%; padding-bottom: 0.75rem; }
+.message { width: 100%; min-height: 9rem; resize: vertical; }
+.nothing > summary { color: var(--soft); }
+.facts { margin-top: 0.5rem; }
+.facts > div { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.facts dt { font-weight: 600; }
+#copy-status:not(:empty) { position: sticky; bottom: 0; margin-top: 1rem; padding: 0.75rem 1.75rem; background: var(--wall); font-weight: 600; }
+.staff > .small { margin-top: 1.5rem; padding: 0 1.75rem; }
+.staff > .foot { margin-top: 0.5rem; padding: 0 1.75rem; }
+
+/* The manager */
+.staff > .notice { border-radius: 0.65rem; }
+.todo { max-width: 48rem; padding: 0 1.75rem; }
+.todo h2 { font-size: 1.375rem; }
+.todo ol { margin-top: 0.5rem; padding-left: 1.375rem; list-style: decimal; }
+.todo li { margin-top: 0.25rem; }
+.missed { margin-top: 1.5rem; padding: 0.25rem 1.75rem; background: var(--paper); border-radius: 0.875rem; }
+.missed > li { display: grid; grid-template-columns: 3.5rem 12rem minmax(0, 1fr); gap: 0.5rem 1.5rem; align-items: start; padding: 1.5rem 0; }
+.missed > li + li { border-top: 1px solid var(--line); }
+.count strong { display: block; font: 560 2.125rem/1.05 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.thin .count strong { font-size: 1.375rem; font-weight: 450; }
+.about { max-width: 46rem; }
+.about > * + * { margin-top: 0.625rem; }
+.about h2 { font-family: var(--sans); font-size: 1.125rem; line-height: 1.35; }
+.about .notice { border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+.nothing { margin-top: 0.5rem; }
+.staff > .nothing { margin-top: 1rem; padding: 0 1.75rem; }
+.known li { display: flex; align-items: center; gap: 0.75rem; padding: 0.375rem 0; }
+
+@media (max-width: 72rem) {
+  .arrival { grid-template-columns: 3.5rem minmax(0, 1fr); }
+  .rules, .do, .extra { grid-column: 2; }
+  .do { justify-content: start; margin-top: 0.5rem; }
+  .do > p { text-align: left; }
+}
+@media (max-width: 44rem) {
+  .band nav + nav, .sum { justify-self: start; }
+  .band > div { grid-template-columns: 1fr; padding: 0.5rem 1.125rem 1.125rem; }
+  .band nav { margin-bottom: 0; }
+  .band h1 { margin-top: 0.5rem; font-size: 1.75rem; }
+  .staff { padding: 1rem 0 2rem; }
+  .sheet, .missed { border-radius: 0; padding-inline: 1.125rem; }
+  .day, .staff > .nothing, .staff > .small, .staff > .foot, .todo, #copy-status:not(:empty) { padding-inline: 1.125rem; }
+  .staff > .notice { margin-inline: 1.125rem; }
+  .arrival { grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0.25rem 0.875rem; }
+  .arrival .subject { width: 2.5rem; height: 2.5rem; }
+  .rules, .do, .extra { grid-column: 1 / -1; }
+  .rules { margin-top: 0.5rem; }
+  .missed > li { grid-template-columns: 3.5rem minmax(0, 1fr); }
+  .about { grid-column: 1 / -1; }
+}
+@media (forced-colors: active) {
+  .band nav a[aria-current] { text-decoration: underline; }
+  .sheet, .missed { border: 1px solid CanvasText; }
+}

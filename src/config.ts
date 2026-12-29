@@ -1,11 +1,32 @@
 import { readFileSync } from 'node:fs';
-export const config = JSON.parse(readFileSync(new URL('../config.json', import.meta.url), 'utf8')) as {
+export type Settings = {
   host: string; port: number; dataDir: string; maxPoints: number; weightRatio: number;
   minQuestions: number; maxQuestions: number; maxCorrectOptions: number;
   bodyLimitBytes: number; guestNameLimit: number; smallSampleSize: number; arrivalWindowDays: number;
-  buildings: Building[];
+  recordedRevision: number; flagShare: number; soonDays: number; subjects: Record<string,string[]>; buildings: Building[];
 };
-export type Building = { id: string; name: string; desk: string; deskContact: string; timeZone: string; rulesFile: string; intro: string };
+export type Building = { id: string; name: string; desk: string; deskContact: string; timeZone: string; rulesFile: string; intro: string; contactLine: string; arrivalNote: string; rulesUrl: string; art: string };
+export function checkedSettings(input: unknown): Settings {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Settings must be an object.');
+  const value = input as Settings;
+  for (const key of ['port','maxPoints','weightRatio','minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','flagShare','soonDays'] as const) if (!Number.isFinite(value[key]) || value[key] <= 0) throw new Error(`Invalid settings: ${key}`);
+  if (value.minQuestions > value.maxQuestions || value.maxCorrectOptions >= 4 || value.port < 1024 || value.port > 65535 || !Number.isInteger(value.port) || value.flagShare > 1) throw new Error('Invalid settings bounds.');
+  if (typeof value.host !== 'string' || typeof value.dataDir !== 'string' || !value.dataDir || !value.subjects || typeof value.subjects !== 'object') throw new Error('Invalid runtime settings.');
+  if (!Array.isArray(value.buildings) || !value.buildings.length || new Set(value.buildings.map(b => b.id)).size !== value.buildings.length) throw new Error('Buildings must have unique IDs.');
+  for (const [name,words] of Object.entries(value.subjects)) {
+    if (!/^[a-z-]+$/.test(name) || !Array.isArray(words) || words.some(w => typeof w !== 'string')) throw new Error('Invalid subject lookup.');
+    new RegExp(`\\b(${words.join('|')})\\b`, 'i');
+  }
+  for (const b of value.buildings) {
+    if (!/^[a-z0-9-]+$/.test(b.id) || !/^[a-z0-9-]+\.md$/.test(b.rulesFile)) throw new Error('Invalid building or rules filename.');
+    for (const key of ['name','desk','deskContact','timeZone','intro','contactLine','arrivalNote','rulesUrl','art'] as const) if (typeof b[key] !== 'string') throw new Error(`Invalid building setting: ${key}`);
+    if (!b.name || !b.desk || !b.rulesUrl) throw new Error('Building name, desk and rules URL are required.');
+    new Intl.DateTimeFormat('en', { timeZone: b.timeZone });
+  }
+  return value;
+}
+export const config = checkedSettings(JSON.parse(readFileSync(new URL('../config.json', import.meta.url), 'utf8')));
+export const quizSettings = (settings: Settings = config) => ({ maxPoints:settings.maxPoints,weightRatio:settings.weightRatio,minQuestions:settings.minQuestions,maxQuestions:settings.maxQuestions,maxCorrectOptions:settings.maxCorrectOptions });
 export function getBuilding(id: string): Building {
   const building = config.buildings.find(b => b.id === id);
   if (!building) throw new AppError(404, 'building_not_found', 'That building is not available.');

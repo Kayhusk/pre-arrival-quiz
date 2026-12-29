@@ -29,18 +29,18 @@ test('both buildings: draft reload, uncertainty, immutable submit and repeated s
   } finally { await store.close(); }
 });
 
-test('open differs from unsure; latest desk follows retake while manager keeps only first try', async () => {
+test('open differs from unsure; one locked try drives desk and manager', async () => {
   const store = new Store(); await store.init();
   try {
     const arrival = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'Demo van', arrivalDate: '2026-12-30' });
     const first = await store.start(arrival.token);
     const quiz = await store.quiz(first.quizId);
-    const saved = await store.save(arrival.token, first.id, 0, { height: { optionIds: ['a'], unsure: true } });
+    const saved = await store.save(arrival.token, first.id, 0, { parking: { optionIds: ['a'], unsure: true } });
     await assert.rejects(() => store.submit(arrival.token, first.id, saved.revision), /still open/);
     const sent = await store.submit(arrival.token, first.id, saved.revision, true);
-    assert.equal(sent.answers.height.unsure, true);
-    assert.deepEqual(sent.answers.height.optionIds, []);
-    assert.equal(sent.answers.parking.leftOpen, true);
+    assert.equal(sent.answers.parking.unsure, true);
+    assert.deepEqual(sent.answers.parking.optionIds, []);
+    assert.equal(sent.answers.gym.leftOpen, true);
     let desk = (await store.desk('harbor-lofts'))[0];
     assert.equal(desk.state, 'settle');
     await store.mark(arrival.id, first.id, 'sent', 'AB');
@@ -48,18 +48,17 @@ test('open differs from unsure; latest desk follows retake while manager keeps o
     assert(desk.actions.messageSentAt);
     assert.equal(desk.actions.settledAt, null);
     await store.mark(arrival.id, first.id, 'settled', 'CD');
-    const second = await store.start(arrival.token, true);
-    const right = await store.save(arrival.token, second.id, 0, allRight(quiz));
-    await store.submit(arrival.token, second.id, right.revision);
+    await assert.rejects(() => store.start(arrival.token, true), /one locked try/);
+    assert.equal((await store.start(arrival.token)).id, first.id);
     desk = (await store.desk('harbor-lofts'))[0];
-    assert.equal(desk.state, 'ok');
-    assert.equal(desk.actions.settledAt, null);
+    assert.equal(desk.state, 'settle');
+    assert(desk.actions.settledAt);
     assert.equal((await store.manager('harbor-lofts')).firstAttempts, 1);
     const manager = await store.manager('harbor-lofts');
-    assert.equal(manager.rules.find(q => q.ruleId === 'garage-height')!.unsure, 1);
-    assert.equal(manager.rules.find(q => q.ruleId === 'garage-height')!.wrong, 0);
-    assert.equal(manager.rules.find(q => q.ruleId === 'garage-booking')!.leftOpen, 1);
-    await assert.rejects(() => store.mark(arrival.id, first.id, 'settled', 'AB'), /new answers/);
+    assert.equal(manager.rules.find(q => q.ruleId === 'garage-booking')!.unsure, 1);
+    assert.equal(manager.rules.find(q => q.ruleId === 'garage-booking')!.wrong, 0);
+    assert.equal(manager.rules.find(q => q.ruleId === 'quiet-hours')!.leftOpen, 1);
+    await assert.rejects(() => store.mark(arrival.id, 'other-attempt', 'settled', 'AB'), /new answers/);
     assert.deepEqual((await store.attempt(arrival.token, first.id)).result, sent.result);
   } finally { await store.close(); }
 });
