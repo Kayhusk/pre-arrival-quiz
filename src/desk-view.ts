@@ -243,7 +243,10 @@ export function deskPage(
     const here = recent.filter((r) => r.arrival.arrivalDate === date).sort((a, c) => rank(a) - rank(c)),
       name = when.day(date),
       full = when.date(date);
-    const first = ["contact", "none", "tell"].flatMap((state) => here.filter((r) => r.state === state && open(r))),
+    const shown = (...states: string[]) =>
+        states.flatMap((state) => here.filter((r) => r.state === state && open(r))).map(show),
+      first = shown("contact", "none"),
+      tell = shown("tell"),
       arrange = here.filter((r) => r.state === "quiet"),
       folds =
         group(
@@ -258,7 +261,7 @@ export function deskPage(
           here.filter((r) => r.state === "ok"),
           "desk.nothing",
         );
-    return `<section class="day"><h2>${h(name)}${name === full ? "" : ` <span>${h(full)}</span>`}</h2>${first.length ? `<ul>${first.map(show).join("")}</ul>` : ""}${arrange.length ? `<div class="arrange"><p>${h(t("desk.arrange"))}</p><ul>${arrange.map(show).join("")}</ul></div>` : ""}${folds && `<div class="folds">${folds}</div>`}</section>`;
+    return `<section class="day"><h2>${h(name)}${name === full ? "" : ` <span>${h(full)}</span>`}</h2>${first.length ? `<ul>${first.join("")}</ul>` : ""}${arrange.length ? `<div class="arrange"><p>${h(t("desk.arrange"))}</p><ul>${arrange.map(show).join("")}</ul></div>` : ""}${tell.length ? `<ul>${tell.join("")}</ul>` : ""}${folds && `<div class="folds">${folds}</div>`}</section>`;
   };
 
   const dates = unique(rows.map((r) => r.arrival.arrivalDate)).sort(),
@@ -273,16 +276,18 @@ export function deskPage(
   const near = rows.filter((r) => r.arrival.arrivalDate <= when.soon),
     far = rows.filter((r) => r.arrival.arrivalDate > when.soon);
   const isContact = (r: DeskRow) => r.state === "contact" && !closed(r),
-    needs = (r: DeskRow) => (isContact(r) || r.state === "none") && !r.actions.messageSentAt;
+    needs = (r: DeskRow) => isContact(r) && !r.actions.messageSentAt;
   const count = {
-    a: near.filter((r) => isContact(r) && needs(r)).length,
+    a: near.filter(needs).length,
+    r: near.filter((r) => ["quiet", "tell"].includes(r.state) && arranges(r) && !closed(r)).length,
     w: near.filter((r) => isContact(r) && !needs(r)).length,
     y: recent.filter((r) => r.arrival.arrivalDate === when.yesterday && isContact(r)).length,
-    n: near.filter((r) => r.state === "none" && needs(r)).length,
+    n: near.filter((r) => r.state === "none").length,
   };
   const summary =
     [
       count.a && t("desk.sum.contact", count),
+      count.r && t("desk.sum.arrange", count),
       count.w && t("desk.sum.waiting", count),
       count.y && t("desk.sum.past", count),
       count.n && t("desk.sum.none", count),

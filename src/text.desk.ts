@@ -4,6 +4,7 @@ export const deskText = {
   "desk.empty": "No bookings yet.",
   "desk.sample": "Sample",
   "desk.sum.contact": "{a} to contact",
+  "desk.sum.arrange": "{r} to arrange",
   "desk.sum.waiting": "{w} waiting for a reply",
   "desk.sum.past": "{y} left from yesterday",
   "desk.sum.none": "{n} not answered yet",
@@ -28,8 +29,8 @@ export const deskText = {
   "desk.works": "Says it works for them.",
   // Below "To contact": who brings something that has to be arranged, and knows the rule.
   "desk.arrange": "To arrange",
-  "desk.quiet": "Knows the rule, but hasn't said if it works for them.",
-  "desk.quiet.works": "Knows the rule and says it works for them.",
+  "desk.quiet": "Answered right, but hasn't said if it works for them.",
+  "desk.quiet.works": "Answered right and says it works for them.",
   "desk.picked": "Picked {options}",
   "desk.missed": "Didn't pick {options}",
   "desk.unsure": "Wasn't sure",

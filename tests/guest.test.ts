@@ -261,7 +261,7 @@ test('"works for me" says what is still to arrange, "I need help" that the desk 
     picks = { [parking.id]: [wrongIn(live, parking.id).id] };
   const works = result(live, picks, { stay, replies: { parking: "works" } });
   assert(
-    works.includes("The front desk can see that. If you still have to book or send something, reply to the message") &&
+    works.includes("You said this works for you. If you still have to book or send something, reply to the message") &&
       !works.includes('value="works"') &&
       works.includes(">Change this</button>"),
   );

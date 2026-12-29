@@ -242,9 +242,12 @@ export function resultPage(
   /** What the guest told us about comes first: every rule of the house on it, whatever we asked, and whether it works for this guest. */
   const mine = asked
     .map(({ id, said, rules }) => {
-      const words = topics.find((topic) => topic.id === id)?.words ?? [id],
+      const topic = topics.find((topic) => topic.id === id),
+        words = topic?.words ?? [id],
         known = quiz.questions.some((q) => topicsOf(q, topics).includes(id)),
-        more = isYes(said.answer) ? rulesLeft(current.rulesText, words, toldHere) : [];
+        // Whoever arrives early or late and was asked about it needs no check-out rules on top.
+        more =
+          isYes(said.answer) && !(known && topic?.stay?.onlyAdds) ? rulesLeft(current.rulesText, words, toldHere) : [];
       // Somebody who isn't sure yet only gets a card if there is a question to go back to.
       if (!rules.length && !more.length && (!isYes(said.answer) || known)) return "";
       toldHere.push(...more);

@@ -137,11 +137,11 @@ test('no car, no word about parking; a clear yes and "I need help" bring a guest
       quietly = (row: typeof quiet) => cardOf(deskPage("harbor-lofts", [row], at), "Tall van");
     assert(
       quietly(quiet).includes("Coming by car") &&
-        quietly(quiet).includes("Knows the rule, but hasn&#39;t said if it works for them.") &&
+        quietly(quiet).includes("Answered right, but hasn&#39;t said if it works for them.") &&
         quietly(quiet).includes('value="arranged"'),
     );
     const says = quietly({ ...quiet, issues: quiet.issues.map((issue) => ({ ...issue, works: true })) });
-    assert(says.includes("Knows the rule and says it works for them.") && says.includes('value="arranged"'));
+    assert(says.includes("Answered right and says it works for them.") && says.includes('value="arranged"'));
     const attempt = (await store.latest(van.id))!;
     await store.reply(van.token, attempt.id, "parking", "help");
     const page = deskPage("harbor-lofts", await store.desk("harbor-lofts"), at),

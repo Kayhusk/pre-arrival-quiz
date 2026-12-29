@@ -5,6 +5,7 @@ import { dayInZone, addDays } from "../src/dates.ts";
 import { config, getBuilding } from "../src/config.ts";
 import { rulesAbout } from "../src/rules-page.ts";
 import type { StayAnswer } from "../src/stay.ts";
+import { deskPage } from "../src/desk-view.ts";
 
 async function sent(store: Store, name: string, trip: Record<string, StayAnswer>, half = false) {
   const buildingId = "harbor-lofts";
@@ -57,6 +58,10 @@ test("a correct car answer still needs arranging after Works, until a desk actio
     assert(!row.issues.some((i) => i.place.place === "quiet" && i.question.topics?.includes("check-in")));
     assert(row.message.includes("$18") && row.message.includes("2.0 m"));
     assert(!row.message.includes("isn't arranged yet"));
+    // Asked about arriving early, all right: no check-out rules on top.
+    assert(!/check-out costs/i.test(row.message));
+    const page = deskPage("harbor-lofts", [row], "http://127.0.0.1:8813", store.now());
+    assert(page.includes("1 to arrange") && page.includes("Answered right and says it works for them."));
     await store.mark(guest.arrival.id, guest.attempt.id, "arranged", "", row.actions.revision);
     row = await guest.row();
     assert(row.actions.settledAt);

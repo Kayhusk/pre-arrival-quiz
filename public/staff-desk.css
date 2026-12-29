@@ -52,7 +52,7 @@
 .later { margin-top: 2rem; border-top: 1px solid var(--line); }
 .later > summary { padding: 1rem 0; font-size: 1.0625rem; }
 .later .day:first-of-type { margin-top: 0.5rem; }
-.arrange { margin-top: 1.25rem; }
+.arrange, .arrange + ul { margin-top: 1.25rem; }
 .arrange > p { padding-inline: 1.5rem; font-weight: 650; }
 .calm { margin-top: 1rem; }
 #copy-status:not(:empty) { position: sticky; bottom: 0; margin-top: 1rem; padding: 0.75rem 1.5rem; background: var(--wall); font-weight: 600; }

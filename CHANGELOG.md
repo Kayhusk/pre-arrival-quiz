@@ -18,7 +18,7 @@ This release came from my own walkthrough of 0.2.0 as a guest, at the front desk
 - **Front desk** has its own access code (`DESK_ACCESS_CODE`), separate from Manager, with **Sign out** and **Add a booking** behind it.
 - Arrivals split into who to contact, **To arrange**, **Good to tell them**, and **Nothing to do**, leaving out rules that do not apply. **I need help with this** always puts a guest on the list. So does a yes to an animal, a car or visitors that no question covered, and a half-right answer about something the guest brings and has to arrange.
 - **To arrange** holds guests who bring a car or an animal and know the rule, until somebody presses **Arranged**. Nobody who arrives today or tomorrow and still needs something stands behind a closed fold.
-- One copied message lists every missed rule that applies, the costliest first, and every house rule on what the guest brings; **Settled** splits into **Arranged** and **Not about this guest**.
+- One copied message lists every missed rule that applies, what has to be arranged first, and every house rule on what the guest brings; **Settled** splits into **Arranged** and **Not about this guest**.
 - The score is off the desk, and sample guests keep arrival days relative to today so the list stays active.
 
 **What managers notice**

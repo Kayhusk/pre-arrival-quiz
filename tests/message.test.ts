@@ -53,7 +53,7 @@ const write = (missed: Told[], page: string, more: Partial<MessageFacts> = {}) =
   } as MessageFacts);
 const lines = (message: string) => message.split("\n").filter((line) => line.startsWith("- "));
 
-test("the message carries everything the guest missed, the costliest first, one line per heading, no sentence twice", () => {
+test("the message carries everything the guest missed: what has to be arranged first, then the costliest, one line per heading, no sentence twice", () => {
   for (const quiz of quizzes) {
     const message = write(
         quiz.questions.map((q) => told(q)),
@@ -68,12 +68,17 @@ test("the message carries everything the guest missed, the costliest first, one 
     );
     const sentences = list.map((line) => line.slice(line.indexOf(": ") + 2));
     assert.equal(new Set(sentences).size, sentences.length);
-    const risks = list.map((line) =>
-      Math.max(...quiz.questions.filter((q) => line.startsWith(`- ${q.condition}:`)).map((q) => riskOf(q, "maybe"))),
-    );
+    const order = list.map((line) => {
+      const under = quiz.questions.filter((q) => line.startsWith(`- ${q.condition}:`)),
+        first = under.some((q) => q.beforeArrival);
+      return {
+        first,
+        risk: Math.max(...under.filter((q) => !first || q.beforeArrival).map((q) => riskOf(q, "maybe"))),
+      };
+    });
     assert.deepEqual(
-      risks,
-      risks.toSorted((x, y) => y - x),
+      order,
+      order.toSorted((x, y) => Number(y.first) - Number(x.first) || y.risk - x.risk),
     );
   }
   // One thing about parking no longer pushes out the smoking fee and the door code.

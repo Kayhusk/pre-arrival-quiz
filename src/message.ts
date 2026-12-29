@@ -36,7 +36,7 @@ export function correction(question: Question, result: QuestionResult, page: str
 }
 const about = (question: Question) => question.condition.replace(/[:.]$/, "");
 
-/** The ready message for a guest who has sent the quiz: every rule they missed that may concern them, the costliest first, one line each. '' if there is nothing to say. */
+/** The ready message for a guest who has sent the quiz: every rule they missed that may concern them, one line each: first what has to be arranged before arrival, then the costliest. '' if there is nothing to say. */
 export function guestMessage({
   hello,
   arriving,
@@ -57,7 +57,7 @@ export function guestMessage({
       : help.length
         ? t("message.help.any")
         : "";
-  const byRisk = missed.toSorted((a, b) => b.risk - a.risk || Number(b.arrange) - Number(a.arrange));
+  const byRisk = missed.toSorted((a, b) => Number(b.arrange) - Number(a.arrange) || b.risk - a.risk);
   if (blank) {
     // Nobody reads eight rules in a message. What every guest has to do stands in full, the rest is a question.
     const plans = [
@@ -109,7 +109,10 @@ export function guestMessage({
   /** What the guest is bringing or expecting, with what the house says about it. */
   function extra() {
     return topics.flatMap(({ id, says, rules: sentences, part }) => {
-      const words = config.topics.find((topic) => topic.id === id)?.words;
+      const topic = config.topics.find((topic) => topic.id === id),
+        words = topic?.words;
+      // Whoever arrives early or late and was asked about it needs no check-out rules on top.
+      if (topic?.stay?.onlyAdds && !unasked.some((missing) => missing.id === id)) return [];
       const open = words ? rulesLeft(page, words, [...said]) : sentences.filter((rule) => !said.has(rule));
       open.forEach((rule) => said.add(rule));
       if (open.length) return [`- ${says}: ${open.join(" ")}`];

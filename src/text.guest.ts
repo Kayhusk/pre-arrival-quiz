@@ -64,7 +64,7 @@ export const guestText = {
   "guest.reply.help": "I need help with this",
   "guest.reply.works.said": "You said this works for you.",
   "guest.reply.works.arrange":
-    "You said this works for you. {desk} can see that. If you still have to book or send something, reply to the message with your link.",
+    "You said this works for you. If you still have to book or send something, reply to the message with your link.",
   "guest.reply.help.said": "{desk} can see that you need help with this.",
   "guest.reply.change": "Change this",
   "guest.done.unasked": "What we didn't ask",
