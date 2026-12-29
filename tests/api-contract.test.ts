@@ -4,6 +4,8 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { Store } from "./store-fixture.ts";
 import { handler } from "../src/http.ts";
+import { config } from "../src/config.ts";
+import { dayInZone } from "../src/dates.ts";
 
 test("API errors name their inputs, and guest questions say whether one or several picks are accepted", async () => {
   const store = new Store();
@@ -13,7 +15,8 @@ test("API errors name their inputs, and guest questions say whether one or sever
   await once(server, "listening");
   const at = server.address();
   assert(at && typeof at !== "string");
-  const base = "http://127.0.0.1:" + at.port;
+  const base = "http://127.0.0.1:" + at.port,
+    today = dayInZone(config.buildings[0].timeZone, new Date());
   try {
     for (const path of ["/api/desk", "/api/manager"]) {
       const missing = await fetch(base + path);
@@ -24,7 +27,7 @@ test("API errors name their inputs, and guest questions say whether one or sever
     const refused = await fetch(base + "/api/arrivals", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ buildingId: "harbor-lofts", guestName: "API example", arrivalDate: "2026-12-30" }),
+      body: JSON.stringify({ buildingId: "harbor-lofts", guestName: "API example", arrivalDate: today }),
     });
     assert.equal(refused.status, 400);
     const problem = await refused.json();
@@ -37,7 +40,7 @@ test("API errors name their inputs, and guest questions say whether one or sever
     const arrival = await store.createArrival({
       buildingId: "harbor-lofts",
       guestName: "API guest",
-      arrivalDate: "2026-12-30",
+      arrivalDate: today,
     });
     const reply = await (await fetch(base + "/api/guest/" + arrival.token)).json();
     const shown = reply.quiz.questions.find((q: { id: string }) => q.id === one.id);
