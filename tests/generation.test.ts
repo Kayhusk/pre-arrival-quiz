@@ -304,7 +304,7 @@ test('manager form and API use the same checked generation path; raw rules stay 
   const x=await setup(),server=createServer(handler(x.store,'http://127.0.0.1:0'));
   server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');const base=`http://127.0.0.1:${address.port}`;
   try {
-    const raw=await fetch(base+new URL(config.buildings[0].rulesUrl).pathname);assert(raw.headers.get('content-type')!.startsWith('text/markdown'));assert.equal(await raw.text(),readRules('harbor-lofts'));
+    const raw=await fetch(base+'/raw-rules/harbor-lofts');assert(raw.headers.get('content-type')!.startsWith('text/markdown'));assert.equal(await raw.text(),readRules('harbor-lofts'));
     const readable=await fetch(base+'/rules/harbor-lofts');assert(readable.headers.get('content-type')!.startsWith('text/html'));
     const manager=await (await fetch(base+'/manager/quizzes?building=harbor-lofts')).text();assert(manager.includes('Write new questions</button>'));assert(!manager.includes('The AI isn&#39;t connected here'));
     const result=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json','idempotency-key':randomUUID()},body:'{}'});assert.equal(result.status,202);const posted=await result.text();
