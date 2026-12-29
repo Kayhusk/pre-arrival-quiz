@@ -1,3 +1,4 @@
+import {recordedQuizzes} from './store-fixture.ts';
 import {randomUUID} from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,7 +6,7 @@ import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 import { Store } from './store-fixture.ts';
 import { handler } from '../src/http.ts';
-import { recordedQuizzes } from '../src/quizzes.ts';
+
 import { protectedHandler } from '../src/hosted.ts';
 import { seedDemo } from '../src/demo.ts';
 import {config,checkedSettings} from '../src/config.ts';
@@ -74,7 +75,7 @@ test('desk code protects bookings and the desk, while guest and rules pages stay
   const instance = await app('test-code-local-only');
   try {
     for (const path of ['/','/style.css','/api/health','/rules/pine-court']) assert.equal((await fetch(instance.base+path)).status,200);
-    for (const path of ['/desk','/api/desk','/buildings/pine-court']) {
+    for (const path of ['/desk','/api/desk?buildingId=harbor-lofts','/buildings/pine-court']) {
       const refused = await fetch(instance.base+path); assert.equal(refused.status,401); assert(!refused.headers.has('www-authenticate'));
       const allowed = await fetch(instance.base+path,{headers:{authorization:'Basic '+Buffer.from('demo:test-code-local-only').toString('base64')}});
       assert.equal(allowed.status,200,path);

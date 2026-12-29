@@ -1,3 +1,4 @@
+import {readRules} from './store-fixture.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -6,7 +7,7 @@ import { Store } from './store-fixture.ts';
 import type { Quiz } from '../src/model.ts';
 import { resultPage, h } from '../src/views.ts';
 import { deskPage, managerPage } from '../src/staff.ts';
-import { readRules } from '../src/rules.ts';
+
 import { config } from '../src/config.ts';
 import { dayInZone } from '../src/dates.ts';
 

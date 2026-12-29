@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {Store} from '../src/store.ts';
+import {LiveStore as Store} from './store-fixture.ts';
 import {GenerationStore,type Draft} from '../src/generation-store.ts';
 import {startGeneration,promoteGeneration} from '../src/generation-jobs.ts';
 import type {QuizGeneration} from '../src/generation.ts';

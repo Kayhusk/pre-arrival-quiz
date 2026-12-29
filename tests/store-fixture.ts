@@ -1,12 +1,25 @@
 import {Store as RuntimeStore} from '../src/store.ts';
-import {recordedQuizzes} from '../src/quizzes.ts';
+import {recordedQuizzes as authoredQuizzes,checkedRecordings as runtimeRecordings} from '../src/quizzes.ts';
+import {readRules as ownerRules} from '../src/rules.ts';
+import {readFileSync} from 'node:fs';
+import {config} from '../src/config.ts';
+import type {Database} from '../src/database.ts';
+import type {Quiz} from '../src/model.ts';
 import type {QuizProvider} from '../src/quizzes.ts';
 import type {ChoiceReply} from '../src/ai-clients.ts';
 import type {Candidate} from '../src/generation-request.ts';
 import type {Question} from '../src/model.ts';
 // These named cases test stable scoring/navigation traps, independently of new model fixtures.
+const saved=JSON.parse(readFileSync('fixtures/recorded-live-0.2.0.json','utf8')) as Quiz[];
+export const readRules=(id:string)=>saved.find(q=>q.buildingId===id)?.rulesText??ownerRules(id);
+export const recordedQuizzes=(reader=readRules)=>authoredQuizzes(reader);
+export const checkedRecordings=(reader=readRules)=>runtimeRecordings(reader);
 export class Store extends RuntimeStore {
+  constructor(database:string|Database='memory://',source=readRules,now=()=>new Date()){super(database,source,now);}
   override async init(provider:QuizProvider={loadCheckedQuizzes:async()=>recordedQuizzes()},options={migrations:true}) {return super.init(provider,options);}
+}
+export class LiveStore extends Store {
+  override async init(provider:QuizProvider={loadCheckedQuizzes:async()=>checkedRecordings()},options={migrations:true}) {return super.init(provider,options);}
 }
 
 /** Stored questions the way the writer would hand them in. The recorded ones name a topic only where an earlier version needed it. */

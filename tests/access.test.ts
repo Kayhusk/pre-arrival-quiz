@@ -93,13 +93,13 @@ test('hosted deep links use an empty one-field door, then resume by GET, with no
     assert.equal((await app.get('/manager',{headers:{cookie:switched}})).status,200);
     assert.equal((await app.get('/api/manager',{headers:basic(sample)})).status,401);
     assert.equal((await app.get('/api/desk',{headers:basic(manager)})).status,401);
-    assert.equal((await app.get('/api/desk',{headers:basic(sample)})).status,200);
+    assert.equal((await app.get('/api/desk?buildingId=harbor-lofts',{headers:basic(sample)})).status,200);
     assert.equal((await app.get('/sign-out',post({},'https://outside.example'))).status,403);
     const out=await app.get('/sign-out',post({}));assert.equal(out.status,303);assert.match(out.headers.get('set-cookie')!,/Max-Age=0/);
     for (const path of ['/api/arrivals','/api/buildings/pine-court/quizzes','/manager/remove','/desk/actions']) {
       assert.equal((await app.get(path,{method:'POST',headers:{origin},body:'{}'})).status,401);
     }
-    const api = await app.get('/api/manager',{headers:basic(manager)});
+    const api = await app.get('/api/manager?buildingId=harbor-lofts',{headers:basic(manager)});
     assert.equal(api.status,200);
     assert(!api.headers.has('set-cookie'));
     assert.equal((await app.get(guest)).status,200);

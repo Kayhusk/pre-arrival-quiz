@@ -10,31 +10,53 @@
     "name": "Sam Rivera",
     "oldName": "Demo Tom Baker",
     "days": 1,
+    "stay": {
+      "pets": "no",
+      "parking": "yes",
+      "check-in": "no",
+      "visitors": "no"
+    },
     "changes": {
       "car": "wrong",
-      "key": "unsure",
-      "gym": "wrong"
+      "key": "unsure"
     }
   },
   {
     "buildingId": "harbor-lofts",
     "name": "Mia Grant",
     "days": 2,
+    "stay": {
+      "pets": "yes",
+      "parking": "no",
+      "check-in": "no",
+      "visitors": "no"
+    },
     "changes": {
-      "animal": "wrong",
-      "quiet": "partial"
+      "animal": "wrong"
     },
     "state": "sent"
   },
   {
     "buildingId": "harbor-lofts",
     "name": "Paul Shaw",
-    "days": 2
+    "days": 2,
+    "stay": {
+      "pets": "no",
+      "parking": "no",
+      "check-in": "no",
+      "visitors": "no"
+    }
   },
   {
     "buildingId": "pine-court",
     "name": "Nora Field",
     "days": 0,
+    "stay": {
+      "pets": "no",
+      "parking": "more",
+      "check-in": "yes",
+      "visitors": "no"
+    },
     "changes": {
       "key": "wrong",
       "car": "wrong",
@@ -44,15 +66,27 @@
   {
     "buildingId": "pine-court",
     "name": "Ben Ortiz",
-    "days": 1
+    "days": 1,
+    "stay": {
+      "pets": "no",
+      "parking": "yes",
+      "check-in": "no",
+      "visitors": "no"
+    }
   },
   {
     "buildingId": "pine-court",
     "name": "Lena Moss",
     "days": 1,
+    "stay": {
+      "pets": "no",
+      "parking": "no",
+      "check-in": "no",
+      "visitors": "yes"
+    },
     "changes": {
       "quiet": "wrong",
-      "pool": "partial"
+      "visitors": "wrong"
     }
   },
   {
@@ -65,6 +99,12 @@
     "buildingId": "pine-court",
     "name": "Grace Lin",
     "days": 2,
+    "stay": {
+      "pets": "yes",
+      "parking": "no",
+      "check-in": "no",
+      "visitors": "no"
+    },
     "changes": {
       "animal": "wrong",
       "key": "unsure"

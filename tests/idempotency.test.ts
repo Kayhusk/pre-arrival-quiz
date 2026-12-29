@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Store} from '../src/store.ts';
+import {LiveStore as Store} from './store-fixture.ts';
 import {idempotent,requestId} from '../src/idempotency.ts';
 
 test('a concurrent repeated write returns the first result, bound to role, address and body',async()=>{

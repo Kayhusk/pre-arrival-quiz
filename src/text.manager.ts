@@ -3,11 +3,11 @@ export const managerText = {
   'mgr.title': 'Most missed rules at {building}',
   'mgr.taken': '{t} of {a} guests answered the questions', 'mgr.taken.one': '1 of 1 guest answered the questions',
   'mgr.sample': 'Includes 1 sample guest.', 'mgr.samples': 'Includes {n} sample guests.',
-  'mgr.current.count': 'Only answers since the last rule change count here ({n}).',
+  'mgr.older.one': '1 answer is left out because the rule changed.',
+  'mgr.older': '{n} answers are left out because the rules changed.',
   'mgr.few': 'Wait until {n} guests have answered before you change a house rule.',
   'mgr.empty': 'Nobody has answered yet.',
   'mgr.changed': 'The house rules have changed, and nobody has answered since. The list starts again with the next guest.',
-  'mgr.unavailable': "We can't load the house rules right now, so there's no list. No answers are lost. Please try again later.",
   'mgr.write': 'Write new questions with AI',
 
   // After the share: "40% missed it (2 of 5 guests)".

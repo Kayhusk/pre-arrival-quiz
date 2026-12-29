@@ -4,7 +4,7 @@ import type { Store } from './store.ts';
 import type { DeskRow, Issue } from './model.ts';
 import { deskPage } from './desk-view.ts';
 import { once, onceIfAsked } from './once.ts';
-import { json, html, redirect, revision, formBody, objectBody } from './http-common.ts';
+import { json, html, redirect, revision, formBody, objectBody, apiBuilding } from './http-common.ts';
 
 export async function deskRoutes(req: IncomingMessage, res: ServerResponse, url: URL, store: Store, origin = url.origin): Promise<boolean> {
   const method = req.method === 'HEAD' ? 'GET' : req.method;
@@ -34,7 +34,7 @@ const rowOut = ({ arrival, attempt, state, issues, unasked, help, stay, blank, m
 });
 export async function deskApi(req: IncomingMessage, res: ServerResponse, url: URL, store: Store, _origin = ''): Promise<boolean> {
   const method = req.method === 'HEAD' ? 'GET' : req.method;
-  if (method === 'GET' && url.pathname === '/api/desk') { json(res, { arrivals: (await store.desk(url.searchParams.get('buildingId') ?? config.buildings[0].id)).map(rowOut) }); return true; }
+  if (method === 'GET' && url.pathname === '/api/desk') { json(res, { arrivals: (await store.desk(apiBuilding(url))).map(rowOut) }); return true; }
   const match = /^\/api\/desk\/([^/]+)\/actions$/.exec(url.pathname);
   if (method !== 'POST' || !match) return false;
   const data = await objectBody(req);

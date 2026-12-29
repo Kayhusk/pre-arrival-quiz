@@ -2,8 +2,8 @@ import { AppError, config, getBuilding } from './config.ts';
 import { ruleEvidence, onPage, inReadingOrder } from './evidence.ts';
 import { correction, guestMessage } from './message.ts';
 import { wholeRules } from './whole-rule.ts';
-import { appliesTo, isYes, notAsked, topicsOf } from './stay.ts';
-import { rulesAbout } from './rules-page.ts';
+import { appliesTo, isYes, notAsked, stayQuestions, topicsOf } from './stay.ts';
+import { partAbout, rulesAbout } from './rules-page.ts';
 import { isHalf, isMissed, placeOf, riskOf } from './triage.ts';
 import { arrivalDay, dayInZone } from './dates.ts';
 import { demoArrival } from './demo-date.ts';
@@ -17,7 +17,7 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
   const building = getBuilding(buildingId), { topics } = config;
   // A house without a checked quiz still has guests.
   const currentQuiz = await this.currentQuiz(buildingId).catch(error => { if (error instanceof AppError && error.code === 'quiz_unavailable') return null; throw error; });
-  const currentRules = await this.rules(buildingId), stands = onPage(currentRules.text);
+  const currentRules = await this.rules(buildingId), stands = onPage(currentRules.text), named = stayQuestions(topics, currentRules.text);
   const quizPaused = currentQuiz?.rulesHash !== currentRules.hash;
   const rows = (await this.db.query<DeskRecord>(deskQuery, [buildingId])).rows;
   // Many guests, few quizzes: each version is fetched once.
@@ -43,7 +43,9 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
     const order = quiz ? inReadingOrder(quiz, issues.map(i => i.question)) : [];
     issues.sort((a, b) => order.indexOf(a.question) - order.indexOf(b.question));
     // Nobody has asked this guest about it, so nobody knows whether it can be done: the desk hears of it before arrival, also from somebody who says that it works.
-    const unasked = quiz ? notAsked(stay, quiz.questions, topics).map(({ id, says }) => ({ id, says, rules: rulesAbout(currentRules.text, topics.find(topic => topic.id === id)?.words ?? [id]), works: said[id] === 'works' })).filter(topic => topic.rules.length) : [];
+    // Where only a heading names the topic, `rules` is empty and `part` is its address on the rules page.
+    const unasked = quiz ? notAsked(stay, quiz.questions, topics).flatMap(({ id, says }) => { const words = named.find(topic => topic.id === id)?.words;
+      return words ? [{ id, says, rules: rulesAbout(currentRules.text, words), part: partAbout(currentRules.text, words), works: said[id] === 'works' }] : []; }) : [];
     const has = (place: Issue['place']['place']) => issues.some(i => i.place.place === place);
     const state = !attempt?.submittedAt ? 'none' : help.length || unasked.length || has('contact') ? 'contact' : has('tell') ? 'tell' : has('quiet') ? 'quiet' : 'ok';
     const blank = !!attempt?.result && attempt.result.questions.every(q => q.leftOpen);

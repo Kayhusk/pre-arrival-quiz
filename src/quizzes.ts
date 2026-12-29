@@ -3,6 +3,7 @@ import { chooseCandidates } from './selection.ts';
 import { config, quizSettings } from './config.ts';
 import type { Quiz, Question } from './model.ts';
 import { readRules, sourceHash } from './rules.ts';
+import {t} from './text.ts';
 export { sourceHash } from './rules.ts';
 
 export const normalizeQuote = (text: string) => text.replace(/\*\*/g, '').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
@@ -67,5 +68,5 @@ export const recordedProvider: QuizProvider = { async loadCheckedQuizzes() { ret
 
 export function guestQuiz(quiz: Quiz) {
   return { id: quiz.id, buildingId: quiz.buildingId, provenance: quiz.provenance, recordedAt: quiz.recordedAt,
-    questions: quiz.questions.map(({ id, prompt, options }) => ({ id, prompt, options: options.map(({ id, text }) => ({ id, text })) })) };
+    questions: quiz.questions.map(({ id, prompt, options, pick }) => ({ id, prompt, pick:pick??'several', instruction:t(pick==='one'?'guest.q.one':'guest.q.several'), options: options.map(({ id, text }) => ({ id, text })) })) };
 }

@@ -1,3 +1,8 @@
+import {readRules} from './store-fixture.ts';
+import {readFileSync} from 'node:fs';
+import type {Quiz} from '../src/model.ts';
+import {Store as RuntimeStore} from '../src/store.ts';
+import {installSamples} from '../src/demo.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from './store-fixture.ts';
@@ -7,7 +12,7 @@ import { config, getBuilding } from '../src/config.ts';
 import { topicsOf } from '../src/stay.ts';
 import { h, resultPage } from '../src/views.ts';
 import type { StayAnswer } from '../src/stay.ts';
-import { readRules } from '../src/rules.ts';
+
 
 const today = dayInZone(getBuilding('harbor-lofts').timeZone);
 type Trip = Record<string, StayAnswer>;
@@ -82,6 +87,11 @@ test('a clear yes to something no question was about reaches the desk by itself,
     assert(works.state === 'contact' && !works.message.includes(rule) && works.message.includes('you told us this works for you'), works.message);
     await store.reply(ana.token, attempt.id, 'visitors', 'help'); assert.equal((await row('Ana')).message.split(rule).length, 2);
     await store.mark(ana.id, attempt.id, 'arranged', '', (await row('Ana')).actions.revision); assert((await row('Ana')).actions.settledAt);
+    // Somebody asks for help with one thing and nobody asked about the other: what they asked for stands first.
+    for (const [name, topic, order] of [['Help parking', 'parking', ['Parking', 'Visitors']], ['Help visitors', 'visitors', ['Visitors', 'Parking']]] as const) {
+      const both = await guest(store, name, 1, ['parking'], [], { parking: 'yes', visitors: 'yes' }); await store.reply(both.token, (await store.latest(both.id))!.id, topic, 'help');
+      const card = cardOf(deskPage('harbor-lofts', [await row(name)], at), name); assert(card.indexOf(`${order[0]}</h4>`) > 0 && card.indexOf(`${order[0]}</h4>`) < card.indexOf(`${order[1]}</h4>`), name);
+    }
     // Sent without one answer, but with the yes: the message says that too.
     const blank = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'Blank', arrivalDate: addDays(today, 1) }), open = await store.start(blank.token), saved = await store.saveStay(blank.token, open.id, 0, { visitors: 'yes' });
     await store.submit(blank.token, open.id, saved.revision, true); assert((await row('Blank')).message.includes(rule) && cardOf(deskPage('harbor-lofts', [await row('Blank')], at), 'Blank').includes('Visitors</h4>'));
@@ -237,4 +247,27 @@ test('equal numbers on the manager page: the wrong belief comes before the gap',
 test('the year appears as soon as it is not the current one', () => {
   assert.equal(shortDay('2026-12-31', '2026-12-29'), 'Thu, Dec 31');
   assert.equal(shortDay('2027-01-01', '2026-12-29'), 'Fri, Jan 1, 2027');
+});
+
+test('two wrong beliefs under one topic never repeat a rule: the second one shows only what is new', async () => {
+  // The recorded sets with the rules they were written from, whatever the rules files say today.
+  const recorded = JSON.parse(readFileSync('fixtures/checked-live.json', 'utf8')) as Quiz[], store = new RuntimeStore('memory://', id => recorded.find(q => q.buildingId === id)!.rulesText); await store.init({ loadCheckedQuizzes: async () => recorded });
+  try {
+    await installSamples(store); const rows = [...await store.desk('harbor-lofts'), ...await store.desk('pine-court')];
+    for (const row of rows) for (const topic of cardOf(deskPage(row.arrival.buildingId, [row], at), row.arrival.guestName).split('<h4>').slice(1)) {
+      const says = topic.split('</ul>')[0].match(/<blockquote class="says">.*?<\/blockquote>/g) ?? []; assert.equal(new Set(says).size, says.length, row.arrival.guestName);
+    }
+  } finally { await store.close(); }
+});
+
+test('a yes the rules page answers only under a heading reaches the desk with the way to that heading', async () => {
+  const store = new Store(); await store.init();
+  try {
+    await guest(store, 'Ana', 1, [], [], { visitors: 'yes' }); const row = async (page: string) => { store.source = () => page; return (await store.desk('harbor-lofts'))[0]; };
+    const headed = await row('# House rules\n\n## Quiet\n\nQuiet from 10 PM.\n\n## Visitors\n\nUntil 10 PM, please.\n'), card = cardOf(deskPage('harbor-lofts', [headed], at), 'Ana');
+    assert(headed.state === 'contact' && headed.message.includes('- Expecting visitors: please read what the house rules say about it: /rules/harbor-lofts#part-3'), headed.message);
+    assert(card.includes('We didn&#39;t ask them about this') && card.includes('href="/rules/harbor-lofts?from=desk#part-3"') && card.includes(`${at}/rules/harbor-lofts#part-3`));
+    // A page that no longer says anything about visitors leaves nothing to arrange.
+    assert.deepEqual((await row('# House rules\n\n## Quiet\n\nQuiet from 10 PM.\n')).unasked, []);
+  } finally { await store.close(); }
 });

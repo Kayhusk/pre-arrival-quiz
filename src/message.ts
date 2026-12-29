@@ -35,7 +35,7 @@ export function guestMessage({ hello, arriving, past, rules, missed, unasked, he
 
   /** What the guest is bringing or expecting, with what the house says about it. */
   function extra() {
-    return unasked.map(({ says, rules, works }) => { rules.forEach(rule => said.add(rule)); return `- ${says}: ${works ? t('message.works') : rules.join(' ')}`; });
+    return unasked.map(({ says, rules: sentences, part, works }) => { sentences.forEach(rule => said.add(rule)); return `- ${says}: ${works ? t('message.works') : sentences.join(' ') || `${t('message.unasked')} ${rules}${part && `#${part}`}`}`; });
   }
   /** One line per heading, no sentence twice. */
   function lines(told: Told[]) {

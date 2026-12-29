@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { config, getBuilding } from './config.ts';
 import { dayInZone, addDays } from './dates.ts';
 import { subjectFor } from './subjects.ts';
+import type { StayAnswer } from './stay.ts';
 import type { Store } from './store.ts';
 
-type Demo = {buildingId:string;name:string;oldName?:string;days:number;notTaken?:boolean;changes?:Record<string,'wrong'|'partial'|'unsure'>;state?:'sent'|'arranged'};
+type Demo = {buildingId:string;name:string;oldName?:string;days:number;notTaken?:boolean;stay?:Record<string,StayAnswer>;changes?:Record<string,'wrong'|'partial'|'unsure'>;state?:'sent'|'arranged'};
 const guests: Demo[] = JSON.parse(readFileSync('fixtures/demo-guests.json','utf8'));
 
 /** The desk can install only these fixtures. The script never receives an answer key or a guest link. */
@@ -60,7 +61,7 @@ export async function installSamples(store:Store) {
     const arrival=await store.createArrival({buildingId:guest.buildingId,guestName:guest.name,arrivalDate},undefined,guest.days);
     created++;
     if(guest.notTaken) continue;
-    const attempt=await store.start(arrival.token), quiz=await store.quiz(attempt.quizId);
+    const started=await store.start(arrival.token), attempt=guest.stay?await store.saveStay(arrival.token,started.id,started.revision,guest.stay):started, quiz=await store.quiz(attempt.quizId);
     const answers=Object.fromEntries(quiz.questions.map(q=>{
       const change=guest.changes?.[q.id]??guest.changes?.[subjectFor(q)];
       const wrong=q.options.find(o=>!q.correctOptionIds.includes(o.id))!;

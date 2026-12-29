@@ -1,3 +1,4 @@
+import {recordedQuizzes, readRules} from './store-fixture.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -13,8 +14,6 @@ import type {AskAgain} from '../src/learning.ts';
 import {missedRules,sharedBelief} from '../src/learning.ts';
 import {RuleSource} from '../src/rule-source.ts';
 import {chooseCandidates} from '../src/selection.ts';
-import {recordedQuizzes} from '../src/quizzes.ts';
-import {readRules} from '../src/rules.ts';
 import {config} from '../src/config.ts';
 import {handler} from '../src/http.ts';
 import {enableLive} from '../src/live.ts';
@@ -45,7 +44,7 @@ async function setup() {
     async quoted(_quote,_question,option) {return verdict(right.has(option)?'supports':'contradicts',relationKinds);},
     async about() {return verdict('arrange',aboutKinds);}};
   store.rulesReader=id=>source.recent(id);
-  store.generation=new QuizGeneration(new GenerationStore(store.db,now),source,clients,now,id=>store.manager(id));
+  store.generation=new QuizGeneration(new GenerationStore(store.db,now),source,clients,now,id=>store.manager(id,{includeDemo:false}));
   /** `wrong` of `all` guests pick the same wrong option about parking. */
   const guests=async(wrong:number,all:number,pick=0,rule=parking.ruleId)=>{for(let i=0;i<all;i++) {
     const a=await store.createArrival({buildingId:house,guestName:`Zebulon ${i}`,arrivalDate:'2026-12-30'}),s=await store.start(a.token),quiz=await store.quiz(s.quizId);
@@ -189,7 +188,7 @@ test('eight places protect the stay, lock and car before a learned rule without 
 });
 
 // From a run with the real writer, 29 Dec 2026: the old question had two right answers, height and booking. Guests believed they could park first and pay later.
-const live=(JSON.parse(readFileSync('fixtures/checked-live.json','utf8')) as Quiz[]).find(q=>q.buildingId===house)!,old=live.questions.find(q=>q.ruleId==='garage-booking')!;
+const live=(JSON.parse(readFileSync('fixtures/recorded-live-0.2.0.json','utf8')) as Quiz[]).find(q=>q.buildingId===house)!,old=live.questions.find(q=>q.ruleId==='garage-booking')!;
 const belief='You park first and pay $18 per night at check-out';
 const ask=(rule:string,question:string,sentences:string[],options:[string,string,boolean?][]):Candidate=>({rule,section:'Parking',applies:'If you are coming by car',everyone:false,topics:['parking'],pick:'several',consequences:['money'],sentences,question,options:options.map(([text,quote,right=false])=>({text,quote,right}))});
 const van=ask('garage-booking',"You're driving a van that is 2.2 m (about 7 ft 3 in) tall. What about the building's garage?",['Vehicles taller than **2.0 m** do not fit in the garage.'],[
@@ -220,7 +219,7 @@ test('a question about another part of the rule does not count as asked again: w
         async quoted(_quote,question,option) {return verdict(truth(question,option),relationKinds);},
         async about() {return verdict('arrange',aboutKinds);}};
       store.rulesReader=id=>source.recent(id);
-      const generation=new QuizGeneration(new GenerationStore(store.db,store.now),source,clients,store.now,id=>store.manager(id));
+      const generation=new QuizGeneration(new GenerationStore(store.db,store.now),source,clients,store.now,id=>store.manager(id,{includeDemo:false}));
       for(let i=0;i<12;i++) {const a=await store.createArrival({buildingId:house,guestName:'Guest',arrivalDate:'2026-12-30'}),s=await store.start(a.token);
         const saved=await store.save(a.token,s.id,0,Object.fromEntries(live.questions.map(q=>[q.id,{unsure:false,optionIds:q===old&&i<11?[q.options.find(o=>o.text===belief)!.id]:q.correctOptionIds}])));await store.submit(a.token,s.id,saved.revision);}
       const result=await generation.make(house);assert.equal(result.status,'active');

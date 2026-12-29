@@ -11,7 +11,7 @@ export async function openDatabase(purpose: 'app' | 'migration' = 'app'): Promis
     return { db: new PostgresDatabase(connectionString), kind: 'postgres' };
   }
   if (process.env.VERCEL || (purpose === 'migration' && process.env.DATABASE_URL)) throw new Error(`Missing ${purpose === 'migration' ? 'DATABASE_URL_UNPOOLED' : 'DATABASE_URL'}. Hosted mode requires PostgreSQL; no disk fallback.`);
-  const dataDir = process.env.DATA_DIR ?? config.dataDir;
+  const dataDir = process.env.DATA_DIR || config.dataDir;
   await mkdir(dataDir, { recursive: true });
   return { db: new PGlite(dataDir), kind: 'pglite' };
 }

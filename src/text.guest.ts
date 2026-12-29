@@ -57,5 +57,6 @@ export const guestText = {
   'message.help.more': 'Please also read this before you come.', 'message.help.more.past': 'Please also read this.',
   'message.blank': 'The questions came back without answers, so please read the house rules before you come:', 'message.blank.past': 'The questions came back without answers, so please read the house rules:',
   'message.plans': 'Is one of these true for you? Then just reply here:', 'message.blank.ask': "Is there anything you'd like to ask or arrange first? Just reply here.", 'message.blank.ask.past': "Is there anything you'd like to ask? Just reply here.",
+  'message.unasked': 'please read what the house rules say about it:',
   'message.all': "We couldn't ask about everything. Here are all the house rules:",
 } as const;

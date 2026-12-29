@@ -1,3 +1,4 @@
+import {recordedQuizzes, readRules} from './store-fixture.ts';
 import {test} from 'node:test';
 import {ruleNames} from '../src/generation-names.ts';
 import type {CheckedCandidate} from '../src/generation-types.ts';
@@ -7,8 +8,8 @@ import {PGlite} from '@electric-sql/pglite';
 import {knownRules,matchRules,rulesForWriter,rulesFromQuizzes,saveRules} from '../src/rule-registry.ts';
 import type {KnownRule} from '../src/rule-registry.ts';
 import {sameRule} from '../src/rule-identity.ts';
-import {recordedQuizzes} from '../src/quizzes.ts';
-import {readRules} from '../src/rules.ts';
+
+
 import type {Question} from '../src/model.ts';
 
 const page=readRules('harbor-lofts');

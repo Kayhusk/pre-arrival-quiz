@@ -6,6 +6,7 @@ import * as views from './views.ts';
 import * as staff from './staff.ts';
 
 import {json, html} from './http-common.ts';
+import {t} from './text.ts';
 import {apiRoutes} from './http-api.ts';
 import {homeRoutes} from './http-home.ts';
 import {guestRoutes} from './http-guest.ts';
@@ -36,7 +37,7 @@ export function handler(store: Store, origin: string) {
       throw new AppError(404, 'not_found', 'That page or API route is not available.');
     } catch (error) {
       const status = error instanceof AppError ? error.status : 500;
-      const message = error instanceof AppError ? error.message : 'This page cannot load right now. Please try again.';
+      const message = error instanceof AppError ? path.startsWith('/api/')&&error.code==='request_id_required'?t('api.requestId',{method:req.method??'POST',path}):error.message : 'This page cannot load right now. Please try again.';
       if (!(error instanceof AppError)) console.error('request_failed', error instanceof Error ? error.name : 'unknown');
       if (path.startsWith('/api/')) json(res, { error: error instanceof AppError ? error.code : 'internal_error', message }, status);
       else html(res, views.lostPage(error, path), status);

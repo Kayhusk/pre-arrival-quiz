@@ -39,9 +39,14 @@ function resume(url: URL, form: URLSearchParams) {
 export function protectedHandler(load:()=>Promise<Store>, origin:string, codes:Codes, options:{local?:boolean}={}) {
   const open = options.local === true && localOpen(origin,codes);
   return async (req: IncomingMessage, res: ServerResponse) => {
+    const listener=req.socket.localAddress+':'+req.socket.localPort;
+    if(options.local===true&&req.socket.localAddress==='127.0.0.1'&&origin==='http://'+listener&&req.headersDistinct.host?.length===1&&req.headers.host==='localhost:'+req.socket.localPort) {
+      const path=req.url??'/';
+      if(!['GET','HEAD'].includes(req.method??'')||!path.startsWith('/')||path.startsWith('//')||/[\\\r\n\t]/.test(path)) {res.writeHead(421);res.end();return;}
+      res.writeHead(308,{'Location':origin+path,'Cache-Control':'no-store'});res.end();return;
+    }
     // Only startup settings can grant open access. Host can only narrow it.
     if (open) {
-      const listener = req.socket.localAddress + ':' + req.socket.localPort;
       if (origin !== 'http://' + listener || req.headersDistinct.host?.length !== 1 || req.headers.host !== listener) {
         res.writeHead(421); res.end(); return;
       }

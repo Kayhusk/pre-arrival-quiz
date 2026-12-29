@@ -1,3 +1,4 @@
+import {readRules} from './store-fixture.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -5,7 +6,8 @@ import { createServer } from 'node:http';
 import { Store } from './store-fixture.ts';
 import { managerPage } from '../src/staff.ts';
 import { handler } from '../src/http.ts';
-import { readRules, sourceHash } from '../src/rules.ts';
+import {sourceHash} from '../src/rules.ts';
+import {recordedProvider} from '../src/quizzes.ts';
 import type { Quiz } from '../src/model.ts';
 
 const building = 'pine-court';
@@ -29,45 +31,103 @@ async function guest(store: Store, changes: Record<string,string[] | 'unsure'>) 
   await store.submit(token, saved.id, saved.revision, true);
 }
 
-test('only current rules rank, even before a new quiz exists, and earlier misses stay beside matching rules', async () => {
+test('all eight saved Pine Court questions survive the kitchen edit and a failed refresh', async () => {
+  let rules=readRules(building);
+  const store=new Store('memory://',()=>{ if(!rules) throw Error('offline'); return rules; },now);
+  await store.init(recordedProvider);
+  try {
+    const quiz=await store.currentQuiz(building);
+    const misses=Object.fromEntries(quiz.questions.map(q=>[q.id,'unsure' as const]));
+    await guest(store,misses);
+    const original=await store.manager(building);
+    assert.equal(original.rules.reduce((n,r)=>n+r.questions.length,0),8);
+    rules=rules.replace('full kitchen','complete kitchen');
+    assert.deepEqual((await store.manager(building)).rules,original.rules);
+    rules='';
+    assert.deepEqual((await store.manager(building)).rules,original.rules);
+  } finally { await store.close(); }
+});
+
+test('unrelated edits and an outage preserve the ranking but never feed the writer', async () => {
+  let rules = readRules(building);
+  const store = new Store('memory://', () => { if (!rules) throw Error('offline'); return rules; }, now);
+  await store.init();
+  const server = createServer(handler(store,'http://127.0.0.1:0'));
+  server.listen(0,'127.0.0.1'); await once(server,'listening');
+  try {
+    const addr=server.address(); assert(addr && typeof addr !== 'string');
+    const url='http://127.0.0.1:'+addr.port;
+    await guest(store, {pool:['a']});
+    await guest(store, {pool:['a']});
+    const original = await store.manager(building);
+    rules = rules.replace('full kitchen','complete kitchen');
+    const edited = await store.manager(building);
+    assert.notEqual(edited.rulesHash, original.rulesHash);
+    assert.equal(edited.firstAttempts, 2);
+    assert.deepEqual(edited.rules, original.rules);
+    assert.deepEqual((await store.manager(building,{includeDemo:false})).rules, []);
+    rules = '';
+    const cached = await (await fetch(url+'/api/manager?buildingId='+building)).json();
+    assert.equal(cached.rulesAvailable,false);
+    assert.equal(cached.rulesReadAt,now().toISOString());
+    assert.deepEqual(cached.rules,JSON.parse(JSON.stringify(original.rules)));
+    const page = await (await fetch(url+'/manager?building='+building)).text();
+    assert.match(page,/These are from Tue, Dec 29, 12:00 PM/);
+    assert.match(page,/2 of 2 guests answered/);
+    assert.match(page,/open until 10:00 PM/);
+    assert.doesNotMatch(page,/no list|Nobody has answered/);
+    rules = readRules(building);
+    assert.doesNotMatch(await (await fetch(url+'/manager?building='+building)).text(),/These are from/);
+  } finally { server.closeAllConnections(); server.close(); await store.close(); }
+});
+
+test('changed option evidence retires only those answers, even when the saved page is used', async () => {
   let rules = readRules(building);
   const store = new Store('memory://', () => { if (!rules) throw Error('offline'); return rules; }, now);
   await store.init();
   try {
-    await guest(store, {pool: ['a']});
-    await guest(store, {pool: ['a']});
-    rules += '\nUpdated house rules.';
-    const empty = await store.manager(building);
-    assert.equal(empty.firstAttempts, 0);
-    assert.deepEqual(empty.rules, []);
-    assert.match(managerPage(building, empty), /The house rules have changed, and nobody has answered since/);
-    await changeQuiz(store, quiz => { quiz.rulesText = rules; quiz.rulesHash = sourceHash(rules); });
-    await guest(store, {deposit: ['a']});
+    await guest(store, {pool:['a']});
+    await guest(store, {pool:['a']});
+    rules = rules.replace('8:00 AM to 8:00 PM','8:00 AM to 7:00 PM');
+    const changed = await store.manager(building);
+    assert.equal(changed.firstAttempts,2);
+    assert.equal(changed.earlierAttempts,0);
+    assert.equal(changed.earlierAnswers,2);
+    assert(!changed.rules.some(r=>r.ruleId==='pool-access'));
+    assert.match(managerPage(building,changed),/2 answers/);
+    await changeQuiz(store, quiz => {
+      quiz.rulesText = rules; quiz.rulesHash = sourceHash(rules);
+      const option=quiz.questions.find(q=>q.id==='pool')!.options[0];
+      option.quote=option.quote.replace('8:00 AM to 8:00 PM','8:00 AM to 7:00 PM');
+    });
+    await guest(store, {deposit:['a']});
     const report = await store.manager(building);
-    assert.equal(report.firstAttempts, 1);
-    assert.equal(report.earlierAttempts, 2);
-    assert.equal(report.rules[0].ruleId, 'damage-policy');
-    const pool = report.rules.find(r => r.ruleId === 'pool-access')!;
-    assert.deepEqual([pool.didntKnow, pool.shown], [0,1]);
-    assert.deepEqual(pool.before, {didntKnow: 2, shown: 2});
-    const page = managerPage(building, report);
-    assert.match(page, /Before the house rules changed, 2 of 2/);
-    assert.match(page, /Everyone got these right[\s\S]+open until 10:00 PM/);
+    assert.equal(report.firstAttempts,3);
+    assert.equal(report.rules.find(r=>r.ruleId==='damage-policy')!.shown,3);
+    const pool = report.rules.find(r=>r.ruleId==='pool-access')!;
+    assert.deepEqual([pool.didntKnow,pool.shown],[0,1]);
+    assert.deepEqual(pool.before,{didntKnow:2,shown:2});
+    assert.match(managerPage(building,report),/Before the house rules changed, 2 of 2/);
+    assert.equal((await store.manager(building,{includeDemo:false})).firstAttempts,1);
     rules = '';
-    const unavailable = await store.manager(building);
-    assert.deepEqual(unavailable.rules, []);
-    assert.match(managerPage(building, unavailable), /can&#39;t load the house rules right now/);
+    assert.deepEqual((await store.manager(building)).rules,report.rules);
+    assert.deepEqual((await store.manager(building,{includeDemo:false})).rules,[]);
+    rules = 'All previous rules have been withdrawn.';
+    const gone=await store.manager(building);
+    assert.deepEqual([gone.firstAttempts,gone.earlierAttempts,gone.rules],[0,3,[]]);
+    assert.match(managerPage(building,gone),/The house rules have changed/);
   } finally { await store.close(); }
 });
 
 test('two questions about one rule still count the guest once, and the quote follows the wrong choice', async () => {
-  const store = new Store('memory://', readRules, now);
+  let rules = readRules(building);
+  const store = new Store('memory://', () => rules, now);
   await store.init();
   try {
     await changeQuiz(store, quiz => {
       const pool = quiz.questions.find(q => q.id === 'pool')!;
       quiz.questions = [
-        { ...pool, id: 'pool-days', prompt: 'Which days can you swim?' },
+        { ...pool, id: 'pool-days', prompt: 'Which days can you swim?', contextQuotes: ['No glass near the pool.'] },
         ...quiz.questions.filter(q => q.id !== 'deposit')
       ];
     });
@@ -79,6 +139,11 @@ test('two questions about one rule still count the guest once, and the quote fol
     assert.equal(pool.prompt, "What's true about the pool?");
     assert.equal(pool.mostCommonWrongPick, "It's open until 10:00 PM");
     assert.equal(pool.mostCommonWrongQuote, 'The pool is open **8:00 AM to 8:00 PM**.');
+    rules=rules.replace('No glass near the pool.', '');
+    const partial=await store.manager(building);
+    const one=partial.rules.find(r=>r.ruleId==='pool-access')!;
+    assert.deepEqual([one.shown,one.wrong,one.questions.length,one.before],[1,1,1,null]);
+    assert.match(managerPage(building,partial),/1 answer is left out/);
   } finally { await store.close(); }
 });
 

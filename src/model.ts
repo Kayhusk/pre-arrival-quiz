@@ -14,7 +14,7 @@ export type Issue = { question: Question; result: QuestionResult; gone: string[]
 /** `changed`: the page differs from the one this guest's questions were made from. `unreadSince`: the page can't be read, everything stands as on the page from `readAt`. */
 export type RulesNote = { changed: boolean; unreadSince: string | null; readAt: string | null };
 /** A topic the guest said yes to and no question was about: what the house says on it. */
-export type Unasked = { id: string; says: string; rules: string[]; works: boolean };
+export type Unasked = { id: string; says: string; rules: string[]; /** Its address on the rules page. */ part: string; works: boolean };
 export type DeskRow = { arrival: Arrival; attempt: Attempt | null; quiz: Quiz | null; state: 'contact' | 'tell' | 'quiet' | 'ok' | 'none'; issues: Issue[];unasked:Unasked[];help:string[];stay:string[];blank:boolean; actions: ActionState; message: string; rules: RulesNote; quizPaused: boolean };
 /** Not answered: never seen, or passed with Next. */
 export const isOpen = (attempt: Attempt, questionId: string) => attempt.answers[questionId]?.leftOpen ?? true;

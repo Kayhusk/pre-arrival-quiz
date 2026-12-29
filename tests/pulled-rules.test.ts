@@ -1,3 +1,4 @@
+import {recordedQuizzes, readRules} from './store-fixture.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Store,aboutKinds,asWritten,relationKinds,verdict,visitorsAndParties,wordingKinds} from './store-fixture.ts';
@@ -6,9 +7,9 @@ import type {Candidate} from '../src/generation-request.ts';
 import {toQuestion} from '../src/generation-question.ts';
 import {QuizGeneration} from '../src/generation.ts';
 import {pulledRules,takenOut} from '../src/pulled-rules.ts';
-import {recordedQuizzes} from '../src/quizzes.ts';
+
 import {RuleSource} from '../src/rule-source.ts';
-import {readRules} from '../src/rules.ts';
+
 import {logTo} from '../src/run-log.ts';
 import {withdraw} from '../src/withdraw.ts';
 

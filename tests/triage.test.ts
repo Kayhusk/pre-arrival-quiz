@@ -1,3 +1,4 @@
+import {checkedRecordings as checkedQuizzes} from './store-fixture.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { placeOf } from '../src/triage.ts';
@@ -6,7 +7,7 @@ import { appliesTo, notAsked, stayQuestions, topicsOf } from '../src/stay.ts';
 import type { Stay, StayAnswer, Topic } from '../src/stay.ts';
 import type { Question } from '../src/model.ts';
 import { config } from '../src/config.ts';
-import { checkedRecordings as checkedQuizzes } from '../src/quizzes.ts';
+
 
 const topics: Topic[] = [
   { id: 'parking', name: 'Parking', words: ['parking', 'garage', 'cars?'], stay: { ask: 'Are you, or is a visitor of yours, coming by car?', says: 'Coming by car', more: { one: 'One car', more: 'More than one', says: 'Coming with more than one car' } } },

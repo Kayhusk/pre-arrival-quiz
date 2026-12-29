@@ -1,5 +1,12 @@
 import type {IncomingMessage, ServerResponse} from 'node:http';
-import {AppError, config} from './config.ts';
+import {AppError, config, getBuilding} from './config.ts';
+import {t} from './text.ts';
+
+export function apiBuilding(url:URL) {
+  const id=url.searchParams.get('buildingId');
+  if(!id) throw new AppError(400,'building_id_required',t('api.buildingId'));
+  return getBuilding(id).id;
+}
 
 export function json(res: ServerResponse, data: unknown, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); }
 export function html(res: ServerResponse, data: string, status = 200) { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(data); }

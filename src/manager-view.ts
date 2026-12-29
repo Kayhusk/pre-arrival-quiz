@@ -6,9 +6,10 @@ import {wholeRules} from './whole-rule.ts';
 import type {Quiz} from './model.ts';
 import type {Store} from './store.ts';
 import {enough, oftenMissed} from './learning.ts';
-import {rule, clock, staffPage} from './staff-common.ts';
+import {readAt} from './dates.ts';
+import {rule, staffPage} from './staff-common.ts';
 export function managerPage(buildingId: string, report: Awaited<ReturnType<Store['manager']>>, now = new Date(), current: Quiz | null = null) {
-  const b = getBuilding(buildingId), when = clock(b.timeZone, now), few = report.firstAttempts < config.smallSampleSize;
+  const b = getBuilding(buildingId), few = report.firstAttempts < config.smallSampleSize;
   const rules = report.rules.filter(r => r.didntKnow), known = report.rules.filter(r => !r.didntKnow);
   type Row = typeof rules[number];
   /** One thin bar per rule: believed something wrong, didn't know, and the rest of the guests who were asked. The list below it says the same in words. */
@@ -67,11 +68,13 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
   }).join('');
   const learnedPart = learnedLines && `<section class="todo"><h2>${h(t('questions.again'))}</h2>${learnedLines}</section>`;
   const taken = report.firstAttempts + report.earlierAttempts;
-  const summary = !report.rulesAvailable ? t('mgr.unavailable') : !taken ? t('mgr.empty')
+  const saved = !report.rulesAvailable && report.rulesReadAt
+    ? `<p class="notice">${h(t('rules.unread',{date:readAt(report.rulesReadAt,b.timeZone)}))}</p>` : '';
+  const summary = !taken ? t('mgr.empty')
     : !report.firstAttempts ? t('mgr.changed') : t(report.totalArrivals === 1 ? 'mgr.taken.one' : 'mgr.taken', { t: taken, a: report.totalArrivals });
   return staffPage(b.id, 'manager', t('mgr.title', { building: b.name }), summary,
-    `${report.demoCount?`<p class="quiet hint">${h(t(report.demoCount===1?'mgr.sample':'mgr.samples',{n:report.demoCount}))}</p>`:''}
-    ${report.earlierAttempts && report.firstAttempts?`<p class="hint">${h(t('mgr.current.count',{n:report.firstAttempts}))}</p>`:''}
+    `${saved}${report.demoCount?`<p class="quiet hint">${h(t(report.demoCount===1?'mgr.sample':'mgr.samples',{n:report.demoCount}))}</p>`:''}
+    ${report.earlierAnswers?`<p class="hint">${h(t(report.earlierAnswers===1?'mgr.older.one':'mgr.older',{n:report.earlierAnswers}))}</p>`:''}
     ${report.firstAttempts?advice:''}
     <p class="hint"><a href="/manager/quizzes?building=${encodeURIComponent(b.id)}">${h(t('mgr.write'))}</a></p>
     ${rules.length ? `<section class="missed"><ul>${rules.map(row).join('')}</ul></section>` : ''}

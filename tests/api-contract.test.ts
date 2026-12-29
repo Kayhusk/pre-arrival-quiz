@@ -1,0 +1,27 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {Store} from './store-fixture.ts';
+import {handler} from '../src/http.ts';
+
+test('API errors name their inputs, and guest questions say whether one or several picks are accepted',async()=>{
+  const store=new Store();await store.init();
+  const server=createServer(handler(store,'http://127.0.0.1:0'));server.listen(0,'127.0.0.1');await once(server,'listening');
+  const at=server.address();assert(at&&typeof at!=='string');const base='http://127.0.0.1:'+at.port;
+  try {
+    for(const path of ['/api/desk','/api/manager']) {
+      const missing=await fetch(base+path);assert.equal(missing.status,400);assert.match((await missing.json()).message,/buildingId/);
+      assert.equal((await fetch(base+path+'?buildingId=does-not-exist')).status,404);
+    }
+    const refused=await fetch(base+'/api/arrivals',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({buildingId:'harbor-lofts',guestName:'API example',arrivalDate:'2026-12-30'})});
+    assert.equal(refused.status,400);const problem=await refused.json();assert.match(problem.message,/Idempotency-Key/);assert.match(problem.message,/POST \/api\/arrivals/);
+    const quiz=await store.currentQuiz('harbor-lofts'),one=quiz.questions.find(q=>q.correctOptionIds.length===1)!;one.pick='one';
+    await store.db.query('UPDATE quiz_versions SET definition=$2 WHERE id=$1',[quiz.id,JSON.stringify(quiz)]);
+    const arrival=await store.createArrival({buildingId:'harbor-lofts',guestName:'API guest',arrivalDate:'2026-12-30'});
+    const reply=await (await fetch(base+'/api/guest/'+arrival.token)).json();
+    const shown=reply.quiz.questions.find((q:{id:string})=>q.id===one.id);
+    assert.equal(shown.pick,'one');assert.equal(shown.instruction,'Pick one.');
+    for(const q of reply.quiz.questions) {assert(q.instruction.startsWith('Pick '));assert(!Object.hasOwn(q,'correctOptionIds'));}
+  } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await store.close();}
+});

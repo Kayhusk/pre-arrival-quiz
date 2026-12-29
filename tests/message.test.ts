@@ -1,3 +1,4 @@
+import {recordedQuizzes} from './store-fixture.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -5,7 +6,7 @@ import { guestMessage } from '../src/message.ts';
 import type { MessageFacts, Told } from '../src/message.ts';
 import { riskOf } from '../src/triage.ts';
 import type { Quiz, Question } from '../src/model.ts';
-import { recordedQuizzes } from '../src/quizzes.ts';
+
 import { generationPanel } from '../src/generation-view.ts';
 import { home, registration } from '../src/views.ts';
 import { createServer } from 'node:http';
@@ -16,7 +17,7 @@ import { handler } from '../src/http.ts';
 import { config } from '../src/config.ts';
 import type { GenerationRun } from '../src/generation-store.ts';
 
-const quizzes = [...JSON.parse(readFileSync('fixtures/checked-live.json', 'utf8')) as Quiz[], ...recordedQuizzes()];
+const quizzes = [...JSON.parse(readFileSync('fixtures/recorded-live-0.2.0.json', 'utf8')) as Quiz[], ...recordedQuizzes()];
 const told = (question: Question, more: Partial<Told> = {}): Told => ({ question, risk: riskOf(question, 'maybe'), arrange: question.beforeArrival, works: false, result: { questionId: question.id, ruleId: question.ruleId, score: 0, missedOptionIds: question.correctOptionIds, wrongOptionIds: [], unsure: true, leftOpen: false }, ...more });
 const write = (missed: Told[], page: string, more: Partial<MessageFacts> = {}) => guestMessage({ hello: 'Hi Ana, this is the front desk.', arriving: 'tomorrow, Wed, Dec 30', past: false, rules: '/rules/x', missed, unasked: [], help: [], tell: false, blank: false, page, stands: () => true, ...more } as MessageFacts);
 const lines = (message: string) => message.split('\n').filter(line => line.startsWith('- '));

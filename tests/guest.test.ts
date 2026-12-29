@@ -1,19 +1,20 @@
+import {recordedQuizzes, readRules} from './store-fixture.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Arrival, Attempt, Quiz } from '../src/model.ts';
 import type { Stay, StayAnswer } from '../src/stay.ts';
 import type { Reply } from '../src/triage.ts';
-import { recordedQuizzes, normalizeQuote } from '../src/quizzes.ts';
+import {normalizeQuote} from '../src/quizzes.ts';
 import { scoreQuiz } from '../src/scoring.ts';
 import { h, questionPage, resultPage, rulesPage, start } from '../src/views.ts';
 import { partAbout, partsNotTold, rulesAbout } from '../src/rules-page.ts';
-import { readRules } from '../src/rules.ts';
+
 import { inReadingOrder, ruleEvidence } from '../src/evidence.ts';
 import { wholeRule } from '../src/whole-rule.ts';
 import { config, getBuilding } from '../src/config.ts';
 
-const live = (JSON.parse(readFileSync('fixtures/checked-live.json', 'utf8')) as Quiz[]).find(q => q.buildingId === 'harbor-lofts')!;
+const live = (JSON.parse(readFileSync('fixtures/recorded-live-0.2.0.json', 'utf8')) as Quiz[]).find(q => q.buildingId === 'harbor-lofts')!;
 const now = new Date('2026-12-29T17:00:00Z');
 const dana = (quiz: Quiz): Arrival => ({ id: 'demo', buildingId: quiz.buildingId, guestName: 'Dana <test>', arrivalDate: '2026-12-30', token: 'example' });
 const say = (answers: Record<string, StayAnswer>): Stay => Object.fromEntries(Object.entries(answers).map(([id, answer]) => [id, { ask: '', says: answer === 'more' ? config.topics.find(t => t.id === id)!.stay!.more!.says : config.topics.find(t => t.id === id)!.stay!.says, answer }]));

@@ -1,12 +1,13 @@
+import {recordedQuizzes, readRules} from './store-fixture.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { config, checkedSettings, quizSettings } from '../src/config.ts';
 import { chooseCandidates } from '../src/selection.ts';
-import { recordedQuizzes } from '../src/quizzes.ts';
+
 import { scoreQuiz } from '../src/scoring.ts';
 import { hostedOrigins, requestOrigin } from '../src/origins.ts';
 import { retryingApplication } from '../src/retry.ts';
-import { readRules } from '../src/rules.ts';
+
 
 test('candidate selection covers present required topics and chooses costly rules ahead of extras', () => {
   const base = recordedQuizzes()[0].questions[0];

@@ -1,7 +1,8 @@
+import {recordedQuizzes} from './store-fixture.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { questionScore, scoreQuiz, normalizeAnswer } from '../src/scoring.ts';
-import { recordedQuizzes, guestQuiz, normalizeQuote, validateQuiz } from '../src/quizzes.ts';
+import {guestQuiz, normalizeQuote, validateQuiz} from '../src/quizzes.ts';
 import type { Answer } from '../src/model.ts';
 
 test('all 16 pick combinations for every recorded question match an independent score table', () => {

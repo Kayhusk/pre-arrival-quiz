@@ -1,3 +1,5 @@
+import {readRules as ownerRules} from '../src/rules.ts';
+import {recordedQuizzes, readRules} from './store-fixture.ts';
 import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,8 +10,7 @@ import {checkCandidate,headingOf,provenTopics} from '../src/generation-validatio
 import {publicGenerationRun} from '../src/generation-public.ts';
 import {QuizGeneration,candidateProblems,wantedProbability} from '../src/generation.ts';
 import {RuleSource,fetchMarkdown} from '../src/rule-source.ts';
-import {recordedQuizzes,guestQuiz,normalizeQuote} from '../src/quizzes.ts';
-import {readRules} from '../src/rules.ts';
+import {guestQuiz, normalizeQuote} from '../src/quizzes.ts';
 import {config} from '../src/config.ts';
 import {sdkClients} from '../src/ai-clients.ts';
 import type {AiClients,Usage} from '../src/ai-clients.ts';
@@ -108,8 +109,8 @@ test('bundled relative rules never make a self-request to a protected deployment
     building.rulesUrl='/raw-rules/harbor-lofts';
     const source=new RuleSource(x.store.db,'https://deployment.invalid',{now:clock});
     source.fetcher=async()=>{selfRequests++;return new Response('Sign in',{status:401});};
-    const result=await new QuizGeneration(x.jobs,source,x.clients,clock).make('harbor-lofts');
-    assert.equal(result.status,'active');assert.equal(selfRequests,0);
+    const result=await source.refresh('harbor-lofts');
+    assert.equal(result.text,ownerRules('harbor-lofts'));assert.equal(selfRequests,0);
   } finally {building.rulesUrl=before;await x.store.close();}
 });
 
@@ -304,7 +305,7 @@ test('manager form and API use the same checked generation path; raw rules stay 
   const x=await setup(),server=createServer(handler(x.store,'http://127.0.0.1:0'));
   server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');const base=`http://127.0.0.1:${address.port}`;
   try {
-    const raw=await fetch(base+'/raw-rules/harbor-lofts');assert(raw.headers.get('content-type')!.startsWith('text/markdown'));assert.equal(await raw.text(),readRules('harbor-lofts'));
+    const raw=await fetch(base+'/raw-rules/harbor-lofts');assert(raw.headers.get('content-type')!.startsWith('text/markdown'));assert.equal(await raw.text(),ownerRules('harbor-lofts'));
     const readable=await fetch(base+'/rules/harbor-lofts');assert(readable.headers.get('content-type')!.startsWith('text/html'));
     const manager=await (await fetch(base+'/manager/quizzes?building=harbor-lofts')).text();assert(manager.includes('Write new questions</button>'));assert(!manager.includes('The AI isn&#39;t connected here'));
     const result=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json','idempotency-key':randomUUID()},body:'{}'});assert.equal(result.status,202);const posted=await result.text();

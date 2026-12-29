@@ -1,7 +1,8 @@
+import {recordedQuizzes} from './store-fixture.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {assignRuleIds} from '../src/rule-identity.ts';
-import {recordedQuizzes} from '../src/quizzes.ts';
+
 import type {Question} from '../src/model.ts';
 
 const page='Alpha rule. Beta rule. Gamma rule.';

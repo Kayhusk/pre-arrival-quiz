@@ -19,7 +19,7 @@ export const questionsText = {
   'questions.wait': 'Wait until {n} guests have answered these before you write more.',
 
   // While the AI writes, and afterwards.
-  'questions.running': 'The AI started writing at {time}. It takes about a minute, and you can leave this page. {keep}',
+  'questions.running': 'The AI started writing at {time}. This can take two minutes, and you can leave this page. {keep}',
   'questions.step.rules': 'Reading the house rules', 'questions.step.write': 'Writing the questions', 'questions.step.check': 'Checking the questions', 'questions.step.done': 'Done',
   'questions.ready': 'The new questions are ready. Guests who start now get them.',
   'questions.keep': 'Guests keep the current questions.', 'questions.keep.none': 'Guests get the house rules until there are questions.',
