@@ -1,0 +1,11 @@
+[
+  {"buildingId":"harbor-lofts","name":"Demo Iris Cole","days":0,"notTaken":true},
+  {"buildingId":"harbor-lofts","name":"Demo Tom Baker","days":1,"changes":{"parking":"wrong","early-check-in":"unsure","gym":"wrong"}},
+  {"buildingId":"harbor-lofts","name":"Demo Mia Grant","days":2,"changes":{"animals":"wrong","noise":"partial"},"state":"sent"},
+  {"buildingId":"harbor-lofts","name":"Demo Paul Shaw","days":2},
+  {"buildingId":"pine-court","name":"Demo Nora Field","days":0,"changes":{"arrival":"wrong","second-car":"wrong","smoking":"wrong"}},
+  {"buildingId":"pine-court","name":"Demo Ben Ortiz","days":1},
+  {"buildingId":"pine-court","name":"Demo Lena Moss","days":1,"changes":{"quiet":"wrong","pool":"partial"}},
+  {"buildingId":"pine-court","name":"Demo Omar Reed","days":1,"notTaken":true},
+  {"buildingId":"pine-court","name":"Demo Grace Lin","days":2,"changes":{"dogs":"wrong","late-check-out":"unsure"},"state":"settled"}
+]

@@ -11,7 +11,8 @@
   "guestNameLimit": 80,
   "smallSampleSize": 10,
   "arrivalWindowDays": 14,
-  "recordedRevision": 3,
+  "recordedRevision": 4,
+  "demoTimeoutMs": 10000,
   "selection": {
     "requiredTopics": ["parking", "noise", "check-in", "deposits"],
     "costlyConsequences": ["money", "towing", "losing-stay", "lockout"]
@@ -83,7 +84,7 @@
       "name": "Harbor Lofts",
       "desk": "the front desk",
       "deskContact": "",
-      "contactLine": "Use the front desk number in your welcome message.",
+      "contactLine": "Their number is in your welcome message.",
       "arrivalNote": "The door code goes out either way.",
       "rulesUrl": "/rules/harbor-lofts",
       "art": "harbor.svg",
@@ -96,7 +97,7 @@
       "name": "Pine Court Residences",
       "desk": "the concierge",
       "deskContact": "",
-      "contactLine": "Ask the concierge, on site from 7:00 AM to 11:00 PM.",
+      "contactLine": "They're on site from 7:00 AM to 11:00 PM.",
       "arrivalNote": "The concierge meets them at check-in either way.",
       "rulesUrl": "/rules/pine-court",
       "art": "street.svg",

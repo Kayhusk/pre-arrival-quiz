@@ -5,6 +5,7 @@ export type Settings = {
   bodyLimitBytes: number; guestNameLimit: number; smallSampleSize: number; arrivalWindowDays: number;
   recordedRevision: number; flagShare: number; soonDays: number; subjects: Record<string,string[]>; buildings: Building[];
   postgres: { maxConnections: number; connectionTimeoutMs: number; idleTimeoutMs: number };
+  demoTimeoutMs: number;
   selection: { requiredTopics: string[]; costlyConsequences: string[] };
 };
 export type Building = { id: string; name: string; desk: string; deskContact: string; timeZone: string; rulesFile: string; intro: string; contactLine: string; arrivalNote: string; rulesUrl: string; art: string };
@@ -14,6 +15,7 @@ export function checkedSettings(input: unknown): Settings {
   for (const key of ['port','maxPoints','weightRatio','minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','flagShare','soonDays'] as const) if (!Number.isFinite(value[key]) || value[key] <= 0) throw new Error(`Invalid settings: ${key}`);
   if (value.minQuestions > value.maxQuestions || value.maxCorrectOptions >= 4 || value.port < 1024 || value.port > 65535 || !Number.isInteger(value.port) || value.flagShare > 1) throw new Error('Invalid settings bounds.');
   for (const key of ['minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','soonDays'] as const) if (!Number.isSafeInteger(value[key])) throw new Error(`Invalid integer setting: ${key}`);
+  if(!Number.isSafeInteger(value.demoTimeoutMs)||value.demoTimeoutMs<=0) throw new Error('Invalid demo timeout.');
   if (!value.selection || ['requiredTopics','costlyConsequences'].some(key=>!Array.isArray(value.selection[key as keyof typeof value.selection]) || value.selection[key as keyof typeof value.selection].some(v=>typeof v!=='string'||!v))) throw new Error('Invalid candidate selection settings.');
   if (typeof value.host !== 'string' || typeof value.dataDir !== 'string' || !value.dataDir || !value.subjects || typeof value.subjects !== 'object') throw new Error('Invalid runtime settings.');
   if (!Array.isArray(value.buildings) || !value.buildings.length || new Set(value.buildings.map(b => b.id)).size !== value.buildings.length) throw new Error('Buildings must have unique IDs.');
@@ -26,6 +28,7 @@ export function checkedSettings(input: unknown): Settings {
     if (!/^[a-z0-9-]+$/.test(b.id) || !/^[a-z0-9-]+\.md$/.test(b.rulesFile)) throw new Error('Invalid building or rules filename.');
     for (const key of ['name','desk','deskContact','timeZone','intro','contactLine','arrivalNote','rulesUrl','art'] as const) if (typeof b[key] !== 'string') throw new Error(`Invalid building setting: ${key}`);
     if (!b.name || !b.desk || !b.rulesUrl) throw new Error('Building name, desk and rules URL are required.');
+    if (b.deskContact && !/^(tel:[+0-9 ().-]+|mailto:[^\s@]+@[^\s@]+)$/.test(b.deskContact)) throw new Error('Desk contact must be a phone or email link.');
     new Intl.DateTimeFormat('en', { timeZone: b.timeZone });
   }
   return value;

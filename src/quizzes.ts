@@ -1,13 +1,13 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chooseCandidates } from './selection.ts';
 import { config, quizSettings } from './config.ts';
 import type { Quiz, Question } from './model.ts';
+import { readRules, sourceHash } from './rules.ts';
+export { sourceHash } from './rules.ts';
 
 export const normalizeQuote = (text: string) => text.replace(/\*\*/g, '').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
-export const sourceHash = (text: string) => createHash('sha256').update(text).digest('hex');
 type RecordedQuestion = Omit<Question, 'options' | 'correctOptionIds'> & { options: string[]; correct: number[]; optionQuotes: string[] };
-const recorded = JSON.parse(readFileSync('fixtures/recorded.json', 'utf8')) as { recordedAt: string; provenance: string; quizzes: Record<string, RecordedQuestion[]> };
+const recorded = JSON.parse(readFileSync('fixtures/recorded.json', 'utf8')) as { recordedAt: string; provenance: string; rulesHashes: Record<string,string>; quizzes: Record<string, RecordedQuestion[]> };
 
 export function validateQuiz(quiz: Quiz): void {
   if (quiz.questions.length < config.minQuestions || quiz.questions.length > config.maxQuestions) throw new Error('A quiz needs 5 to 8 questions.');
@@ -24,10 +24,12 @@ export function validateQuiz(quiz: Quiz): void {
   if (quiz.weights.length !== quiz.questions.length || quiz.weights.some(w => !Number.isFinite(w) || w <= 0)) throw new Error('Invalid weights.');
 }
 
-export function recordedQuizzes(): Quiz[] {
-  return config.buildings.filter(building => recorded.quizzes[building.id]).map(building => {
-    const rulesText = readFileSync(`rules/${building.rulesFile}`, 'utf8');
+export function recordedQuizzes(readSource = readRules): Quiz[] {
+  return config.buildings.filter(building => recorded.quizzes[building.id]).flatMap(building => {
+    try {
+    const rulesText = readSource(building.id);
     const rulesHash = sourceHash(rulesText);
+    if (rulesHash !== recorded.rulesHashes[building.id]) throw new Error('Recorded questions require the exact checked source.');
     const candidates = recorded.quizzes[building.id].map(({ options, correct, optionQuotes, ...q }) => {
       if (optionQuotes?.length !== 4) throw new Error(`Four option quotes required: ${q.id}`);
       return { ...q, options: options.map((text, i) => ({ id: String.fromCharCode(97 + i), text, quote: optionQuotes[i] })), correctOptionIds: correct.map(i => String.fromCharCode(97 + i)) };
@@ -38,7 +40,11 @@ export function recordedQuizzes(): Quiz[] {
     const definitionHash = sourceHash(JSON.stringify({ rulesHash, questions, weights, settings:settingsSnapshot }));
     const quiz: Quiz = { id: `${building.id}-recorded-${config.recordedRevision}-${definitionHash.slice(0, 12)}`, buildingId: building.id, rulesHash, rulesText, recordedAt: recorded.recordedAt, provenance: recorded.provenance, questions, weights, settingsSnapshot, recordedRevision:config.recordedRevision };
     validateQuiz(quiz);
-    return quiz;
+    return [quiz];
+    } catch {
+      console.error('recorded_quiz_unavailable',building.id);
+      return [];
+    }
   });
 }
 

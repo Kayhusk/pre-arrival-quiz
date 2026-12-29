@@ -7,7 +7,7 @@ export function normalizeAnswer(question: Question, input: unknown): Answer {
   if (!Array.isArray(raw.optionIds) || raw.optionIds.some(id => typeof id !== 'string') || typeof raw.unsure !== 'boolean') throw new AppError(400, 'invalid_answer', 'Use a list of option IDs and a boolean unsure flag.');
   const ids = raw.optionIds as string[];
   if (new Set(ids).size !== ids.length || ids.some(id => !question.options.some(option => option.id === id))) throw new AppError(400, 'invalid_option', 'Those options do not belong to this question.');
-  return { optionIds: raw.unsure ? [] : ids.slice().sort(), unsure: raw.unsure, leftOpen: !raw.unsure && ids.length === 0 };
+  return { optionIds: ids.slice().sort(), unsure: raw.unsure, leftOpen: !raw.unsure && ids.length === 0 };
 }
 
 export function questionScore(question: Question, answer: Answer, maxPoints = config.maxPoints): number {
@@ -24,8 +24,8 @@ export function scoreQuiz(quiz: Quiz, answers: Answers): Score {
   const questions = quiz.questions.map(question => {
     const answer = answers[question.id] ?? { optionIds: [], unsure: false, leftOpen: true };
     return { questionId: question.id, ruleId: question.ruleId, score: questionScore(question, answer, Number(quiz.settingsSnapshot?.maxPoints ?? config.maxPoints)),
-      missedOptionIds: question.correctOptionIds.filter(id => !answer.optionIds.includes(id)),
-      wrongOptionIds: answer.optionIds.filter(id => !question.correctOptionIds.includes(id)), unsure: answer.unsure, leftOpen: answer.leftOpen };
+      missedOptionIds: question.correctOptionIds.filter(id => answer.unsure || !answer.optionIds.includes(id)),
+      wrongOptionIds: answer.unsure ? [] : answer.optionIds.filter(id => !question.correctOptionIds.includes(id)), unsure: answer.unsure, leftOpen: answer.leftOpen };
   });
   const weightTotal = quiz.weights.reduce((a, b) => a + b, 0);
   const weightedTotal = questions.reduce((sum, q, i) => sum + q.score * quiz.weights[i], 0);

@@ -40,10 +40,12 @@ export function handler(store: Store, origin: string) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
-    const url = new URL(req.url ?? '/', origin);
-    const path = url.pathname;
+    let path = req.url ?? '/';
     const method = req.method;
     try {
+      if (!path.startsWith('/') || path.startsWith('//')) throw new AppError(400,'invalid_path','Use a path in this app.');
+      const url = new URL(path, origin);
+      path = url.pathname;
       if (method !== 'GET' && req.headers.origin && req.headers.origin !== origin) throw new AppError(403, 'origin_rejected', 'Use this app to send your answers.');
       if (method === 'GET' && ['/style.css', '/staff.css', '/app.js', '/icon.svg', '/subjects.svg', '/harbor.svg', '/street.svg', '/fonts/dm-sans.woff2', '/fonts/source-serif-4-normal.woff2', '/fonts/source-serif-4-italic.woff2'].includes(path)) {
         const contents = await readFile(`public${path}`);
@@ -59,7 +61,7 @@ export function handler(store: Store, origin: string) {
       let match = /^\/api\/guest\/([^/]+)$/.exec(path);
       if (method === 'GET' && match) {
         const arrival = await store.arrival(match[1]); const attempt = await store.latest(arrival.id);
-        const quiz = attempt ? await store.quiz(attempt.quizId) : await store.currentQuiz(arrival.buildingId);
+        const quiz = attempt ? await store.quiz(attempt.quizId) : await store.availableQuiz(arrival.buildingId);
         json(res, { arrival, attempt, quiz: attempt?.submittedAt ? quiz : guestQuiz(quiz) }); return;
       }
       match = /^\/api\/guest\/([^/]+)\/attempts$/.exec(path);
@@ -79,12 +81,18 @@ export function handler(store: Store, origin: string) {
       if (method === 'GET' && path === '/api/desk') { json(res, { arrivals: await store.desk(url.searchParams.get('buildingId') ?? config.buildings[0].id) }); return; }
       if (method === 'GET' && path === '/api/manager') { json(res, await store.manager(url.searchParams.get('buildingId') ?? config.buildings[0].id)); return; }
       match = /^\/api\/desk\/([^/]+)\/actions$/.exec(path);
-      if (method === 'POST' && match) { const data = await objectBody(req); await store.mark(match[1], data.attemptId as string|null, String(data.action ?? ''), String(data.initials ?? '')); json(res, { saved: true }); return; }
+      if (method === 'POST' && match) { const data = await objectBody(req); await store.mark(match[1], data.attemptId as string|null, String(data.action ?? ''), String(data.initials ?? ''),revision(data.revision)); json(res, { saved: true }); return; }
       if (method === 'GET' && path === '/') { html(res, views.home()); return; }
       match = /^\/buildings\/([^/]+)$/.exec(path);
       if (method === 'GET' && match) { html(res, views.registration(match[1])); return; }
       match = /^\/rules\/([^/]+)$/.exec(path);
-      if (method === 'GET' && match) { const b = getBuilding(match[1]); res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(await readFile(`rules/${b.rulesFile}`, 'utf8')); return; }
+      if (method === 'GET' && match) {
+        const b = getBuilding(match[1]), rules=await store.rules(b.id);
+        let back=`/buildings/${b.id}`;
+        const token=url.searchParams.get('guest');
+        if(token) { const arrival=await store.arrival(token); if(arrival.buildingId===b.id) back=`/guest/${arrival.token}`; }
+        html(res,views.rulesPage(b.id,rules.text,back,rules.cached?rules.recordedAt:null)); return;
+      }
       if (method === 'POST' && path === '/arrivals') {
         const data = await formBody(req);
         const arrival = await store.createArrival({ buildingId: data.get('buildingId') ?? '', guestName: data.get('guestName') ?? '', arrivalDate: data.get('arrivalDate') ?? '' });
@@ -100,7 +108,7 @@ export function handler(store: Store, origin: string) {
         if (method === 'GET' && !match[2]) {
           const attempt = await store.latest(arrival.id);
           if (attempt?.submittedAt) { redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}`); return; }
-          html(res, views.start(arrival, await store.currentQuiz(arrival.buildingId), attempt)); return;
+          html(res, views.start(arrival, attempt?await store.quiz(attempt.quizId):await store.availableQuiz(arrival.buildingId), attempt)); return;
         }
       }
       match = /^\/guest\/([^/]+)\/attempts\/([^/]+)(\/(answer|submit))?$/.exec(path);
@@ -109,7 +117,7 @@ export function handler(store: Store, origin: string) {
         let attempt = await store.attempt(token, id); const quiz = await store.quiz(attempt.quizId);
         const base = `/guest/${token}/attempts/${id}`;
         if (method === 'GET' && !match[3]) {
-          if (attempt.submittedAt) html(res, views.resultPage(arrival, attempt, quiz, await store.currentQuiz(arrival.buildingId)));
+          if (attempt.submittedAt) { const rules=await store.rules(arrival.buildingId); html(res, views.resultPage(arrival, attempt, quiz, {rulesHash:rules.cached?'unavailable':rules.hash})); }
           else {
             const q = url.searchParams.has('q') ? Number(url.searchParams.get('q')) : Math.max(0, quiz.questions.findIndex(q => !attempt.answers[q.id]));
             if (!Number.isSafeInteger(q) || q < 0 || q >= quiz.questions.length) throw new AppError(400, 'invalid_question', 'Choose a question in this quiz.');
@@ -119,7 +127,10 @@ export function handler(store: Store, origin: string) {
         }
         if (method === 'POST' && match[3]) {
           const data = await formBody(req);
-          if (attempt.submittedAt) { redirect(res, base); return; }
+          if (attempt.submittedAt) {
+            const when=new Intl.DateTimeFormat('en-US',{timeZone:getBuilding(arrival.buildingId).timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(attempt.submittedAt));
+            html(res,views.errorPage(`These answers were already sent on ${when}, building time. Changes on this older page were not saved.`,base),409); return;
+          }
           let go = 'send', index = 0;
           if (match[4] === 'answer') {
             index = Number(data.get('index')); const questionId = data.get('questionId') ?? '';
@@ -137,7 +148,7 @@ export function handler(store: Store, origin: string) {
       if (method === 'GET' && path === '/manager') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.managerPage(id, await store.manager(id))); return; }
       if (method === 'POST' && path === '/desk/actions') {
         const data = await formBody(req); const buildingId = data.get('buildingId') ?? ''; getBuilding(buildingId);
-        await store.mark(data.get('arrivalId') ?? '', data.get('attemptId') || null, data.get('state') ?? '', data.get('initials') ?? '');
+        await store.mark(data.get('arrivalId') ?? '', data.get('attemptId') || null, data.get('state') ?? '', data.get('initials') ?? '',revision(data.get('revision')));
         redirect(res, `/desk?building=${buildingId}`); return;
       }
       throw new AppError(404, 'not_found', 'That page or API route is not available.');
@@ -146,7 +157,11 @@ export function handler(store: Store, origin: string) {
       const message = error instanceof AppError ? error.message : 'This page cannot load right now. Please try again.';
       if (!(error instanceof AppError)) console.error('request_failed', error instanceof Error ? error.name : 'unknown');
       if (path.startsWith('/api/')) json(res, { error: error instanceof AppError ? error.code : 'internal_error', message }, status);
-      else html(res, views.errorPage(message), status);
+      else {
+        const attemptPath = /^\/guest\/[^/]+\/attempts\/[^/]+/.exec(path)?.[0];
+        const guestPath = /^\/guest\/[^/]+/.exec(path)?.[0];
+        html(res, views.errorPage(message,attemptPath ?? guestPath ?? '/'), status);
+      }
     }
   };
 }

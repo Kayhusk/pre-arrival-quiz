@@ -35,7 +35,7 @@ test('the weighted example is 62/21, not an arithmetic mean or a percentage', ()
 
 test('uncertainty dominates picks, blank is distinct, foreign or duplicate options are rejected', () => {
   const q = recordedQuizzes()[0].questions[0];
-  assert.deepEqual(normalizeAnswer(q, { optionIds: ['a'], unsure: true }), { optionIds: [], unsure: true, leftOpen: false });
+  assert.deepEqual(normalizeAnswer(q, { optionIds: ['a'], unsure: true }), { optionIds: ['a'], unsure: true, leftOpen: false });
   assert.deepEqual(normalizeAnswer(q, { optionIds: [], unsure: false }), { optionIds: [], unsure: false, leftOpen: true });
   assert.throws(() => normalizeAnswer(q, { optionIds: ['f'], unsure: false }));
   assert.throws(() => normalizeAnswer(q, { optionIds: ['a', 'a'], unsure: false }));

@@ -1,17 +1,14 @@
 // Optional comfort. Every page works without this file.
 
-// "I'm not sure" and the four options exclude each other.
+// Unsure suspends the score for these picks; it keeps them for changing your mind.
 const unsure = document.querySelector('input[name="notSure"]');
 const options = [...document.querySelectorAll('input[name="optionIds"]')];
 if (unsure) {
-  unsure.addEventListener("change", () => {
-    if (unsure.checked) options.forEach((option) => (option.checked = false));
+  const reflect = () => options.forEach(option => {
+    option.closest('label').classList.toggle('not-counted', unsure.checked);
   });
-  options.forEach((option) =>
-    option.addEventListener("change", () => {
-      if (option.checked) unsure.checked = false;
-    }),
-  );
+  unsure.addEventListener('change', reflect);
+  reflect();
 }
 
 // The copy buttons only show when there is a script to serve them.
@@ -24,7 +21,7 @@ document.querySelectorAll("[data-copy]").forEach((button) => {
     try {
       await navigator.clipboard.writeText(message.value);
       button.textContent = "Copied";
-      status.textContent = "Copied";
+      status.textContent = "Copied. Send it to the guest, then mark it sent.";
       setTimeout(() => (button.textContent = label), 2500);
     } catch {
       message.closest("details").open = true;

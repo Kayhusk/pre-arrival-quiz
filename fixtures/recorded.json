@@ -1,5 +1,9 @@
 {
   "recordedAt": "2026-12-29",
+  "rulesHashes": {
+    "harbor-lofts": "aa98882b223e1d2ff7d976d4622f5d4c8b0c3f1602c5c7505c2e701a48bca168",
+    "pine-court": "804d2d5dce5b30e8323a711d96c5f432978a62183e8bfbb237d3a194ddc76996"
+  },
   "provenance": "Recorded PoC quiz. Authored and checked against the supplied synthetic rules; no live Claude or Jev call has been made.",
   "quizzes": {
     "harbor-lofts": [
@@ -445,18 +449,15 @@
         "optionQuotes": [
           "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys.",
           "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys.",
-          "If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM.",
+          "the concierge, who is on site from 7:00 AM to 11:00 PM",
           "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
         ],
         "quotes": [
-          "If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM.",
-          "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys."
+          "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys.",
+          "the concierge, who is on site from 7:00 AM to 11:00 PM"
         ],
         "beforeArrival": true,
-        "condition": "If you arrive after 11:00 PM",
-        "contextQuotes": [
-          "Check-in is from **3:00 PM**."
-        ]
+        "condition": "For your arrival"
       }
     ]
   }

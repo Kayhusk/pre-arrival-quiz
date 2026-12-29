@@ -7,7 +7,8 @@ import { recordedProvider, validateQuiz } from './quizzes.ts';
 import type { QuizProvider } from './quizzes.ts';
 import { normalizeAnswer, scoreQuiz } from './scoring.ts';
 import { ruleEvidence, needsCorrection } from './evidence.ts';
-import { arrivalDay, dayInZone } from './dates.ts';
+import { arrivalDay, dayInZone, addDays } from './dates.ts';
+import { readRules, sourceHash } from './rules.ts';
 import type { ActionState, Answers, Arrival, Attempt, DeskRow, Issue, Quiz } from './model.ts';
 
 
@@ -17,7 +18,9 @@ const arrivalColumns = `id, building_id AS "buildingId", guest_name AS "guestNam
 
 export class Store {
   db: Database;
-  constructor(database: string | Database = 'memory://') { this.db = typeof database === 'string' ? new PGlite(database) : database; }
+  source: typeof readRules;
+  now: () => Date;
+  constructor(database: string | Database = 'memory://', source = readRules, now = () => new Date()) { this.db = typeof database === 'string' ? new PGlite(database) : database; this.source=source; this.now=now; }
   async init(provider: QuizProvider = recordedProvider, options = { migrations: true }) {
     if (options.migrations) await migrate(this.db);
     for (const quiz of await provider.loadCheckedQuizzes()) {
@@ -41,16 +44,31 @@ export class Store {
     if (!result.rows[0]) throw new AppError(503, 'quiz_unavailable', 'The questions are not ready yet.');
     return this.quiz(result.rows[0].quiz_id);
   }
+  async rules(buildingId: string) {
+    try { const text=this.source(buildingId); return {text,hash:sourceHash(text),cached:false,recordedAt:null as string|null}; }
+    catch {
+      const quiz=await this.currentQuiz(buildingId);
+      return {text:quiz.rulesText,hash:quiz.rulesHash,cached:true,recordedAt:quiz.recordedAt};
+    }
+  }
+  async availableQuiz(buildingId: string) {
+    const quiz=await this.currentQuiz(buildingId), rules=await this.rules(buildingId);
+    if (rules.cached || rules.hash!==quiz.rulesHash) throw new AppError(503,'rules_changed','These questions are paused while the house rules are checked. You can still read the house rules.');
+    return quiz;
+  }
   async arrival(token: string): Promise<Arrival> {
     const result = await this.db.query<Arrival>(`SELECT ${arrivalColumns} FROM arrivals WHERE token=$1`, [token]);
     if (!result.rows[0]) throw new AppError(404, 'link_not_found', 'This link does not open a quiz.');
     return result.rows[0];
   }
   async createArrival(input: { buildingId: string; guestName: string; arrivalDate: string }): Promise<Arrival> {
-    getBuilding(input.buildingId);
-    if (typeof input.guestName !== 'string' || !input.guestName.trim() || input.guestName.length > config.guestNameLimit) throw new AppError(400, 'invalid_name', 'Use a short made-up guest name.');
+    const building=getBuilding(input.buildingId);
+    const name=typeof input.guestName==='string' ? input.guestName.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,'').trim() : '';
+    if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(name) || name.length > config.guestNameLimit) throw new AppError(400, 'invalid_name', 'Use a short visible made-up guest name.');
     if (typeof input.arrivalDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.arrivalDate) || !Number.isFinite(Date.parse(input.arrivalDate)) || new Date(input.arrivalDate).toISOString().slice(0, 10) !== input.arrivalDate) throw new AppError(400, 'invalid_date', 'Use a valid arrival date.');
-    const row: Arrival = { ...input, guestName: input.guestName.trim(), id: randomUUID(), token: randomUUID() };
+    const today=dayInZone(building.timeZone,this.now());
+    if(input.arrivalDate<today || input.arrivalDate>addDays(today,config.arrivalWindowDays)) throw new AppError(400,'arrival_out_of_range',`Choose an arrival from today through the next ${config.arrivalWindowDays} days, in building time.`);
+    const row: Arrival = { ...input, guestName: name, id: randomUUID(), token: randomUUID() };
     await this.db.query('INSERT INTO arrivals(id,building_id,guest_name,arrival_date,token) VALUES ($1,$2,$3,$4,$5)', [row.id, row.buildingId, row.guestName, row.arrivalDate, row.token]);
     return row;
   }
@@ -68,10 +86,12 @@ export class Store {
     if (retake) throw new AppError(409, 'one_attempt_only', 'This link has one locked try. You can still read the answers.');
     const arrival = await this.arrival(token);
     const quiz = await this.currentQuiz(arrival.buildingId);
+    const source = await this.rules(arrival.buildingId);
     const id = await this.db.transaction(async tx => {
       await tx.query('SELECT id FROM arrivals WHERE id=$1 FOR UPDATE', [arrival.id]);
       const latest = (await tx.query<Attempt>(`SELECT ${attemptColumns} FROM attempts WHERE arrival_id=$1 ORDER BY number DESC LIMIT 1`, [arrival.id])).rows[0];
       if (latest && (!retake || !latest.submittedAt)) return latest.id;
+      if(source.cached || source.hash!==quiz.rulesHash) throw new AppError(503,'rules_changed','These questions are paused while the house rules are checked. You can still read the house rules.');
       const attemptId = randomUUID();
       await tx.query('INSERT INTO attempts(id,arrival_id,quiz_id,number) VALUES ($1,$2,$3,$4)', [attemptId, arrival.id, quiz.id, (latest?.number ?? 0) + 1]);
       return attemptId;
@@ -111,6 +131,7 @@ export class Store {
     const building = getBuilding(buildingId);
     const rows = await this.db.query<Arrival>(`SELECT ${arrivalColumns} FROM arrivals WHERE building_id=$1 ORDER BY arrival_date,guest_name,id`, [buildingId]);
     const currentQuiz = await this.currentQuiz(buildingId);
+    const currentRules = await this.rules(buildingId);
     const result: DeskRow[] = [];
     for (const arrival of rows.rows) {
       const attempt = await this.latest(arrival.id);
@@ -120,7 +141,7 @@ export class Store {
       const settleIssues = issues.filter(i=>i.question.beforeArrival), informationIssues = issues.filter(i=>!i.question.beforeArrival);
       const state = !attempt?.submittedAt ? 'none' : issues.some(i => i.question.beforeArrival) ? 'settle' : issues.length ? 'mention' : 'ok';
       const context = attempt?.submittedAt ? attempt.id : 'no-quiz';
-      const actions = (await this.db.query<ActionState & { sentBy: string; settledBy: string }>('SELECT message_sent_at::text AS "messageSentAt",settled_at::text AS "settledAt",sent_by AS "sentBy",settled_by AS "settledBy" FROM desk_actions WHERE arrival_id=$1 AND context=$2', [arrival.id, context])).rows[0] ?? { messageSentAt: null, settledAt: null, sentBy: '', settledBy: '' };
+      const actions = (await this.db.query<ActionState & { sentBy: string; settledBy: string }>('SELECT revision,message_sent_at::text AS "messageSentAt",settled_at::text AS "settledAt",sent_by AS "sentBy",settled_by AS "settledBy" FROM desk_actions WHERE arrival_id=$1 AND context=$2', [arrival.id, context])).rows[0] ?? { messageSentAt: null, settledAt: null, sentBy: '', settledBy: '', revision:0 };
       const previous = await this.db.query('SELECT 1 FROM desk_actions WHERE arrival_id=$1 AND context<>$2 AND settled_at IS NOT NULL LIMIT 1', [arrival.id, context]);
       const date = today ?? dayInZone(building.timeZone);
       const arriving = arrivalDay(arrival.arrivalDate, date);
@@ -134,22 +155,30 @@ export class Store {
           return `${i.question.condition}:\n${quotes.map(q=>`"${q}"`).join('\n')}`;
         }).join('\n')}\n${state === 'settle' ? 'Please reply here and we will sort it out before you come.' : ''}`.trim();
       }
-      result.push({ arrival, attempt, quiz, state, issues, settleIssues, informationIssues, actions: { ...actions, initials: actions.settledBy || actions.sentBy }, reopened: previous.rows.length > 0 && issues.length > 0 && !actions.settledAt, message });
+      const rulesNotice=currentRules.cached?`Current rules unavailable. Recorded rules from ${currentRules.recordedAt}; new questions are paused.`:currentRules.hash!==quiz.rulesHash?'House rules changed. Check the current rules before using these recorded answers.':undefined;
+      if(rulesNotice) message='';
+      result.push({ arrival, attempt, quiz, state, issues, settleIssues, informationIssues, actions: { ...actions, initials: actions.settledBy || actions.sentBy }, reopened: previous.rows.length > 0 && issues.length > 0 && !actions.settledAt, message, rulesNotice });
     }
     return result;
   }
-  async mark(arrivalId: string, attemptId: string | null, action: string, initials: string) {
+  async mark(arrivalId: string, attemptId: string | null, action: string, initials: string, expectedRevision: number) {
     if (!['sent', 'settled', 'undo'].includes(action)) throw new AppError(400, 'invalid_action', 'Choose Message sent or Settled.');
     if (typeof initials !== 'string' || !/^[\p{L}0-9 .-]{0,20}$/u.test(initials.trim())) throw new AppError(400, 'invalid_initials', 'Initials are optional, up to 20 characters.');
+    if (attemptId!==null && typeof attemptId!=='string') throw new AppError(400,'missing_attempt','Include attemptId, or null for a guest who has not sent answers.');
+    if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0) throw new AppError(400,'missing_action_revision','Include the desk revision shown on this row.');
     await this.db.transaction(async tx => {
+      if (!(await tx.query('SELECT id FROM arrivals WHERE id=$1 FOR UPDATE',[arrivalId])).rows.length) throw new AppError(404,'arrival_not_found','That arrival is not available.');
       const latest = (await tx.query<{ id: string; submitted_at: string | null }>('SELECT id,submitted_at FROM attempts WHERE arrival_id=$1 ORDER BY number DESC LIMIT 1', [arrivalId])).rows[0];
       const expected = latest?.submitted_at ? latest.id : null;
       if (expected !== attemptId) throw new AppError(409, 'new_attempt', 'There are new answers. Reload this line before marking it.');
       const context = expected ?? 'no-quiz';
       await tx.query('INSERT INTO desk_actions(arrival_id,context) VALUES ($1,$2) ON CONFLICT DO NOTHING', [arrivalId, context]);
-      if (action === 'undo') await tx.query('UPDATE desk_actions SET message_sent_at=NULL,settled_at=NULL,sent_by=\'\',settled_by=\'\' WHERE arrival_id=$1 AND context=$2', [arrivalId, context]);
+      const current=(await tx.query<{revision:number}>('SELECT revision FROM desk_actions WHERE arrival_id=$1 AND context=$2',[arrivalId,context])).rows[0];
+      if(current.revision!==expectedRevision) throw new AppError(409,'desk_changed','This desk line has changed. Reload it before changing its state.');
+      if (action === 'undo') await tx.query(`UPDATE desk_actions SET message_sent_at=CASE WHEN settled_at IS NOT NULL THEN message_sent_at ELSE NULL END,sent_by=CASE WHEN settled_at IS NOT NULL THEN sent_by ELSE '' END,settled_at=NULL,settled_by='' WHERE arrival_id=$1 AND context=$2`, [arrivalId, context]);
       if (action === 'sent') await tx.query('UPDATE desk_actions SET message_sent_at=CURRENT_TIMESTAMP,sent_by=$3 WHERE arrival_id=$1 AND context=$2', [arrivalId, context, initials.trim()]);
       if (action === 'settled') await tx.query('UPDATE desk_actions SET settled_at=CURRENT_TIMESTAMP,settled_by=$3 WHERE arrival_id=$1 AND context=$2', [arrivalId, context, initials.trim()]);
+      await tx.query('UPDATE desk_actions SET revision=revision+1 WHERE arrival_id=$1 AND context=$2',[arrivalId,context]);
     });
   }
   async manager(buildingId: string) {

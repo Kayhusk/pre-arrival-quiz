@@ -19,7 +19,7 @@ try {
     const [sent,again] = await Promise.all([store.submit(arrival.token,one.id,saved.revision),store.submit(arrival.token,one.id,saved.revision)]);
     assert.equal(sent.result!.finalScore,4);assert.equal(sent.submittedAt,again.submittedAt);
     await assert.rejects(()=>store.start(arrival.token,true),/one locked try/);
-    await store.mark(arrival.id,one.id,'sent','');
+    await store.mark(arrival.id,one.id,'sent','',0);
     const row = (await store.desk(buildingId)).find(r=>r.arrival.id===arrival.id)!;
     assert(row.actions.messageSentAt);assert.equal(row.actions.settledAt,null);
   }
