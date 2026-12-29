@@ -1,9 +1,14 @@
-import type {Arrival,Attempt,ActionState} from './model.ts';
+import type { Arrival, Attempt, ActionState } from "./model.ts";
 export const attemptColumns = `id, arrival_id AS "arrivalId", quiz_id AS "quizId", number, revision, answers, stay, result,
   started_at::text AS "startedAt", submitted_at::text AS "submittedAt"`;
 export const arrivalColumns = `id, building_id AS "buildingId", guest_name AS "guestName", arrival_date AS "arrivalDate", token, is_demo AS "isDemo", demo_days AS "demoDays"`;
-const noActions = { messageSentAt: null, settledAt: null,outcome:'', sentBy: '', settledBy: '', revision: 0 };
-export type DeskRecord = { arrival: Arrival; attempt: Attempt | null; actions: Omit<ActionState, 'initials'>; replies:Record<string,'works'|'help'>|null };
+const noActions = { messageSentAt: null, settledAt: null, outcome: "", sentBy: "", settledBy: "", revision: 0 };
+export type DeskRecord = {
+  arrival: Arrival;
+  attempt: Attempt | null;
+  actions: Omit<ActionState, "initials">;
+  replies: Record<string, "works" | "help"> | null;
+};
 /** One line for each arrival: its newest attempt, what the desk has done about it, and whether an earlier state was already settled. */
 export const deskQuery = `SELECT
   json_build_object('id',a.id,'buildingId',a.building_id,'guestName',a.guest_name,'arrivalDate',a.arrival_date,'token',a.token,'isDemo',a.is_demo,'demoDays',a.demo_days) AS arrival,
