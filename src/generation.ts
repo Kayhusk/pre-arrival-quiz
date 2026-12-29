@@ -12,6 +12,8 @@ import {chooseCandidates} from './selection.ts';
 import {bounded} from './deadline.ts';
 import {wholeSourceSentences} from './source-sentences.ts';
 import {assignRuleIds,sameRule} from './rule-identity.ts';
+import {askAgain,missedRules,type Learned} from './learning.ts';
+import type {Store} from './store.ts';
 import {providerCall,type CallRecord} from './provider-call.ts';
 
 const flat=(s:string)=>normalizeQuote(s).replaceAll('*','').toLowerCase();
@@ -41,11 +43,12 @@ export function wantedProbability(reply:ChoiceReply,wanted:string) {
 }
 export type CheckedCandidate={candidate:Candidate;question:Question;verdicts:ChoiceReply[];arrivalVerdict:ChoiceReply};
 export type Rejection={rule:string;reasons:string[];candidate:unknown;verdicts?:ChoiceReply[]};
-export type GenerationReport={sourceUrl:string;rulesHash?:string;settings:Record<string,unknown>;written:number;accepted:number;selected:number;rejections:Rejection[];calls:CallRecord[];warnings?:string[];durationMs:number;error?:string;message?:string;fallbackQuizId?:string|null;cost:{knownUsd:number;complete:boolean;kind:'contains-estimates'};checked?:CheckedCandidate[]};
+export type GenerationReport={sourceUrl:string;rulesHash?:string;settings:Record<string,unknown>;written:number;accepted:number;selected:number;rejections:Rejection[];calls:CallRecord[];warnings?:string[];/** How the questions were chosen, and the rules and counts it learned from. */strategy?:'by risk'|'by risk and past mistakes';learned?:Learned[];durationMs:number;error?:string;message?:string;fallbackQuizId?:string|null;cost:{knownUsd:number;complete:boolean;kind:'contains-estimates'};checked?:CheckedCandidate[]};
 
+type Counts=(buildingId:string)=>ReturnType<Store['manager']>;
 export class QuizGeneration {
-  jobs:GenerationStore; source:RuleSource; clients:AiClients; now:()=>Date;
-  constructor(jobs:GenerationStore,source:RuleSource,clients:AiClients,now=()=>new Date()) {this.jobs=jobs;this.source=source;this.clients=clients;this.now=now;}
+  jobs:GenerationStore; source:RuleSource; clients:AiClients; now:()=>Date; /** What guests got wrong, as the manager's page counts it. */ counts?:Counts;
+  constructor(jobs:GenerationStore,source:RuleSource,clients:AiClients,now=()=>new Date(),counts?:Counts) {this.jobs=jobs;this.source=source;this.clients=clients;this.now=now;this.counts=counts;}
   ready() {return this.clients.ready();}
   unavailableReason() {return this.clients.unavailableReason?.()??'Live generation needs both AI services. The checked recorded quizzes remain available.';}
   async make(buildingId:string) {
@@ -63,7 +66,14 @@ export class QuizGeneration {
         await this.jobs.checkpoint(id,report,rules.hash);
         if(this.clients.prepare) await bounded(()=>this.clients.prepare!(),config.generation.judgeTimeoutMs,signal);
         const required=config.selection.requiredTopics.filter(topic=>(config.generation.topicPatterns[topic]??[]).some(pattern=>new RegExp(pattern,'i').test(rules.text)));
+        const history=(await this.jobs.db.query<{definition:Quiz}>(`SELECT definition FROM quiz_versions WHERE building_id=$1 ORDER BY definition->>'recordedAt' DESC,id`,[buildingId])).rows.map(r=>r.definition);
+        const counted=await this.counts?.(buildingId);
+        const learned=counted?.rulesAvailable&&counted.rulesHash===rules.hash?missedRules(counted.rules):[];
+        const again=askAgain(learned,history,rules.text);
+        report.strategy=learned.length?'by risk and past mistakes':'by risk';report.learned=learned;
         const checked:CheckedCandidate[]=[];
+        const named=()=>assignRuleIds(checked.map(c=>c.question),rules.text,history);
+        const notAsked=()=>{const ids=new Set(again.length?named().map(q=>q.ruleId):[]);return again.filter(a=>!ids.has(a.rule));};
         const missing=()=>required.filter(topic=>!checked.some(c=>c.question.topics?.includes(topic)));
         const recovery=()=>report.rejections.flatMap(r=>{
           const parsed=candidateSchema.safeParse(r.candidate);if(!parsed.success) return [];
@@ -75,8 +85,8 @@ export class QuizGeneration {
         }).filter((r,i,all)=>all.findIndex(other=>other.rule===r.rule)===i);
         for(let round=0;round<2;round++) {
           const recover=recovery();
-          const count=round===0?config.generation.candidateCount:Math.max(config.minQuestions-checked.length,missing().length,recover.length,1)+config.generation.refillExtra;
-          const writer=await providerCall('writer',report.calls,signal,s=>this.clients.write(rules.text,count,checked.map(c=>c.candidate.rule),missing(),s,recover),value=>{
+          const count=round===0?config.generation.candidateCount:Math.max(config.minQuestions-checked.length,missing().length,recover.length,notAsked().length,1)+config.generation.refillExtra;
+          const writer=await providerCall('writer',report.calls,signal,s=>this.clients.write(rules.text,count,checked.map(c=>c.candidate.rule),missing(),s,recover,notAsked()),value=>{
             const shape=outputSchema.safeParse(value.output);
             if(!shape.success||shape.data.questions.length>count) throw new AppError(502,'writer_form','The writer returned an incomplete or malformed quiz. No unchecked questions were used.');
           });
@@ -122,12 +132,13 @@ export class QuizGeneration {
             }
             signal.throwIfAborted();report.accepted=checked.length;update(); await this.jobs.checkpoint(id,report);
           }
-          if(checked.length>=config.minQuestions&&!missing().length&&!recovery().length) break;
+          if(checked.length>=config.minQuestions&&!missing().length&&!recovery().length&&!notAsked().length) break;
         }
         if(checked.length<config.minQuestions) throw new AppError(502,'not_enough_checked','Too few rules for a quiz: fewer than five distinct rules passed checking. Read the house rules instead.');
         report.warnings=missing().map(topic=>`No checked question about ${topic}. Read that part of the rules with the guest.`);
-        const history=(await this.jobs.db.query<{definition:Quiz}>(`SELECT definition FROM quiz_versions WHERE building_id=$1 ORDER BY definition->>'recordedAt' DESC,id`,[buildingId])).rows.map(r=>r.definition);
-        const questions=assignRuleIds(chooseCandidates(checked.map(c=>c.question),config.maxQuestions,true),rules.text,history);
+        const questions=chooseCandidates(named(),config.maxQuestions,true,again.map(a=>a.rule));
+        // The same question once more would only repeat the old number.
+        for(const [i,a] of again.entries()) learned[i].asked=questions.some(q=>q.ruleId===a.rule&&!a.earlier_questions.some(p=>flat(p)===flat(q.prompt)));
         report.selected=questions.length;report.checked=checked.map(c=>({...c,question:questions.find(q=>q.id===c.question.id)??c.question}));
         const fresh=await this.source.refresh(buildingId,signal);
         if(fresh.cached||fresh.hash!==rules.hash) throw new AppError(409,'rules_changed_during_generation','The rules changed or became unavailable while this quiz was being made. No new quiz was activated.');

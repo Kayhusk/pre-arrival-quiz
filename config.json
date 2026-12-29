@@ -28,6 +28,7 @@
     "dailyLimit": 3,
     "candidateCount": 10,
     "refillExtra": 3,
+    "learnRules": 3,
     "writerAttempts": 2,
     "judgeAttempts": 2,
     "refillConsequences": ["losing-stay", "lockout", "towing"],
@@ -141,7 +142,7 @@
       "intro": "Check-in is from **3:00 PM**."
     }
   ],
-  "flagShare": 0.8,
+  "flagShare": 0.7,
   "soonDays": 2,
   "pastDays": 7,
   "messageLineLength": 30,

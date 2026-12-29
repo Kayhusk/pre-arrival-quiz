@@ -32,7 +32,7 @@ Open http://127.0.0.1:8813, pick a building, make up a name. For nine made-up gu
 2. **"Passed":** nobody fails; the front desk sees by arrival day what to settle with whom, with the rule and a ready message, and the score one click away.
 3. **Retake:** one try per guest; reloading brings back the saved answers, and sending twice changes nothing.
 4. **What never changes once a guest has answered:** rules text, questions, options, right answers, order, weights, answers and score; a new quiz is a new version for new guests.
-5. **The "most missed" list:** staff first check whether the question is fair, then make the rule or the booking message clearer; the app never changes an answer because many guests missed it.
+5. **The "most missed" list:** staff first check whether the question is fair, then make the rule or the booking message clearer. When staff make a new quiz, the app asks again about up to three rules missed by at least 70% of ten or more guests, from another side. Every new answer passes the same checks; guest mistakes never change what is right.
 
 **Scoring**
 
@@ -46,6 +46,7 @@ Open http://127.0.0.1:8813, pick a building, make up a name. For nine made-up gu
 - Five to eight, with parking, noise, check-in and deposits whenever the page has checked questions about them, then what costs a guest most.
 - Whether something has to be settled before arrival belongs to the rule. The app never guesses it about a guest.
 - If the rules page changes, new guests wait for a new quiz. The front desk keeps its list and sees which rules are no longer on the page.
+- The manager compares answers to an earlier question with answers to the new one. Once ten guests have answered the new question, those newer answers decide whether to ask again. These are different guests and questions; the comparison does not prove what caused a change.
 
 **How sure the checking is**
 
@@ -57,7 +58,7 @@ Open http://127.0.0.1:8813, pick a building, make up a name. For nine made-up gu
 ## NOT BUILT
 
 - Sending messages, the hotel's booking system, staff accounts, deleting guest data after a while. Use made-up names only.
-- Learning from past mistakes, a button to take a question out, and a box "This is about me" for the guest. These come next.
+- A button to take a question out and a box "This is about me" for the guest. These come next.
 - A second try, or a rerun that skips known questions: after seeing the answers it would only test memory.
 - Rules pages in other languages work only partly: the number check doesn't know that 18:00 is 6 PM and throws such questions out.
 - Watching a rules page in the background. Page views reuse the last reading or failed reading for up to 30 seconds. Making a quiz always reads it again before and after.

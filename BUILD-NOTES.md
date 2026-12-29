@@ -43,4 +43,6 @@ The streamed core 65e7075 was exercised with real providers on ten rules pages a
 
 ## Known limits
 
+When a new quiz is requested, aggregate mistakes select up to three rules to ask from another side. A rule needs at least ten answers and 70% missed; both limits are checked settings. The writer receives only deciding rules sentences, earlier generated questions and the most common generated wrong option. Guest names and free text do not enter the request. All new candidates pass the same code and Jev checks, and old attempts remain fixed. The manager compares old and new question groups; this is a comparison, not proof of cause. Until ten guests answer the new question it advises waiting, while the button remains available.
+
 In open testing, a visitor can spend a building's daily quiz-making allowance. A failed rules fetch spends an attempt although no AI call was made. A slow rules address can hold one reading for its configured timeout; simultaneous views share it. Guest links are bearer capabilities, and staff have no separate accounts. Use made-up guest data only.

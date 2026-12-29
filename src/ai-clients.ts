@@ -3,6 +3,7 @@ import {zodOutputFormat} from '@anthropic-ai/sdk/helpers/zod';
 import {TypeSafeClient} from '@typesafe-ai/sdk';
 import {getVercelOidcToken} from '@vercel/oidc';
 import {config,AppError} from './config.ts';
+import type {AskAgain} from './learning.ts';
 import {outputSchema,writerSystem,writerTask,relation,about} from './generation-request.ts';
 
 export type Usage={inputTokens:number|null;outputTokens:number|null;costUsd:number|null;costKind:'estimate'|'reported'|'unknown'};
@@ -12,7 +13,7 @@ export interface AiClients {
   ready():boolean;
   unavailableReason?():string|null;
   prepare?():Promise<void>;
-  write(page:string,count:number,covered:string[],missingTopics:string[],signal:AbortSignal,recover?:{rule:string;reasons:string[]}[]):Promise<WriterReply>;
+  write(page:string,count:number,covered:string[],missingTopics:string[],signal:AbortSignal,recover?:{rule:string;reasons:string[]}[],again?:AskAgain[]):Promise<WriterReply>;
   relation(page:string,question:string,option:string,signal:AbortSignal):Promise<ChoiceReply>;
   about(sentences:string[],signal:AbortSignal):Promise<ChoiceReply>;
 }
@@ -47,11 +48,11 @@ export function sdkClients(env:NodeJS.ProcessEnv=process.env,fetcher:typeof fetc
         catch {throw new AppError(503,'gateway_auth_unavailable','The gateway sign-in is unavailable. No AI call was made.');}
       }
     },
-    async write(page,count,covered,missingTopics,signal,recover=[]) {
+    async write(page,count,covered,missingTopics,signal,recover=[],again=[]) {
       if(!ready()) throw new AppError(503,'recorded_mode','Live generation needs both AI services. The checked recorded quizzes remain available.');
       const client=new Anthropic({apiKey:env.ANTHROPIC_API_KEY,maxRetries:0,timeout:config.generation.writerTimeoutMs,fetch:fetcher,logLevel:'off'});
       const stream=client.messages.stream({model:config.generation.writerModel,max_tokens:config.generation.maxTokens,system:writerSystem,
-        messages:[{role:'user',content:writerTask(page,count,covered,missingTopics,recover)}],
+        messages:[{role:'user',content:writerTask(page,count,covered,missingTopics,recover,again)}],
         output_config:{effort:config.generation.writerEffort,format:zodOutputFormat(outputSchema)}},{signal,maxRetries:0});
       const result=await stream.finalMessage();
       const input=result.usage.input_tokens,output=result.usage.output_tokens;

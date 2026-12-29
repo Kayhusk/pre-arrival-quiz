@@ -209,8 +209,8 @@ export function handler(store: Store, origin: string) {
       if (method === 'GET' && path === '/desk') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.deskPage(id, await store.desk(id), origin, store.now(), { guest: url.searchParams.get('guest') ?? '', did: url.searchParams.get('did') ?? '' })); return; }
       if (method === 'GET' && path === '/manager') {
         const id = url.searchParams.get('building') ?? config.buildings[0].id;
-        const page=staff.managerPage(id,await store.manager(id),store.now());
-        const panel=store.generation?generationPanel(id,store.generation.ready(),await store.currentQuiz(id).catch(()=>null),await store.generation.jobs.latest(id),store.generation.unavailableReason()):'';
+        const report=await store.manager(id),current=await store.currentQuiz(id).catch(()=>null),page=staff.managerPage(id,report,store.now(),current);
+        const panel=store.generation?generationPanel(id,store.generation.ready(),current,await store.generation.jobs.latest(id),store.generation.unavailableReason(),report):'';
         html(res,page.replace('</main>',panel+'</main>'));return;
       }
       if(method==='POST'&&path==='/manager/quizzes'&&store.generation) {

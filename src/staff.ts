@@ -5,8 +5,9 @@ import { h } from './views.ts';
 import { subjectImage, subjectName } from './subjects.ts';
 import { ruleEvidence } from './evidence.ts';
 import { dayInZone, addDays, readAt, shortDay } from './dates.ts';
-import type { DeskRow, Issue } from './model.ts';
+import type { DeskRow, Issue, Quiz } from './model.ts';
 import type { Store } from './store.ts';
+import { enough, oftenMissed } from './learning.ts';
 
 const rule = (text: string) => `<blockquote class="says">&ldquo;${h(normalizeQuote(text))}&rdquo;</blockquote>`;
 const hidden = (name: string, value: unknown) => `<input type="hidden" name="${h(name)}" value="${h(value)}">`;
@@ -121,7 +122,7 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string,
     `${notices}${contact + waiting ? `<p class="quiet hint">${h(t('desk.settle.means'))}</p>` : ''}${remind && b.arrivalNote ? `<p class="quiet hint">${h(t('desk.none.note'))} ${h(b.arrivalNote)}</p>` : ''}${rows.length && !soon.length ? `<p class="calm">${h(t('desk.soon.none', { d: config.soonDays }))}</p>` : ''}${soon.filter(d => d === when.today).map(day).join('')}${pastDates.includes(when.yesterday) ? day(when.yesterday) : ''}${soon.filter(d => d > when.today).map(day).join('')}${later.length ? `<details class="later"${holds(far)}><summary>${h(t('desk.later', { d: config.soonDays, l: far.length }))}</summary>${later.map(day).join('')}</details>` : ''}${earlier.length ? `<details class="later"${holds(recent.filter(r => earlier.includes(r.arrival.arrivalDate)))}><summary>${h(t('desk.earlier', { d: config.pastDays, n: recent.filter(r => earlier.includes(r.arrival.arrivalDate)).length }))}</summary>${earlier.map(day).join('')}</details>` : ''}<p id="copy-status" role="status"></p><p class="quiet small">${h(t('desk.zone', { building: b.name, zone: when.zone }))}</p>`);
 }
 
-export function managerPage(buildingId: string, report: Awaited<ReturnType<Store['manager']>>, now = new Date()) {
+export function managerPage(buildingId: string, report: Awaited<ReturnType<Store['manager']>>, now = new Date(), current: Quiz | null = null) {
   const b = getBuilding(buildingId), when = clock(b.timeZone, now), few = report.firstAttempts < config.smallSampleSize;
   const rules = report.rules.filter(r => r.didntKnow), known = report.rules.filter(r => !r.didntKnow);
   type Row = typeof rules[number];
@@ -151,7 +152,8 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
   };
   const row = (r: Row) => {
     const before = r.before ? `<p class="quiet small prior">${h(t('mgr.before', { n: r.before.didntKnow, s: r.before.shown }))}</p>` : '';
-    const flag = r.few ? (!few ? t('mgr.small') : '') : r.didntKnow / r.shown >= config.flagShare ? t('mgr.flag') : '';
+    const again = r.again ? `<p class="quiet small prior">${h(t('learn.compare', { b: r.again.before.didntKnow, bs: r.again.before.shown, n: r.again.since.didntKnow, s: r.again.since.shown }))}</p>` : '';
+    const flag = r.again && enough(r.again.since) ? t(oftenMissed(r.again.since) ? 'learn.still' : 'learn.better') : r.few ? (!few ? t('mgr.small') : '') : r.didntKnow / r.shown >= config.flagShare ? t('mgr.flag') : '';
     const evidence = r.mostCommonWrongPick && r.mostCommonWrongQuote
       ? `<p class="belief">${h(t('mgr.pick', { option: r.mostCommonWrongPick }))}</p>${rule(r.mostCommonWrongQuote)}`
       : r.quotes.map(rule).join('');
@@ -160,7 +162,7 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
       : `<p>${h(r.shown === 1 ? t('mgr.known.one') : t('mgr.known.count', { s: r.shown }))}</p>`;
     return `<li>${subjectImage(r, 48)}
       <h2 class="prompt">${h(r.prompt)}</h2>
-      <div class="figures">${figures}${before}</div>
+      <div class="figures">${figures}${before}${again}</div>
       ${r.didntKnow || flag ? `<div class="about">${flag ? `<p class="notice">${h(flag)}</p>` : ''}${r.didntKnow ? evidence : ''}</div>` : ''}
       ${choices(r)}
     </li>`;
@@ -168,6 +170,14 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
   const guests = report.firstAttempts === 1 ? '1 guest' : `${report.firstAttempts} guests`;
   const advice = few ? `<p class="notice">${h(t('mgr.few', { g: guests, n: config.smallSampleSize }))}</p>`
     : `<section class="todo"><h2>${h(t('mgr.todo'))}</h2><ol><li>${h(t('mgr.todo.1'))}</li><li>${h(t('mgr.todo.2'))}</li><li>${h(t('mgr.todo.3'))}</li></ol></section>`;
+  /** What the quiz in use asks again because guests got it wrong, and how it is going since. */
+  const learned = report.rulesAvailable && current?.rulesHash === report.rulesHash ? current.generation?.learned ?? [] : [];
+  const learnedLines = learned.map(l => {
+    const since = report.rules.find(r => r.ruleId === l.ruleId)?.again?.since, about = l.subject[0].toLowerCase() + l.subject.slice(1);
+    const before = [t(l.asked ? 'learn.before' : 'learn.missed', { n: l.didntKnow, s: l.shown }), l.wrongPick && t('learn.pick', { option: l.wrongPick })].filter(Boolean).join(' ');
+    return `<p>${h(t(l.asked ? 'learn.asked' : 'learn.notasked', { about, subject: l.subject }))} ${h(before)}${l.asked ? ` <strong>${h(since?.shown ? t('learn.since', { n: since.didntKnow, s: since.shown }) : t('learn.since.none'))}</strong>` : ''}</p>`;
+  }).join('');
+  const learnedPart = learnedLines && `<section class="todo"><h2>${h(t('learn.title'))}</h2>${learnedLines}</section>`;
   const from = report.firstDay ? when.date(report.firstDay) : '', to = report.lastDay ? when.date(report.lastDay) : '';
   const taken = report.firstAttempts + report.earlierAttempts;
   const summary = !report.rulesAvailable ? t('mgr.unavailable') : !taken ? t('mgr.empty')
@@ -175,7 +185,7 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
   const scope = report.earlierAttempts ? t('mgr.current.count', { n: report.firstAttempts }) : t('mgr.current');
   return staffPage(b.id, 'manager', t('mgr.title', { building: b.name }), summary,
     `${report.totalArrivals && report.rulesAvailable && !report.earlierAttempts ? `<p class="quiet hint">${h(from === to ? t('mgr.counted.one', { from }) : t('mgr.counted', { from, to }))}</p>` : ''}
-    ${report.firstAttempts ? `<p class="hint">${h(scope)}</p>${advice}` : ''}
+    ${report.firstAttempts ? `<p class="hint">${h(scope)}</p>${advice}` : ''}${learnedPart}
     ${rules.length ? `<section class="missed"><div class="heads"><span>${h(t('mgr.head.rule'))}</span><span>${h(t('mgr.head.count'))}</span></div><ul>${rules.map(row).join('')}</ul></section>` : ''}
     ${known.length ? `<section class="missed"><h2 class="heads">${h(t('mgr.known', { x: known.length }))}</h2><ul>${known.map(row).join('')}</ul></section>` : ''}
     <p class="quiet small">${h(t('mgr.recorded'))}</p>`);

@@ -12,6 +12,8 @@ import { readRules, sourceHash } from './rules.ts';
 import type { ActionState, Answers, Arrival, Attempt, DeskRow, Issue, Quiz } from './model.ts';
 import type { RulesState } from './rule-source.ts';
 import type { QuizGeneration } from './generation.ts';
+import { beforeAndSince } from './learning.ts';
+import type { RuleCount } from './learning.ts';
 
 
 const attemptColumns = `id, arrival_id AS "arrivalId", quiz_id AS "quizId", number, revision, answers, result,
@@ -220,6 +222,7 @@ export class Store {
     const counted = (await this.db.query<{count:string;first:string|null;last:string|null}>('SELECT count(*), min(arrival_date) AS first, max(arrival_date) AS last FROM arrivals WHERE building_id=$1',[buildingId])).rows[0];
     const byRule = new Map<string, ReturnType<typeof managerRule>>();
     const earlier = new Map<string, { shown: number; didntKnow: number }>();
+    const byQuiz = new Map<string, Map<string, RuleCount>>();
     let firstAttempts = 0, earlierAttempts = 0;
     // A cached quiz is not evidence that its rules still apply.
     if (!current.cached) {
@@ -252,6 +255,15 @@ export class Store {
             const row = byRule.get(id)!;
             row.shown++;
             if (outcome !== 'right') row[outcome]++;
+            const versionsOf = byQuiz.get(id) ?? new Map<string, RuleCount>(), again = quiz.generation?.learned?.find(l => l.asked && l.ruleId === id);
+            const count = versionsOf.get(quiz.id) ?? { madeAt: quiz.recordedAt, shown: 0, didntKnow: 0, picks: Object.create(null) as Record<string, number>, ...(again && { again: { shown: again.shown, didntKnow: again.didntKnow } }) };
+            count.shown++;
+            if (outcome !== 'right') count.didntKnow++;
+            for (const question of quiz.questions.filter(q => q.ruleId === id)) for (const wrong of attempt.result!.questions.find(q => q.questionId === question.id)!.wrongOptionIds) {
+              const text = question.options.find(o => o.id === wrong)!.text;
+              count.picks[text] = (count.picks[text] ?? 0) + 1;
+            }
+            byQuiz.set(id, versionsOf.set(quiz.id, count));
           } else {
             const before = earlier.get(id) ?? { shown: 0, didntKnow: 0 };
             before.shown++;
@@ -268,10 +280,10 @@ export class Store {
       const example = questions.find(q => q.options.some(matches)) ?? questions[0];
       return { ...row, prompt: example.prompt, quotes: example.quotes, questions, mostCommonWrongPick,
         mostCommonWrongQuote: example.options.find(matches)?.quote ?? null,
-        before: earlier.get(row.ruleId) ?? null, few: row.shown < config.smallSampleSize,
+        before: earlier.get(row.ruleId) ?? null, again: beforeAndSince([...byQuiz.get(row.ruleId)!.values()]), few: row.shown < config.smallSampleSize,
         didntKnow: row.wrong + row.incomplete + row.unsure + row.leftOpen };
     }).sort((a,b) => b.didntKnow-a.didntKnow || b.wrong-a.wrong || b.weight-a.weight || a.ruleId.localeCompare(b.ruleId));
-    return { rulesAvailable: !current.cached, firstAttempts, earlierAttempts, totalArrivals: Number(counted.count),
+    return { rulesAvailable: !current.cached, rulesHash: current.hash, firstAttempts, earlierAttempts, totalArrivals: Number(counted.count),
       firstDay: counted.first, lastDay: counted.last, rules };
   }
 }

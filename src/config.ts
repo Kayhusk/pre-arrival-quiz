@@ -16,7 +16,7 @@ export type Settings = {
 };
 export type GenerationSettings = {
   totalTimeoutMs: number; leaseGraceMs: number; sourceTimeoutMs: number; writerTimeoutMs: number; judgeTimeoutMs: number;
-  sourceLimitBytes: number; dailyLimit: number; candidateCount: number; refillExtra: number; maxTokens: number; writerAttempts: number; judgeAttempts: number; refillConsequences: string[];
+  sourceLimitBytes: number; dailyLimit: number; candidateCount: number; refillExtra: number; /** At most this many often missed rules are asked about again in one quiz. */ learnRules: number; maxTokens: number; writerAttempts: number; judgeAttempts: number; refillConsequences: string[];
   writerModel: string; writerEffort: 'medium'; judgeModel: string; gatewayUrl: string;
   relationThreshold: number; beforeArrivalThreshold: number; judgeConcurrency: number;
   writerInputUsdPerMillion: number; writerOutputUsdPerMillion: number; priceSource: string;
@@ -43,7 +43,7 @@ export function checkedSettings(input: unknown): Settings {
   if (!value.postgres || Object.values(value.postgres).some(n=>!Number.isInteger(n)||n<=0)) throw new Error('Invalid PostgreSQL settings.');
   const g=value.generation;
   if(!g) throw new Error('Generation settings are required.');
-  for(const key of ['totalTimeoutMs','leaseGraceMs','sourceTimeoutMs','writerTimeoutMs','judgeTimeoutMs','sourceLimitBytes','dailyLimit','candidateCount','refillExtra','maxTokens','judgeConcurrency','writerAttempts','judgeAttempts'] as const) if(!Number.isSafeInteger(g[key])||g[key]<=0) throw new Error(`Invalid generation setting: ${key}`);
+  for(const key of ['totalTimeoutMs','leaseGraceMs','sourceTimeoutMs','writerTimeoutMs','judgeTimeoutMs','sourceLimitBytes','dailyLimit','candidateCount','refillExtra','learnRules','maxTokens','judgeConcurrency','writerAttempts','judgeAttempts'] as const) if(!Number.isSafeInteger(g[key])||g[key]<=0) throw new Error(`Invalid generation setting: ${key}`);
   if(!Array.isArray(g.refillConsequences)||g.refillConsequences.some(c=>!['losing-stay','lockout','towing','money','none'].includes(c))) throw new Error('Invalid recovery consequences.');
   for(const key of ['relationThreshold','beforeArrivalThreshold'] as const) if(!Number.isFinite(g[key])||g[key]<=0||g[key]>1) throw new Error(`Invalid generation threshold: ${key}`);
   for(const key of ['writerInputUsdPerMillion','writerOutputUsdPerMillion'] as const) if(!Number.isFinite(g[key])||g[key]<0) throw new Error('Invalid generation price.');
