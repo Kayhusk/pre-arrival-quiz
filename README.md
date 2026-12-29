@@ -8,8 +8,8 @@ A guest answers a short quiz about the house rules before they arrive. The front
 
 ## HOW TO RUN
 
-1. **Online:** the link is in my mail. If it asks for a code, the code is there too. Making a new quiz works there, ten times a day at most.
-2. **On your computer, no keys:** everything runs with two checked quizzes saved in the repository. Only "Make a new quiz" is off.
+1. **Online:** the link is in my mail. If it asks for a code, the code is there too. Making a new quiz works there, three times a day per building, ten in all.
+2. **On your computer, no keys:** everything runs with two checked quizzes saved from real runs. Only "Make a new quiz" is off.
 3. **On your computer, live:** set `ANTHROPIC_API_KEY` (Claude writes) and `AI_GATEWAY_API_KEY` (Jev checks). The names are in `.env.example`. Both are needed, because the writer doesn't grade its own work. If one is missing, the manager's page says which.
 
 You need Node 24.
@@ -51,7 +51,7 @@ Open http://127.0.0.1:8813, pick a building, make up a name. For nine made-up gu
 
 - Code checks that every quote is on the page and that numbers in right answers match. Jev, a model made for checking claims against a source, then judges every option against the whole page.
 - Measured on 88 answers with known results, half of them wrong on purpose: all 44 wrong ones caught, none of the 44 good ones lost.
-- [LIVE FIGURES: seconds, cents, questions kept, on N pages]
+- In my last test it read ten rules pages at once: the two from the brief, a third made-up building, and seven written to trip it up. Nine became quizzes, each in 57 to 84 seconds for 15 to 23 cents. On the English pages at least 9 of 10 questions passed every check. The tenth page had only three rules and was refused.
 - A third made-up building, kept apart from implementation, ran with one settings entry and its page, without a code change.
 
 ## NOT BUILT

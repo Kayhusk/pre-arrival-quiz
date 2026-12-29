@@ -14,7 +14,7 @@
   "guestNameLimit": 80,
   "smallSampleSize": 10,
   "arrivalWindowDays": 14,
-  "recordedRevision": 5,
+  "recordedRevision": 6,
   "demoTimeoutMs": 10000,
   "rulesMemorySeconds": 30,
   "generation": {

@@ -7,9 +7,13 @@ import {config} from '../src/config.ts';
 import {wantedProbability} from '../src/generation.ts';
 import type {CheckedCandidate} from '../src/generation.ts';
 import {Store} from '../src/store.ts';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {handler} from '../src/http.ts';
+import {seedDemo} from '../src/demo.ts';
 
 test('actual runtime recordings match their rules and keys; live provenance is checked when recorded',async()=>{
-  const quizzes=checkedRecordings();assert(quizzes.length>0);
+  const quizzes=checkedRecordings();assert.equal(quizzes.length,config.buildings.length);assert(quizzes.every(q=>q.generation));
   const store=new Store();await store.init();
   try {
     for(const quiz of quizzes) {
@@ -26,4 +30,17 @@ test('actual runtime recordings match their rules and keys; live provenance is c
       }
     }
   } finally {await store.close();}
+});
+
+test('real checked recordings drive the repeat-safe nine-guest demo without authored question names',async()=>{
+  const store=new Store();await store.init();let base='';
+  const server=createServer((req,res)=>{void handler(store,base)(req,res);});server.listen(0,'127.0.0.1');await once(server,'listening');
+  base=`http://127.0.0.1:${(server.address() as {port:number}).port}`;
+  try {
+    assert.deepEqual(await seedDemo(base,'',store.now()),{created:9,skipped:0});
+    assert.deepEqual(await seedDemo(base,'',store.now()),{created:0,skipped:9});
+    const rows=(await Promise.all(config.buildings.map(b=>store.desk(b.id)))).flat();assert.equal(rows.length,9);
+    assert(rows.some(r=>r.actions.messageSentAt)&&rows.some(r=>r.actions.settledAt));
+    for(const row of rows) {assert(row.quiz?.generation);if(row.attempt) assert.equal(row.attempt.quizId,row.quiz.id);}
+  } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await store.close();}
 });

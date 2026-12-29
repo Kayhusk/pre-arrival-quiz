@@ -39,7 +39,7 @@ The live path uses streamed structured Claude output and independent full-page J
 
 Relative bundled rules are read in process, avoiding hosted deployment sign-in. Generation API receipts omit checked candidates and answer keys. Rules views share a durable 30-second reading, and the desk loads arrivals together rather than querying each guest separately. The security header permits connect-src 'self' for the desk refresh.
 
-The earlier live core was exercised with real providers on both houses and a third configured house, an instruction-injection page, a long page and a page with too few rules. The revised streamed core still needs its final real run and fixture capture. Tests use stand-ins and recorded transports without paid calls. The exact new candidate still needs independent review. Hosted PostgreSQL test command, deployed sign-in, physical devices and assistive technology remain unchecked.
+The streamed core 65e7075 was exercised with real providers on ten rules pages at once. Nine produced checked quizzes in 57 to 84 seconds; the page with three rules was refused. Both supplied buildings' actual outputs are retained unchanged in fixtures/checked-live.json, including source, settings, usage and verdicts. Harbor Lofts took 59 seconds and about 15.5 cents, with 9 of 10 questions kept; Pine Court took 64 seconds and about 17.4 cents, with 10 of 10 kept. These are now the no-key runtime quizzes. fixtures/recorded.json remains only as authored regression cases. Automated tests use stand-ins and recorded transports without paid calls. The exact joined candidate still needs independent review. Hosted PostgreSQL test command, deployed sign-in, physical devices and assistive technology remain unchecked.
 
 ## Known limits
 
