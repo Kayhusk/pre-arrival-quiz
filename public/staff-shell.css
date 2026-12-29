@@ -23,9 +23,10 @@
 .staff { max-width: 80rem; margin: 0 auto; padding: 1.25rem 2rem 3rem; }
 .subject { display: block; flex: none; }
 .staff summary { width: fit-content; max-width: 100%; }
-.belief { color: var(--alarm); font-weight: 550; }
-.says { font: 450 1.125rem/1.38 var(--serif); text-wrap: pretty; }
-.says + .says { margin-top: 0.375rem; }
+.belief { color: var(--alarm); font-size: 0.9375rem; font-weight: 450; }
+/* The rule is what counts, so it is stronger than the wrong pick above it. The first sentence is the direct answer. */
+.says { font: 560 1.125rem/1.38 var(--serif); text-wrap: pretty; }
+.says + .says { margin-top: 0.375rem; font-weight: 450; }
 .band nav:first-child { flex:1 1 auto; min-width:0; column-gap:clamp(.75rem,2vw,1.6rem) }
 .band nav form {margin:0}
 .band .exit {background:none;box-shadow:none;padding:0;border:0;font:inherit;color:inherit;min-height:44px}
