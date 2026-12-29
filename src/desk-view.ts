@@ -123,8 +123,9 @@ export function deskPage(
     return Object.hasOwn(still, key) && still[key] ? `<p class="did" tabindex="-1">${h(t(`desk.did.${key}`))}</p>` : "";
   };
   const holds = (list: DeskRow[]) => (list.some((r) => did(r)) ? " open" : "");
+  const sample = (row: DeskRow) => (row.arrival.isDemo ? ` <small>${h(t("desk.sample"))}</small>` : "");
   const line = (row: DeskRow, kind: string, state: string, does = "", cases = "", extra = "") =>
-    `<li class="arrival ${kind}" id="arrival-${h(row.arrival.id)}">${did(row)}<div class="who"><h3>${h(row.arrival.guestName)}${row.arrival.isDemo ? ` <small>${h(t("desk.sample"))}</small>` : ""}</h3><p>${state}</p></div>${does ? `<div class="do">${does}</div>` : ""}${cases ? `<ul class="cases">${cases}</ul>` : ""}${extra ? `<div class="extra">${extra}</div>` : ""}</li>`;
+    `<li class="arrival ${kind}" id="arrival-${h(row.arrival.id)}">${did(row)}<div class="who"><h3>${h(row.arrival.guestName)}${sample(row)}</h3><p>${state}</p></div>${does ? `<div class="do">${does}</div>` : ""}${cases ? `<ul class="cases">${cases}</ul>` : ""}${extra ? `<div class="extra">${extra}</div>` : ""}</li>`;
 
   const unasked = (row: DeskRow, askedFor: boolean) =>
     unaskedCards(
@@ -152,15 +153,29 @@ export function deskPage(
   const soonest = (row: DeskRow) => [when.today, addDays(when.today, 1)].includes(row.arrival.arrivalDate);
   /** Brings something that has to be arranged and knows the rule, or arrives outside check-in hours. It stays in sight on every day, also when there is something to tell. */
   const arranges = (row: DeskRow) => row.arrange !== "";
-  const open = (row: DeskRow) =>
-    row.state === "contact" ||
-    (row.state === "none" && soonest(row)) ||
-    (row.state === "tell" && (soonest(row) || arranges(row)));
+  const open = (row: DeskRow) => row.state === "contact" || (row.state === "none" && soonest(row));
+  /** What a guest left out of "Your stay" or isn't sure about. */
+  const unsaid = ({ unsaid: { skipped, unsure, all } }: DeskRow) => {
+    const about = (says: string[]) => ({
+      topics: listed(says.map((text) => text.charAt(0).toLowerCase() + text.slice(1))),
+    });
+    return [
+      skipped.length && (all ? t("desk.unsaid.all") : t("desk.unsaid", about(skipped))),
+      unsure.length && t("desk.unsure.stay", about(unsure)),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  };
+  /** One line for a guest nothing depends on: who, and what it is about. The rest is one press away. */
+  const brief = (row: DeskRow, about: string, more: string) =>
+    `<li class="arrival brief" id="arrival-${h(row.arrival.id)}">${did(row)}<details${did(row) && " open"}><summary><h3>${h(row.arrival.guestName)}${sample(row)}</h3> <span>${h(about)}</span></summary>${more}</details></li>`;
   const show = (row: DeskRow): string => {
     const { messageSentAt: sent, settledAt, outcome } = row.actions,
       undo = button(row, "undo", t("desk.undo"), "plain"),
       rest = row.issues.filter((i) => i.place.place !== "contact" && !i.knew),
-      brings = row.stay.length ? `<br><span class="quiet">${h(row.stay.join(" · "))}</span>` : "",
+      open = unsaid(row),
+      quietly = (text: string) => (text ? `<br><span class="quiet">${h(text)}</span>` : ""),
+      minor = row.issues.filter((i) => i.place.place === "tell"),
       told = sent ? `<br>${h(t("desk.sentby.none", { time: time(sent) }))}` : "",
       send =
         copy(row, t("desk.copy"), !sent && soonest(row) ? "main" : "") +
@@ -183,7 +198,7 @@ export function deskPage(
       const asked = row.help.map((id) => row.attempt!.stay?.[id]?.says),
         stay = row.stay.filter((says) => sent || !asked.includes(says));
       const gone = contacts(row).some((i) => i.gone.length),
-        state = `${outcome === "reopened" ? `<mark>${h(t("desk.new"))}</mark> ` : ""}<strong>${h(sent ? t("desk.sentby", { time: time(sent) }) : why(row))}</strong>${stay.length ? `<br><span class="quiet">${h(stay.join(" · "))}</span>` : ""}${gone ? `<br>${h(t(row.message ? "desk.partmessage" : "desk.nomessage"))}` : ""}`;
+        state = `${outcome === "reopened" ? `<mark>${h(t("desk.new"))}</mark> ` : ""}<strong>${h(sent ? t("desk.sentby", { time: time(sent) }) : why(row))}</strong>${quietly(stay.join(" · "))}${quietly(open)}${gone ? `<br>${h(t(row.message ? "desk.partmessage" : "desk.nomessage"))}` : ""}`;
       return line(
         row,
         "card",
@@ -211,34 +226,34 @@ export function deskPage(
         message(row),
       );
     }
-    if (row.state === "tell")
-      return line(
-        row,
-        open(row) ? "card" : "line",
-        `<strong>${h(t("desk.why.tell"))}</strong>${brings}${told}`,
-        send + (arranges(row) ? form(row, button(row, "arranged", t("desk.arranged"))) : ""),
-        "",
-        message(row) +
-          fold(
-            row.issues.filter((i) => i.place.place === "tell"),
-            "desk.missedrules",
-          ),
-      );
-    if (row.state === "quiet")
+    if (row.state === "quiet" || (row.state === "tell" && arranges(row)))
       return line(
         row,
         "line",
-        `${h(row.stay.join(" · "))}${row.arrange === "open" ? "" : `<br><span class="quiet">${h(t(row.arrange === "works" ? "desk.quiet.works" : "desk.quiet"))}</span>`}`,
-        copy(row, t("desk.copy")) + form(row, button(row, "arranged", t("desk.arranged"))),
+        `${h(row.stay.join(" · "))}${row.arrange === "open" || minor.length ? "" : quietly(t(row.arrange === "works" ? "desk.quiet.works" : "desk.quiet"))}${quietly(open)}${told}`,
+        copy(row, t("desk.copy")) +
+          (minor.length ? form(row, sent ? undo : button(row, "sent", t("desk.sent"))) : "") +
+          form(row, button(row, "arranged", t("desk.arranged"))),
         "",
-        message(row),
+        message(row) + fold(minor, "desk.missedrules"),
       );
+    if (row.state === "tell" || row.state === "ask") {
+      const about = row.state === "ask" ? open : unique(minor.map((i) => subjectName(i.question))).join(", ");
+      return brief(
+        row,
+        sent ? t("desk.sentby.none", { time: time(sent) }) : about,
+        `<div class="do">${send}</div>${row.stay.length ? `<p class="quiet">${h(row.stay.join(" · "))}</p>` : ""}${minor.length ? `<ul class="cases">${topicCards(minor)}</ul>` : ""}${message(row)}`,
+      );
+    }
     return line(row, "line", h(row.stay.join(" · ")));
   };
-  const group = (list: DeskRow[], label: "desk.without" | "desk.tell" | "desk.nothing") =>
+  const group = (list: DeskRow[], label: "desk.without" | "desk.tell" | "desk.asks" | "desk.nothing") =>
     list.length
       ? `<details class="nothing"${holds(list)}><summary>${h(t(label, { x: list.length }))}</summary><ul>${list.map(show).join("")}</ul></details>`
       : "";
+  /** Under a heading and in sight. */
+  const titled = (list: DeskRow[], label: "desk.arrange" | "desk.ask" | "desk.why.tell") =>
+    list.length ? `<div class="arrange"><p>${h(t(label))}</p><ul>${list.map(show).join("")}</ul></div>` : "";
   const day = (date: string) => {
     const here = recent.filter((r) => r.arrival.arrivalDate === date).sort((a, c) => rank(a) - rank(c)),
       name = when.day(date),
@@ -246,22 +261,22 @@ export function deskPage(
     const shown = (...states: string[]) =>
         states.flatMap((state) => here.filter((r) => r.state === state && open(r))).map(show),
       first = shown("contact", "none"),
-      tell = shown("tell"),
-      arrange = here.filter((r) => r.state === "quiet"),
+      arrange = here.filter((r) => r.state === "quiet" || (r.state === "tell" && arranges(r))),
+      tell = here.filter((r) => r.state === "tell" && !arranges(r)),
+      ask = here.filter((r) => r.state === "ask"),
+      inSight = here.some(soonest),
       folds =
         group(
           here.filter((r) => r.state === "none" && !open(r)),
           "desk.without",
         ) +
-        group(
-          here.filter((r) => r.state === "tell" && !open(r)),
-          "desk.tell",
-        ) +
+        group(inSight ? [] : ask, "desk.asks") +
+        group(inSight ? [] : tell, "desk.tell") +
         group(
           here.filter((r) => r.state === "ok"),
           "desk.nothing",
         );
-    return `<section class="day"><h2>${h(name)}${name === full ? "" : ` <span>${h(full)}</span>`}</h2>${first.length ? `<ul>${first.join("")}</ul>` : ""}${arrange.length ? `<div class="arrange"><p>${h(t("desk.arrange"))}</p><ul>${arrange.map(show).join("")}</ul></div>` : ""}${tell.length ? `<ul>${tell.join("")}</ul>` : ""}${folds && `<div class="folds">${folds}</div>`}</section>`;
+    return `<section class="day"><h2>${h(name)}${name === full ? "" : ` <span>${h(full)}</span>`}</h2>${first.length ? `<ul>${first.join("")}</ul>` : ""}${titled(arrange, "desk.arrange")}${inSight ? titled(ask, "desk.ask") + titled(tell, "desk.why.tell") : ""}${folds && `<div class="folds">${folds}</div>`}</section>`;
   };
 
   const dates = unique(rows.map((r) => r.arrival.arrivalDate)).sort(),

@@ -66,7 +66,7 @@ test("the desk goes by day: nobody who comes today or tomorrow and still needs s
     await guest(store, "Today None", 0, null);
     await guest(store, "Later Contact", 6, ["parking"]);
     await guest(store, "Tomorrow Noise", 1, ["noise"]);
-    await guest(store, "Tomorrow Fine", 1, []);
+    await guest(store, "Tomorrow Fine", 1, [], [], { parking: "no", pets: "no", visitors: "no", "check-in": "no" });
     await guest(store, "Soon None", 2, null);
     await guest(store, "Soon Noise", 2, ["noise"]);
     const page = deskPage("harbor-lofts", await store.desk("harbor-lofts"), at);
@@ -77,8 +77,8 @@ test("the desk goes by day: nobody who comes today or tomorrow and still needs s
       "<h3>Tomorrow Contact",
       "<h3>Tomorrow None",
       "Hasn&#39;t started the questions",
+      "<p>Good to tell them<",
       "<h3>Tomorrow Noise",
-      "Good to tell them<",
       "Nothing to do (1)",
       "<h3>Tomorrow Fine",
       "Not answered yet (1)",
@@ -114,6 +114,78 @@ test("the desk goes by day: nobody who comes today or tomorrow and still needs s
   }
 });
 
+test("a guest who only missed something minor is one line, with the topic in it and the rest one press away", async () => {
+  const store = new Store();
+  await store.init();
+  const no: Trip = { parking: "no", pets: "no", visitors: "no", "check-in": "no" };
+  try {
+    const noise = await guest(store, "Noise", 1, ["noise"], [], no);
+    const row = async () => (await store.desk("harbor-lofts"))[0],
+      page = async (just = { guest: "", did: "" }) => deskPage("harbor-lofts", [await row()], at, new Date(), just);
+    const before = await page(),
+      card = cardOf(before, "Noise");
+    assert(
+      before.includes('<p>Good to tell them</p><ul><li class="arrival brief"') && !before.includes("arrival card"),
+    );
+    assert(/^<h3>Noise<\/h3> <span>Quiet hours<\/span><\/summary>/.test(card), card.slice(0, 90));
+    for (const text of ["Copy message", 'value="sent"', "Picked “", "Show message"]) assert(card.includes(text), text);
+    await store.mark(noise.id, (await store.latest(noise.id))!.id, "sent", "", (await row()).actions.revision);
+    const after = await page({ guest: noise.id, did: "sent" });
+    assert(/<\/h3> <span>Message sent at [^<]+<\/span>/.test(after) && after.includes('value="undo"'));
+    assert(/class="did"[^>]*>Marked as sent\.<\/p><details open>/.test(after));
+  } finally {
+    await store.close();
+  }
+});
+
+test("the desk sees who didn't say how they come: quiet until the day before, in sight from then on, gone when the day is over", async () => {
+  const store = new Store();
+  await store.init();
+  const no: Trip = { parking: "no", pets: "no", visitors: "no", "check-in": "no" };
+  try {
+    const silent = await guest(store, "Silent", 10, []);
+    await guest(store, "Unsure", 10, [], [], { ...no, "check-in": "unsure" });
+    await guest(store, "Car left out", 10, [], [], { pets: "no", visitors: "no", "check-in": "no" });
+    await guest(store, "Said no", 10, [], [], no);
+    const rows = async (days = 0) => store.desk("harbor-lofts", addDays(today, days)),
+      on = async (days: number) => {
+        const day = new Date();
+        day.setUTCDate(day.getUTCDate() + days);
+        return deskPage("harbor-lofts", await rows(days), at, day);
+      };
+    const early = await on(0),
+      eve = await on(9),
+      late = await on(11);
+    assert(early.includes("Good to ask them (3)") && !early.includes("<p>Good to ask them</p>"));
+    assert(
+      eve.includes('<p>Good to ask them</p><ul><li class="arrival brief"') && !eve.includes("Good to ask them (3)"),
+    );
+    assert(!late.includes("Good to ask them") && late.includes("Nothing to do (4)"));
+    for (const page of [early, eve]) {
+      assert(cardOf(page, "Silent").includes("Didn&#39;t say anything about the trip."));
+      assert(cardOf(page, "Unsure").includes("Not sure yet about arriving early or late."));
+      assert(cardOf(page, "Car left out").includes("Didn&#39;t say anything about coming by car."));
+      assert(page.includes("Nothing to do (1)") && !/Didn|Not sure/.test(cardOf(page, "Said no")));
+    }
+    // The message asks exactly what is missing, and the line can be ticked off.
+    const { attempt, actions, message, state } = (await rows()).find((r) => r.arrival.id === silent.id)!;
+    assert(state === "ask" && !message.includes("undefined"));
+    for (const says of [
+      "Is one of these true for you?",
+      "- Coming by car",
+      "- Arriving early or late",
+      "/rules/harbor-lofts",
+    ])
+      assert(message.includes(says), message);
+    const unsure = (await rows()).find((r) => r.arrival.guestName === "Unsure")!.message;
+    assert(unsure.includes("- Arriving early or late") && !unsure.includes("- Coming by car"), unsure);
+    await store.mark(silent.id, attempt!.id, "sent", "", actions.revision);
+    assert(cardOf(await on(9), "Silent").includes("Message sent at"));
+  } finally {
+    await store.close();
+  }
+});
+
 test('no car, no word about parking; a clear yes and "I need help" bring a guest onto the list', async () => {
   const store = new Store();
   await store.init();
@@ -122,7 +194,7 @@ test('no car, no word about parking; a clear yes and "I need help" bring a guest
       const row = (await store.desk("harbor-lofts")).find((r) => r.arrival.guestName === name)!;
       return [row.state, row.message.includes("$18")];
     };
-    await guest(store, "No car", 1, ["parking"], [], { parking: "no", pets: "no", "check-in": "no" });
+    await guest(store, "No car", 1, ["parking"], [], { parking: "no", pets: "no", visitors: "no", "check-in": "no" });
     assert.deepEqual(await state("No car"), ["ok", false]);
     await guest(store, "Car", 1, ["parking"], [], { parking: "yes" });
     assert.deepEqual(await state("Car"), ["contact", true]);
@@ -185,8 +257,13 @@ test("a clear yes to something no question was about reaches the desk by itself,
     assert(!quiz.questions.some((q) => topicsOf(q, config.topics).includes("visitors")), "no question on visitors");
     const row = async (name: string) => (await store.desk("harbor-lofts")).find((r) => r.arrival.guestName === name)!;
     for (const answer of ["no", "unsure"] as const) {
-      await guest(store, `Visitors ${answer}`, 1, [], [], { visitors: answer });
-      assert.equal((await row(`Visitors ${answer}`)).state, "ok");
+      await guest(store, `Visitors ${answer}`, 1, [], [], {
+        parking: "no",
+        pets: "no",
+        "check-in": "no",
+        visitors: answer,
+      });
+      assert.equal((await row(`Visitors ${answer}`)).state, answer === "no" ? "ok" : "ask");
     }
     const ana = await guest(store, "Ana", 1, [], [], { visitors: "yes" }),
       first = await row("Ana"),
@@ -501,7 +578,7 @@ test("a rules page that cannot be read keeps the desk, says since when, and is n
       false,
       now,
     );
-    assert(!/ha(s|ve) changed/.test(guest) && guest.includes("Before you arrive"));
+    assert(!/ha(s|ve) changed/.test(guest) && guest.includes("What you missed"));
     // The questions still fit the page we last read, so a new guest can start.
     const next = await store.createArrival({ buildingId: "harbor-lofts", guestName: "New", arrivalDate: "2026-12-30" });
     assert(await store.start(next.token));

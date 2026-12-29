@@ -145,7 +145,10 @@ export function guestMessage({
 }
 
 /** A line of the desk, as far as its message needs it. */
-export type Line = Pick<DeskRow, "arrival" | "quiz" | "state" | "arrange" | "issues" | "unasked" | "help" | "blank"> & {
+export type Line = Pick<
+  DeskRow,
+  "arrival" | "quiz" | "state" | "arrange" | "issues" | "unasked" | "unsaid" | "help" | "blank"
+> & {
   building: Building;
   /** The day at the house. */ today: string;
   /** All topics the guest said yes to. */ topics: Unasked[];
@@ -166,6 +169,12 @@ export function deskMessage(line: Line): string {
     return past || line.rulesOnly
       ? `${hello} ${t(past ? "message.rules.past" : "message.rules")} ${rules}\n\n${t("message.reply")}`
       : `${hello} ${t("message.quiz", { n: quiz!.questions.length, arriving })} /guest/${arrival.token}`;
+  if (state === "ask")
+    return [
+      `${hello} ${t("message.open.works", { arriving })}`,
+      [t("message.plans"), ...[...line.unsaid.skipped, ...line.unsaid.unsure].map((says) => `- ${says}`)].join("\n"),
+      `${t("message.all")} ${rules}`,
+    ].join("\n\n");
   return guestMessage({
     hello,
     arriving,

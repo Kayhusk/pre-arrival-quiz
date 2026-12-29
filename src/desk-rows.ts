@@ -2,7 +2,7 @@ import { config, type Building } from "./config.ts";
 import { inReadingOrder, onPage, ruleEvidence } from "./evidence.ts";
 import { correction, deskMessage } from "./message.ts";
 import { wholeRules } from "./whole-rule.ts";
-import { appliesTo, isYes, notAsked, outsideHours, stayQuestions, topicsOf } from "./stay.ts";
+import { appliesTo, isYes, notAsked, outsideHours, stayQuestions, topicsOf, unsaidOf } from "./stay.ts";
 import { partAbout, rulesAbout } from "./rules-page.ts";
 import { isHalf, isMissed, placeOf } from "./triage.ts";
 import { dayInZone } from "./dates.ts";
@@ -115,6 +115,12 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
             : known.every((i) => i.works) && (!outside || said[outside.id] === "works")
               ? "works"
               : "right";
+    const blank = !!attempt?.result && attempt.result.questions.every((q) => q.leftOpen);
+    // Whoever sent nothing at all is asked about everything anyway.
+    const unsaid =
+      attempt?.submittedAt && quiz && !blank
+        ? unsaidOf(stay, quiz.questions, topics, quiz.rulesText)
+        : { skipped: [], unsure: [], all: false };
     const has = (place: Issue["place"]["place"]) => issues.some((i) => i.place.place === place);
     const state = !attempt?.submittedAt
       ? "none"
@@ -124,8 +130,9 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
           ? "tell"
           : arrange
             ? "quiet"
-            : "ok";
-    const blank = !!attempt?.result && attempt.result.questions.every((q) => q.leftOpen);
+            : arrival.arrivalDate >= today && unsaid.skipped.length + unsaid.unsure.length
+              ? "ask"
+              : "ok";
     return {
       arrival,
       attempt,
@@ -134,6 +141,7 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
       arrange,
       issues,
       unasked,
+      unsaid,
       help,
       blank,
       message: deskMessage({
@@ -146,6 +154,7 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
         issues,
         topics: topicRules,
         unasked,
+        unsaid,
         arrivalQuestions: aboutOutside,
         help,
         blank,

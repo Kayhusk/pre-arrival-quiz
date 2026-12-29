@@ -105,7 +105,7 @@ test("the first page says what the score is, who sees what, and links to the rul
   }
 });
 
-test('a question that takes one answer has round buttons, with "not sure" as one of them; the others say "everything"', () => {
+test('a question that takes one answer has round buttons, with "not sure" as one of them; the others never say how many are right', () => {
   const attempt = { ...taken(live), submittedAt: null, result: null, answers: {} },
     quiz = { ...live, questions: live.questions.map((q, i) => (i ? q : { ...q, pick: "one" as const })) };
   const one = questionPage(dana(live), attempt, quiz, 0),
@@ -117,7 +117,7 @@ test('a question that takes one answer has round buttons, with "not sure" as one
       !one.includes("notSure"),
   );
   assert(
-    several.includes("Pick everything that&#39;s right.") &&
+    several.includes("Pick what&#39;s right.") &&
       several.split('type="checkbox"').length === 6 &&
       several.includes('name="notSure"'),
   );
@@ -131,9 +131,8 @@ test("what the guest got wrong stands before what we did not ask, each with the 
   inOrder(
     page,
     [
-      "Before you arrive</h2>",
+      "What you missed</h2>",
       parking.condition,
-      "Good to know for your stay</h2>",
       smoking.condition,
       "What we didn't ask",
       "Anything else?",
@@ -151,8 +150,42 @@ test("what the guest got wrong stands before what we did not ask, each with the 
   }
   assert(!/all set|Incorrect answer/.test(page) && page.includes("You knew 6 of 8 rules. Your score is "));
   assert(
-    result(live).includes("You knew every rule we asked about.") && !result(live).includes("Before you arrive</h2>"),
+    result(live).includes("You knew every rule we asked about.") && !result(live).includes("What you missed</h2>"),
   );
+});
+
+test("everything the guest got wrong stands above the first rule nobody asked about, and no rule stands twice", () => {
+  const stay = say({ pets: "yes", parking: "yes", "check-in": "no", visitors: "no" }),
+    wrong = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, [wrongIn(live, id).id]])),
+    words = config.topics.find((topic) => topic.id === "parking")!.words;
+  const top = (page: string) => page.slice(0, page.indexOf("What we didn")),
+    quoted = (page: string) =>
+      [...top(page).matchAll(/<blockquote class="rule">(.*?)<\/blockquote>/g)].map((m) => m[1]);
+  const both = result(live, wrong(parking.id, smoking.id), { stay });
+  inOrder(both, [
+    "What you missed",
+    parking.condition,
+    smoking.condition,
+    "Before you arrive",
+    "The house rules also say:",
+  ]);
+  assert(top(both).lastIndexOf("You picked") < both.indexOf("The house rules also say:"));
+  assert.equal(new Set(quoted(both)).size, quoted(both).length);
+  // The one thing missed is about the car: it stays in that card, together with the question, and the card comes first.
+  const car = result(live, wrong(parking.id), { stay });
+  assert(!car.includes("What you missed"));
+  inOrder(car, [
+    "Before you arrive",
+    "Coming by car",
+    "You picked",
+    "The house rules also say:",
+    "Does this work for you?",
+    "Bringing an animal",
+  ]);
+  // Whatever was missed, a guest with a car finds every parking rule.
+  for (const page of [both, car, result(live, wrong(smoking.id), { stay })])
+    for (const rule of rulesAbout(live.rulesText, words))
+      for (const sentence of rule.split(/(?<=\.) (?=[A-Z])/)) assert(top(page).includes(h(sentence)), sentence);
 });
 
 test("the house rules on a topic: the sentences that name it, whole and word for word, nothing from elsewhere", () => {

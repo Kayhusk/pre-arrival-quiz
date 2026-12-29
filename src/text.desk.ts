@@ -43,6 +43,12 @@ export const deskText = {
   "desk.state.none": "Hasn't started the questions",
   "desk.started": "Started, but hasn't sent the answers",
   "desk.tell": "Good to tell them ({x})",
+  // Nothing missed, but nobody knows if they bring or do something that has to be arranged. {topics}: "coming by car".
+  "desk.ask": "Good to ask them",
+  "desk.asks": "Good to ask them ({x})",
+  "desk.unsaid": "Didn't say anything about {topics}.",
+  "desk.unsaid.all": "Didn't say anything about the trip.",
+  "desk.unsure.stay": "Not sure yet about {topics}.",
   "desk.nothing": "Nothing to do ({x})",
 
   "desk.copy": "Copy message",

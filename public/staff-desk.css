@@ -54,6 +54,18 @@
 .later .day:first-of-type { margin-top: 0.5rem; }
 .arrange, .arrange + ul { margin-top: 1.25rem; }
 .arrange > p { padding-inline: 1.5rem; font-weight: 650; }
+/* Nothing depends on these guests: one line each, the rest is one press away */
+.brief { display: block; padding-inline: 1.5rem; border-top: 1px solid var(--line); }
+.brief:first-child { border-top: 0; }
+.staff .brief > details > summary { width: auto; min-height: 2.75rem; padding-block: 0.6rem; font-weight: 450; }
+.brief h3 { display: inline; margin-right: 0.5rem; font-size: 1.125rem; }
+.brief summary span { color: var(--soft); }
+.brief details[open] { padding-bottom: 0.75rem; }
+.brief > .did { margin-block: 0.75rem 0.25rem; }
+.brief .do { margin-top: 0.25rem; }
+.brief .do + .quiet { margin-top: 0.5rem; }
+.brief .cases { margin-top: 0.75rem; padding-top: 0; border-top: 0; }
+.folds .brief { padding-inline: 0; }
 .calm { margin-top: 1rem; }
 #copy-status:not(:empty) { position: sticky; bottom: 0; margin-top: 1rem; padding: 0.75rem 1.5rem; background: var(--wall); font-weight: 600; }
 .staff > .small { margin-top: 2rem; }
