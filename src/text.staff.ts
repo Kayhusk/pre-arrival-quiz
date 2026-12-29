@@ -58,7 +58,7 @@ export const staffText = {
   'learn.title': 'What the quiz learned from guests', 'learn.before': "Before, {n} of {s} guests didn't get it right.",
   'learn.missed': "{n} of {s} guests didn't get it right.", 'learn.pick': 'Their most common wrong choice: “{option}”.',
   'learn.asked': 'This quiz asks again about {about}, from another side.',
-  'learn.notasked': "{subject} couldn't be asked from another side this time, no new question passed the checks.",
+  'learn.notasked': "{subject} couldn't be asked from another side this time.",
   'learn.since': "With the new question it's {n} of {s}.", 'learn.since.none': 'Nobody has answered the new question yet.',
   'learn.next': 'A new quiz will ask again, from another side, about what most guests here got wrong:',
   'learn.few': "Too few guests to learn from: {g} so far under today's rules, {n} are needed. A new quiz starts with the costliest rules.",

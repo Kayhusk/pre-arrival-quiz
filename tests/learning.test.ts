@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {Store} from './store-fixture.ts';
@@ -56,7 +57,7 @@ test('what most guests got wrong is asked again from another side, and the page 
     await x.guests(11,12);assert.match(await x.view(),/A new quiz will ask again[\s\S]+Parking: 11 of 12 guests didn't get it right\. Their most common wrong choice/);
     const result=await x.make();assert.equal(result.status,'active');
     const [item]=x.asked[0].again;assert.equal(x.asked.length,1);assert.equal(x.asked[0].again.length,1);
-    assert.equal(item.rule,parking.ruleId);assert.equal(item.most_guests_picked,wrongTexts[0]);assert.deepEqual(item.earlier_questions,[parking.prompt]);
+    assert.equal(item.rule,parking.ruleId+'-again');assert.equal(item.most_guests_picked,wrongTexts[0]);assert.deepEqual(item.earlier_questions,[parking.prompt]);
     const page=readRules(house).replaceAll('**','');assert(item.sentences.length&&item.sentences.every(s=>page.includes(s)));
     assert(!JSON.stringify(x.asked).includes('Zebulon'));
     const quiz=await x.store.currentQuiz(house),question=quiz.questions.find(q=>q.ruleId===parking.ruleId)!;
@@ -64,7 +65,7 @@ test('what most guests got wrong is asked again from another side, and the page 
     // The page alone decides what is right.
     assert.deepEqual(question.options.filter(o=>question.correctOptionIds.includes(o.id)).map(o=>o.text).sort(),parking.options.filter(o=>parking.correctOptionIds.includes(o.id)).map(o=>o.text).sort());
     assert.equal(quiz.generation!.strategy,'by risk and past mistakes');
-    assert.deepEqual(quiz.generation!.learned,[{ruleId:parking.ruleId,subject:'Parking',shown:12,didntKnow:11,wrongPick:wrongTexts[0],asked:true}]);
+    assert.deepEqual(quiz.generation!.learned,[{ruleId:parking.ruleId,subject:'Parking',shown:12,didntKnow:11,wrongPick:wrongTexts[0],asked:true,contradicts:1}]);
     let page1=await x.view();assert.match(page1,/This quiz asks again about parking, from another side\. Before, 11 of 12 guests didn't get it right[\s\S]+Nobody has answered the new question yet[\s\S]+Wait until 10 guests/);
     await x.guests(1,3);page1=await x.view();
     assert.match(page1,/With the new question it's 1 of 3\./);assert.match(page1,/Asked from another side since: 1 of 3\. Before: 11 of 12\./);assert(!page1.includes('Fewer guests miss it'));
@@ -125,13 +126,24 @@ test('a rule that cannot be asked again gets one more try, and then the manager 
   try {
     await x.guests(12,12);x.refuse=otherSide(written()[0]).question;
     const result=await x.make();assert.equal(result.status,'active');
-    assert.equal(x.asked.length,2);assert.equal(x.asked[1].again[0].rule,parking.ruleId);
+    assert.equal(x.asked.length,2);assert.equal(x.asked[1].again[0].rule,parking.ruleId+'-again-2');
     assert(!(await x.store.currentQuiz(house)).questions.some(q=>q.prompt===x.refuse));
     assert.match(await x.view(),/Parking couldn't be asked from another side this time/);
     // The old question once more is still a fair question, but nothing new.
     x.write=written;await x.make();const quiz=await x.store.currentQuiz(house);
     assert(quiz.questions.some(q=>q.prompt===parking.prompt));assert.equal(quiz.generation!.learned![0].asked,false);
   } finally {await x.store.close();}
+});
+
+test('a slow same-belief check in the first round cannot discard eight checked questions',async()=>{
+  const x=await setup(),prior={totalTimeoutMs:config.generation.totalTimeoutMs,activationReserveMs:config.generation.activationReserveMs};
+  try {
+    await x.guests(12,12);const relation=x.store.generation!.clients.relation;
+    x.store.generation!.clients.relation=(page,...rest)=>page===readRules(house)?relation(page,...rest):new Promise(()=>{});
+    config.generation.totalTimeoutMs=1500;config.generation.activationReserveMs=100;
+    const result=await x.make();assert.equal(result.status,'active');assert.equal(result.report.accepted,8);
+    assert(result.report.warnings?.some(w=>w.includes('Kept 8 checked')));assert.equal(result.report.learned![0].asked,false);
+  } finally {Object.assign(config.generation,prior);await x.store.close();}
 });
 
 test('answers under an older rules page teach nothing',async()=>{
@@ -163,4 +175,48 @@ test('eight places protect the stay, lock and car before a learned rule without 
   const learned={...template,id:'learned',ruleId:'learned',topics:['other'],consequences:['none']};
   const chosen=chooseCandidates([learned,...costly],8,true,['learned']);assert.equal(chosen.length,8);assert(chosen.every(q=>q.ruleId!=='learned'));
   for(const topic of config.selection.requiredTopics) assert(chosen.some(q=>q.topics?.includes(topic)));
+});
+
+// The lead's run with the real writer, 29 Dec 2026: the old question had two right answers, height and booking. Guests believed they could park first and pay later.
+const live=(JSON.parse(readFileSync('fixtures/checked-live.json','utf8')) as Quiz[]).find(q=>q.buildingId===house)!,old=live.questions.find(q=>q.ruleId==='garage-booking')!;
+const belief='You park first and pay $18 per night at check-out';
+const ask=(rule:string,question:string,sentences:string[],options:[string,string,boolean?][]):Candidate=>({rule,section:'Parking',applies:'If you are coming by car',everyone:false,topics:['parking'],consequences:['money'],sentences,question,options:options.map(([text,quote,right=false])=>({text,quote,right}))});
+const van=ask('garage-booking',"You're driving a van that is 2.2 m (about 7 ft 3 in) tall. What about the building's garage?",['Vehicles taller than **2.0 m** do not fit in the garage.'],[
+  ['Your van fits if you reserve a spot ahead of time','Vehicles taller than 2.0 m do not fit in the garage'],['Your van is too tall, so you need another place','Vehicles taller than 2.0 m do not fit in the garage',true],
+  ['You can pull in unannounced and settle the nightly rate later','A spot must be booked in advance'],['You have a spot there as part of your stay','it is not included in the reservation']]);
+const empty=ask('unbooked-car-towing',"You arrive late, haven't booked parking, and see an empty garage spot. What happens if you leave your car there?",["A car parked in the garage without a booking is towed at the owner's expense."],[
+  ['Your car is towed, and you pay for it',"towed at the owner's expense",true],['Your car is towed, but the building covers the cost',"at the owner's expense"],
+  ['Your car stays, and parking is added to your bill','A car parked in the garage without a booking is towed'],['Your car can stay until someone else needs the spot','A car parked in the garage without a booking is towed']]);
+
+test('a question about another part of the rule does not count as asked again: whoever holds the old belief has to get it wrong',async()=>{
+  assert(old.options.some(o=>o.text===belief&&!old.correctOptionIds.includes(o.id)));
+  for(const {questions,judge,asked,calls} of [
+    {questions:[van],judge:'contradicts',asked:false,calls:0},      // free: its right answer rests on the height
+    {questions:[van,empty],judge:'contradicts',asked:true,calls:1},
+    {questions:[van,empty],judge:'says_nothing',asked:false,calls:1}, // the judge has the last word
+  ]) {
+    const store=new Store('memory://',undefined,()=>new Date('2026-12-29T17:00:00Z'));await store.init({loadCheckedQuizzes:async()=>[live]});
+    try {
+      const page=readRules(house),source=new RuleSource(store.db,'http://127.0.0.1:8813',{now:store.now}),judged:string[][]=[],again:AskAgain[][]=[];
+      const rest:Candidate[]=live.questions.filter(q=>q!==old).map(q=>({rule:q.id,section:q.section,applies:q.condition,everyone:q.everyone??false,topics:q.topics as Candidate['topics'],consequences:q.consequences as Candidate['consequences'],sentences:q.quotes,question:q.prompt,options:q.options.map(o=>({text:o.text,quote:o.quote,right:q.correctOptionIds.includes(o.id)}))}));
+      const all=[...questions,...rest],reply=(choice:string,of:string[]):ChoiceReply=>({choice,confidence:1,probabilities:Object.fromEntries(of.map(c=>[c,Number(c===choice)])),model:'stub',usage});
+      const clients:AiClients={ready:()=>true,
+        async write(_p,count,covered,_m,_s,_r,items=[]) {again.push(items);return {output:{questions:all.filter(q=>!covered.includes(q.rule)).slice(0,count)},model:'stub',usage};},
+        async relation(text,question,option) {const kinds=['supports','contradicts','says_nothing'];if(text!==page) {judged.push([text,question,option]);return reply(judge,kinds);}
+          return reply(all.find(q=>q.question===question)!.options.find(o=>o.text===option)!.right?'supports':'contradicts',kinds);},
+        async about() {return reply('arrange',['bring','arrange','let_in','arrival_facts','behaviour','leaving','charges']);}};
+      store.rulesReader=id=>source.recent(id);
+      const generation=new QuizGeneration(new GenerationStore(store.db,store.now),source,clients,store.now,id=>store.manager(id));
+      for(let i=0;i<12;i++) {const a=await store.createArrival({buildingId:house,guestName:'Guest',arrivalDate:'2026-12-30'}),s=await store.start(a.token);
+        const saved=await store.save(a.token,s.id,0,Object.fromEntries(live.questions.map(q=>[q.id,{unsure:false,optionIds:q===old&&i<11?[q.options.find(o=>o.text===belief)!.id]:q.correctOptionIds}])));await store.submit(a.token,s.id,saved.revision);}
+      const result=await generation.make(house);assert.equal(result.status,'active');
+      // The writer reads only the sentence that disproves the belief, not the one about the height.
+      assert.deepEqual(again[0].map(a=>a.sentences),[["A car parked in the garage without a booking is towed at the owner's expense."]]);
+      assert.equal(result.report.learned![0].asked,asked);assert.equal(judged.length,calls);
+      if(calls) assert.deepEqual(judged[0],[`Question: ${empty.question} Answer: Your car is towed, and you pay for it`,old.prompt,belief]);
+      const quiz=await store.currentQuiz(house),named=(prompt:string)=>quiz.questions.find(q=>q.prompt===prompt)?.ruleId;
+      if(asked) {assert.equal(named(empty.question),'garage-booking');assert.notEqual(named(van.question),'garage-booking');}
+      assert.equal(new Set(quiz.questions.map(q=>q.ruleId)).size,quiz.questions.length);
+    } finally {await store.close();}
+  }
 });

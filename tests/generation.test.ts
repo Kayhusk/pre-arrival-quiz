@@ -265,11 +265,11 @@ test('online jobs share one durable daily cap across buildings, including failur
 });
 
 test('a slow or abort-ignoring writer fails within the configured total deadline',async()=>{
-  const total=config.generation.totalTimeoutMs,writer=config.generation.writerTimeoutMs;
-  const stubs=fake();stubs.clients.write=()=>new Promise(()=>{});
+  const total=config.generation.totalTimeoutMs,writer=config.generation.writerTimeoutMs,reserve=config.generation.activationReserveMs;
+  const stubs=fake();let requests=0;stubs.clients.write=()=>{requests++;return new Promise(()=>{});};
   const x=await setup({clients:stubs.clients});
-  try {config.generation.totalTimeoutMs=100;config.generation.writerTimeoutMs=25;const started=performance.now();const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'failed');assert.equal(result.report.error,'generation_timeout');assert(performance.now()-started<2000);assert.equal(result.report.cost.complete,false);}
-  finally {config.generation.totalTimeoutMs=total;config.generation.writerTimeoutMs=writer;await x.store.close();}
+  try {config.generation.totalTimeoutMs=200;config.generation.writerTimeoutMs=25;config.generation.activationReserveMs=20;const started=performance.now();const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'failed');assert.equal(result.report.error,'generation_timeout');assert(performance.now()-started<2000);assert(requests>0);assert.equal(result.report.cost.complete,false);}
+  finally {config.generation.totalTimeoutMs=total;config.generation.writerTimeoutMs=writer;config.generation.activationReserveMs=reserve;await x.store.close();}
 });
 
 test('injected instructions remain untrusted page data and cannot bypass code checks',async()=>{

@@ -73,8 +73,29 @@ export class QuizGeneration {
         const again=askAgain(learned,history,rules.text);
         report.strategy=learned.length?'by risk and past mistakes':'by risk';report.learned=learned;
         const checked:CheckedCandidate[]=[];
-        const named=()=>assignRuleIds(checked.map(c=>c.question),rules.text,history);
-        const notAsked=()=>{const ids=new Set(again.length?named().map(q=>q.ruleId):[]);return again.filter(a=>!ids.has(a.rule));};
+        // The question that tests the old belief carries the old rule's name, so before and since count the same mistake.
+        const retests=new Map<string,Question>(),tried=new Set<string>();
+        const named=()=>{
+          const kept=[...retests].map(([ruleId,question])=>({...question,ruleId}));
+          const others=assignRuleIds(checked.map(c=>c.question).filter(q=>![...retests.values()].includes(q)),rules.text,history.map(quiz=>({...quiz,questions:quiz.questions.filter(q=>!retests.has(q.ruleId))})));
+          const taken=new Set([...retests.keys(),...others.map(q=>q.ruleId)]);
+          const all=[...kept,...others.map(q=>{if(!retests.has(q.ruleId)) return q;let id=`${q.ruleId}-other`;while(taken.has(id)) id+='-new';taken.add(id);return {...q,ruleId:id};})];
+          return checked.map(c=>all.find(q=>q.id===c.question.id)!);
+        };
+        const notAsked=()=>again.filter(a=>!retests.has(a.ruleId));
+        /** Somebody who still holds the belief has to get the new question wrong: its right answer must contradict the belief. */
+        const findRetests=async(signal:AbortSignal)=>{
+          for(const [i,a] of again.entries()) for(const {question} of checked) {
+            if(retests.has(a.ruleId)||tried.has(`${a.ruleId} ${question.id}`)||[...retests.values()].includes(question)||!a.tests(question)) continue;
+            if(a.from===null) {retests.set(a.ruleId,question);continue;}
+            const truth=`Question: ${question.prompt} Answer: ${question.options.filter(o=>question.correctOptionIds.includes(o.id)).map(o=>o.text).join('. ')}`;
+            tried.add(`${a.ruleId} ${question.id}`);
+            const verdict=await providerCall('judge',report.calls,signal,s=>this.clients.relation(truth,a.from!,learned[i].wrongPick!,s)).catch(error=>{if(signal.aborted) throw error;return null;});
+            const sure=verdict?wantedProbability(verdict,'contradicts'):0;
+            if(sure>=(learned[i].contradicts??0)) learned[i].contradicts=sure;
+            if(sure>=config.generation.relationThreshold) retests.set(a.ruleId,question);
+          }
+        };
         const missing=()=>required.filter(topic=>!checked.some(c=>c.question.topics?.includes(topic)));
         const recovery=()=>{
           const untouched=new Set(partsNotTold(rules.text,checked.flatMap(c=>c.candidate.sentences)).filter(part=>!part.some).map(part=>flat(part.title)));
@@ -94,7 +115,8 @@ export class QuizGeneration {
           const runRound=async(signal:AbortSignal)=>{
           const recover=recovery();
           const count=round===0?config.generation.candidateCount:Math.max(config.minQuestions-checked.length,missing().length,recover.length,notAsked().length,1)+config.generation.refillExtra;
-          const writer=await providerCall('writer',report.calls,signal,s=>this.clients.write(rules.text,count,checked.map(c=>c.candidate.rule),missing(),s,recover,notAsked()),value=>{
+          const retryRules=notAsked().map(a=>({...a.forWriter,rule:round?`${a.forWriter.rule}-2`:a.forWriter.rule}));
+          const writer=await providerCall('writer',report.calls,signal,s=>this.clients.write(rules.text,count,checked.map(c=>c.candidate.rule),missing(),s,recover,retryRules),value=>{
             const shape=outputSchema.safeParse(value.output);
             if(!shape.success||shape.data.questions.length>count) throw new AppError(502,'writer_form','The writer returned an incomplete or malformed quiz. No unchecked questions were used.');
           });
@@ -140,24 +162,24 @@ export class QuizGeneration {
             }
             signal.throwIfAborted();report.accepted=checked.length;update(); await this.jobs.checkpoint(id,report);
           }
+          await findRetests(signal);
           };
-          if(round>0&&checked.length>=config.minQuestions) {
-            const available=config.generation.totalTimeoutMs-(performance.now()-ticking)-config.generation.activationReserveMs;
-            if(available<=0) {report.warnings=[...(report.warnings??[]),'Skipped the extra round to keep enough time to activate the checked quiz.'];break;}
-            try {await bounded(runRound,Math.min(config.generation.refillTimeoutMs,available),signal);}
-            catch(error) {
-              if(signal.aborted) throw error;
-              report.warnings=[...(report.warnings??[]),`The extra round did not finish. Kept ${checked.length} checked questions.`];
-              break;
-            }
-          } else await runRound(signal);
+          const available=config.generation.totalTimeoutMs-(performance.now()-ticking)-config.generation.activationReserveMs;
+          if(available<=0) {
+            if(checked.length<config.minQuestions) throw new AppError(504,'generation_timeout','The time limit was reached before enough questions were checked.');
+            report.warnings=[...(report.warnings??[]),'Skipped the extra round to keep enough time to activate the checked quiz.'];break;
+          }
+          try {await bounded(runRound,round>0&&checked.length>=config.minQuestions?Math.min(config.generation.refillTimeoutMs,available):available,signal);}
+          catch(error) {
+            if(signal.aborted||checked.length<config.minQuestions) throw error;
+            report.warnings=[...(report.warnings??[]),`The extra round or checks did not finish. Kept ${checked.length} checked questions.`];break;
+          }
           if(checked.length>=config.minQuestions&&!missing().length&&!recovery().length&&!notAsked().length) break;
         }
         if(checked.length<config.minQuestions) throw new AppError(502,'not_enough_checked','Too few rules for a quiz: fewer than five distinct rules passed checking. Read the house rules instead.');
         report.warnings=[...(report.warnings??[]),...missing().map(topic=>`No checked question about ${topic}. Read that part of the rules with the guest.`)];
-        const questions=chooseCandidates(named(),config.maxQuestions,true,again.map(a=>a.rule));
-        // The same question once more would only repeat the old number.
-        for(const [i,a] of again.entries()) learned[i].asked=questions.some(q=>q.ruleId===a.rule&&!a.earlier_questions.some(p=>flat(p)===flat(q.prompt)));
+        const questions=chooseCandidates(named(),config.maxQuestions,true,[...retests.keys()]);
+        for(const l of learned) l.asked=retests.has(l.ruleId)&&questions.some(q=>q.id===retests.get(l.ruleId)!.id);
         report.selected=questions.length;report.checked=checked.map(c=>({...c,question:questions.find(q=>q.id===c.question.id)??c.question}));
         const fresh=await this.source.refresh(buildingId,signal);
         if(fresh.cached||fresh.hash!==rules.hash) throw new AppError(409,'rules_changed_during_generation','The rules changed or became unavailable while this quiz was being made. No new quiz was activated.');
