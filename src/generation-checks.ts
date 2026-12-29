@@ -1,7 +1,6 @@
 import {config} from './config.ts';
 import type {ChoiceReply} from './ai-clients.ts';
 import {candidateSchema} from './generation-request.ts';
-import type {Question} from './model.ts';
 import {normalizeQuote} from './quizzes.ts';
 import {wholeSourceSentences} from './source-sentences.ts';
 export const flat=(s:string)=>normalizeQuote(s).replaceAll('*','').toLowerCase();

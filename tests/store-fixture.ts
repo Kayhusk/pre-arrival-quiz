@@ -2,7 +2,6 @@ import {Store as RuntimeStore} from '../src/store.ts';
 import {recordedQuizzes as authoredQuizzes,checkedRecordings as runtimeRecordings} from '../src/quizzes.ts';
 import {readRules as ownerRules} from '../src/rules.ts';
 import {readFileSync} from 'node:fs';
-import {config} from '../src/config.ts';
 import type {Database} from '../src/database.ts';
 import type {Quiz} from '../src/model.ts';
 import type {QuizProvider} from '../src/quizzes.ts';

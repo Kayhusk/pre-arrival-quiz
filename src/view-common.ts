@@ -16,11 +16,6 @@ export function houseArt(b: Building) {
   return `<img class="scene" src="/${h(b.art || 'street.svg')}" width="480" height="188" alt="">`;
 }
 
-export function staffLinks(b: Building) {
-  return `<a href="/desk?building=${h(b.id)}" aria-label="Front desk at ${h(b.name)}">Front desk</a>
-    <a href="/manager?building=${h(b.id)}" aria-label="Manager at ${h(b.name)}">Manager</a>`;
-}
-
 export function sentenceStart(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

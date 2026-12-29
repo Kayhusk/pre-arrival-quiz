@@ -11,7 +11,7 @@ import {generationPanel} from './generation-view.ts';
 
 import {json, html, redirect, formBody,apiBuilding} from './http-common.ts';
 
-export async function managerRoutes(req:IncomingMessage,res:ServerResponse,url:URL,store:Store,origin=url.origin):Promise<boolean> {
+export async function managerRoutes(req:IncomingMessage,res:ServerResponse,url:URL,store:Store,_origin=url.origin):Promise<boolean> {
   const path=url.pathname,method=req.method==='HEAD'?'GET':req.method;
   const generation:(NonNullable<Store['generation']>&{
     start?:(buildingId:string,identity:RequestIdentity)=>Promise<unknown>;
@@ -69,9 +69,8 @@ export async function managerRoutes(req:IncomingMessage,res:ServerResponse,url:U
 }
 
 
-export async function managerApi(req:IncomingMessage,res:ServerResponse,url:URL,store:Store,origin=url.origin):Promise<boolean> {
+export async function managerApi(req:IncomingMessage,res:ServerResponse,url:URL,store:Store,_origin=url.origin):Promise<boolean> {
   const path=url.pathname,method=req.method==='HEAD'?'GET':req.method;
-  let match:RegExpExecArray|null;
       if (method === 'GET' && path === '/api/manager') { json(res, await store.manager(apiBuilding(url))); return true; }
 
   return false;

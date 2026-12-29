@@ -112,7 +112,6 @@ test('open differs from unsure; one locked try drives desk and manager', async (
   try {
     const arrival = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'Demo van', arrivalDate: '2026-12-30' });
     const first = await store.start(arrival.token);
-    const quiz = await store.quiz(first.quizId);
     const saved = await store.save(arrival.token, first.id, 0, { parking: { optionIds: [], unsure: true } });
     await assert.rejects(() => store.submit(arrival.token, first.id, saved.revision), /still open/);
     const sent = await store.submit(arrival.token, first.id, saved.revision, true);

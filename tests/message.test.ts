@@ -14,7 +14,6 @@ import { once } from 'node:events';
 import { Store } from './store-fixture.ts';
 import { enableLive } from '../src/live.ts';
 import { handler } from '../src/http.ts';
-import { config } from '../src/config.ts';
 import type { GenerationRun } from '../src/generation-store.ts';
 
 const quizzes = [...JSON.parse(readFileSync('fixtures/recorded-live-0.2.0.json', 'utf8')) as Quiz[], ...recordedQuizzes()];

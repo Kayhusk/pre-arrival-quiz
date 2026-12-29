@@ -3,7 +3,6 @@ import {readFile} from 'node:fs/promises';
 import {AppError} from './config.ts';
 import {Store} from './store.ts';
 import * as views from './views.ts';
-import * as staff from './staff.ts';
 
 import {json, html} from './http-common.ts';
 import {t} from './text.ts';

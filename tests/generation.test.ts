@@ -38,7 +38,7 @@ function fake(c=candidates()) {
   const right=new Set(c.flatMap(q=>q.options.filter(o=>o.right).map(o=>o.text)));
   const clients={ready:()=>true,
     async write(page,count,covered,missing,_signal,recover=[],_again=[],known=[]){calls.writes.push({count,covered,missing,page,recover,known});return {output:{questions:c.filter(q=>!covered.includes(q.rule)).slice(0,count)},model:config.generation.writerModel,usage};},
-    async relation(page,question,option){calls.relations++;assert.equal(page,readRules('harbor-lofts'));return answer(right.has(option)?'supports':'contradicts');},
+    async relation(page,_question,option){calls.relations++;assert.equal(page,readRules('harbor-lofts'));return answer(right.has(option)?'supports':'contradicts');},
     async about(){calls.about++;return verdict('arrange',aboutKinds);},
     async wording(page,text){assert.equal(page,readRules('harbor-lofts'));calls.wording.push(text);return verdict('valid',wordingKinds);},
     async quoted(quote,question,option){calls.quoted.push({quote,question,option});return answer(right.has(option)?'supports':'contradicts');},

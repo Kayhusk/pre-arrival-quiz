@@ -8,7 +8,7 @@ import type {Store} from './store.ts';
 import {enough, oftenMissed} from './learning.ts';
 import {readAt} from './dates.ts';
 import {rule, staffPage} from './staff-common.ts';
-export function managerPage(buildingId: string, report: Awaited<ReturnType<Store['manager']>>, now = new Date(), current: Quiz | null = null) {
+export function managerPage(buildingId: string, report: Awaited<ReturnType<Store['manager']>>, _now = new Date(), current: Quiz | null = null) {
   const b = getBuilding(buildingId), few = report.firstAttempts < config.smallSampleSize;
   const rules = report.rules.filter(r => r.didntKnow), known = report.rules.filter(r => !r.didntKnow);
   type Row = typeof rules[number];

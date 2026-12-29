@@ -96,7 +96,7 @@ export function checkPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, elsewh
     <nav class="again">${open.length ? '' : `<a class="rules-link" href="${path}?q=0">${h(t('guest.open.again'))}</a>`}${stayQuestions(config.topics, quiz.rulesText).length ? `<a class="rules-link" href="${path}/stay?back=check">${h(t('guest.open.stay'))}</a>` : ''}</nav>`);
 }
 
-export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, current: Pick<Quiz, 'rulesText'>, late = false, now = new Date(), replies: Record<string, Reply> = {}) {
+export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, current: Pick<Quiz, 'rulesText'>, late = false, _now = new Date(), replies: Record<string, Reply> = {}) {
   const b = getBuilding(arrival.buildingId), desk = sentenceStart(b.desk), link = rulesLink(arrival), path = root(arrival.token, attempt.id), { topics } = config;
   const stands = onPage(current.rulesText), stay = attempt.stay ?? {};
   const results = new Map(attempt.result!.questions.map(r => [r.questionId, r])), of = (q: Question) => results.get(q.id)!;

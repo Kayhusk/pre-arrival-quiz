@@ -26,10 +26,10 @@ export async function start(this: Store, token: string, retake = false): Promise
     const id = await this.db.transaction(async tx => {
       await tx.query('SELECT id FROM arrivals WHERE id=$1 FOR UPDATE', [arrival.id]);
       const latest = (await tx.query<Attempt>(`SELECT ${attemptColumns} FROM attempts WHERE arrival_id=$1 ORDER BY number DESC LIMIT 1`, [arrival.id])).rows[0];
-      if (latest && (!retake || !latest.submittedAt)) return latest.id;
+      if (latest) return latest.id;
       if(source.hash!==quiz.rulesHash) throw new AppError(503,'rules_changed','These questions are paused while the house rules are checked. You can still read the house rules.');
       const attemptId = randomUUID();
-      await tx.query('INSERT INTO attempts(id,arrival_id,quiz_id,number) VALUES ($1,$2,$3,$4)', [attemptId, arrival.id, quiz.id, (latest?.number ?? 0) + 1]);
+      await tx.query('INSERT INTO attempts(id,arrival_id,quiz_id,number) VALUES ($1,$2,$3,$4)', [attemptId, arrival.id, quiz.id, 1]);
       return attemptId;
     });
     return this.attempt(token, id);

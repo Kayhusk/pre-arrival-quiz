@@ -1,5 +1,5 @@
 import type {IncomingMessage, ServerResponse} from 'node:http';
-import {AppError, config, getBuilding} from './config.ts';
+import {AppError, config} from './config.ts';
 import {Store} from './store.ts';
 import * as views from './views.ts';
 
