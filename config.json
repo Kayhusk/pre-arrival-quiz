@@ -1,0 +1,10 @@
+{
+  "host": "127.0.0.1", "port": 8813, "dataDir": "./data/postgres",
+  "maxPoints": 4, "weightRatio": 1.1, "minQuestions": 5, "maxQuestions": 8,
+  "maxCorrectOptions": 2, "bodyLimitBytes": 65536, "guestNameLimit": 80,
+  "smallSampleSize": 10, "arrivalWindowDays": 14,
+  "buildings": [
+    { "id": "harbor-lofts", "name": "Harbor Lofts", "desk": "the front desk", "deskContact": "", "timeZone": "America/New_York", "rulesFile": "house-rules-harbor-lofts.md", "intro": "Check-out is at **11:00 AM**." },
+    { "id": "pine-court", "name": "Pine Court Residences", "desk": "the concierge", "deskContact": "", "timeZone": "America/New_York", "rulesFile": "house-rules-pine-court.md", "intro": "Check-in is from **3:00 PM**." }
+  ]
+}

@@ -1,0 +1,33 @@
+import { AppError, config } from './config.ts';
+import type { Answer, Answers, Question, Quiz, Score } from './model.ts';
+
+export function normalizeAnswer(question: Question, input: unknown): Answer {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AppError(400, 'invalid_answer', 'An answer must contain optionIds and unsure.');
+  const raw = input as Record<string, unknown>;
+  if (!Array.isArray(raw.optionIds) || raw.optionIds.some(id => typeof id !== 'string') || typeof raw.unsure !== 'boolean') throw new AppError(400, 'invalid_answer', 'Use a list of option IDs and a boolean unsure flag.');
+  const ids = raw.optionIds as string[];
+  if (new Set(ids).size !== ids.length || ids.some(id => !question.options.some(option => option.id === id))) throw new AppError(400, 'invalid_option', 'Those options do not belong to this question.');
+  return { optionIds: raw.unsure ? [] : ids.slice().sort(), unsure: raw.unsure, leftOpen: !raw.unsure && ids.length === 0 };
+}
+
+export function questionScore(question: Question, answer: Answer): number {
+  if (answer.unsure || answer.leftOpen || !answer.optionIds.length) return 0;
+  const right = question.correctOptionIds;
+  const selectedRight = answer.optionIds.filter(id => right.includes(id)).length;
+  const selectedWrong = answer.optionIds.length - selectedRight;
+  if (right.length === 1) return selectedRight === 1 && selectedWrong === 0 ? config.maxPoints : 0;
+  return config.maxPoints * Math.max(0, selectedRight / right.length - selectedWrong / (question.options.length - right.length));
+}
+
+export function scoreQuiz(quiz: Quiz, answers: Answers): Score {
+  if (quiz.weights.length !== quiz.questions.length || quiz.weights.some(w => !Number.isFinite(w) || w <= 0)) throw new Error('Invalid frozen quiz weights.');
+  const questions = quiz.questions.map(question => {
+    const answer = answers[question.id] ?? { optionIds: [], unsure: false, leftOpen: true };
+    return { questionId: question.id, ruleId: question.ruleId, score: questionScore(question, answer),
+      missedOptionIds: question.correctOptionIds.filter(id => !answer.optionIds.includes(id)),
+      wrongOptionIds: answer.optionIds.filter(id => !question.correctOptionIds.includes(id)), unsure: answer.unsure, leftOpen: answer.leftOpen };
+  });
+  const weightTotal = quiz.weights.reduce((a, b) => a + b, 0);
+  const weightedTotal = questions.reduce((sum, q, i) => sum + q.score * quiz.weights[i], 0);
+  return { questions, weightedTotal, weightTotal, finalScore: weightedTotal / weightTotal };
+}
