@@ -10,6 +10,7 @@ import * as views from './views.ts';
 import * as staff from './staff.ts';
 import { readRules } from './rules.ts';
 import { generationPanel } from './generation-view.ts';
+import {publicGenerationRun} from './generation-public.ts';
 
 function json(res: ServerResponse, data: unknown, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); }
 function html(res: ServerResponse, data: string, status = 200) { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(data); }
@@ -47,13 +48,16 @@ function goOn(quiz: Quiz, attempt: Attempt): string {
   return open >= 0 ? `?q=${open}&open=1` : '/check';
 }
 
+/** There is no quiz to start at the moment. That is no fault of the guest's, so it gets a page of its own. */
+const notNow = (error: unknown) => error instanceof AppError && ['rules_changed', 'quiz_unavailable'].includes(error.code);
+
 export function handler(store: Store, origin: string) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     let path = req.url ?? '/';
     const method = req.method==='HEAD'?'GET':req.method;
     try {
@@ -70,8 +74,8 @@ export function handler(store: Store, origin: string) {
       let liveMatch=/^\/api\/buildings\/([^/]+)\/quizzes$/.exec(path);
       if(liveMatch&&store.generation) {
         const id=getBuilding(liveMatch[1]).id;
-        if(method==='GET') { json(res,{ready:store.generation.ready(),run:await store.generation.jobs.latest(id)});return; }
-        if(method==='POST') { await objectBody(req);const result=await store.generation.make(id);json(res,result,result.status==='active'?201:502);return; }
+        if(method==='GET') { json(res,{ready:store.generation.ready(),run:publicGenerationRun(await store.generation.jobs.latest(id))});return; }
+        if(method==='POST') { await objectBody(req);const result=await store.generation.make(id);json(res,publicGenerationRun(result),result.status==='active'?201:502);return; }
       }
       liveMatch=/^\/raw-rules\/([^/]+)$/.exec(path);
       if(method==='GET'&&liveMatch) {const text=readRules(getBuilding(liveMatch[1]).id);res.writeHead(200,{'Content-Type':'text/markdown; charset=utf-8'});res.end(text);return;}
@@ -130,14 +134,21 @@ export function handler(store: Store, origin: string) {
       if (match) {
         const arrival = await store.arrival(match[1]);
         if (method === 'POST' && match[2]) {
-          const data = await formBody(req); const attempt = await store.start(arrival.token, data.get('retake') === '1');
+          const data = await formBody(req); let attempt;
+          try { attempt = await store.start(arrival.token, data.get('retake') === '1'); }
+          catch (error) { if (notNow(error)) { redirect(res, `/guest/${arrival.token}`); return; } throw error; }
           const quiz=await store.quiz(attempt.quizId);
           redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}${attempt.submittedAt ? '' : goOn(quiz, attempt)}`); return;
         }
         if (method === 'GET' && !match[2]) {
           const attempt = await store.latest(arrival.id);
           if (attempt?.submittedAt) { redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}`); return; }
-          html(res, views.start(arrival, attempt?await store.quiz(attempt.quizId):await store.availableQuiz(arrival.buildingId), attempt, store.now())); return;
+          try {
+            const rules = await store.rules(arrival.buildingId);
+            html(res, views.start(arrival, attempt ? await store.quiz(attempt.quizId) : await store.availableQuiz(arrival.buildingId, rules), attempt, store.now(), rules.text));
+          }
+          catch (error) { if (notNow(error)) html(res, views.waitingPage(arrival, (error as AppError).code, store.now())); else throw error; }
+          return;
         }
       }
       match = /^\/guest\/([^/]+)\/attempts\/([^/]+)(\/(answer|submit|check))?$/.exec(path);
@@ -146,7 +157,7 @@ export function handler(store: Store, origin: string) {
         let attempt = await store.attempt(token, id); const quiz = await store.quiz(attempt.quizId);
         const base = `/guest/${token}/attempts/${id}`;
         if (method === 'GET' && !match[3]) {
-          if (attempt.submittedAt) { const rules=await store.rules(arrival.buildingId); html(res, views.resultPage(arrival, attempt, quiz, {rulesHash:rules.cached?'unavailable':rules.hash}, url.searchParams.get('note') === 'late', store.now())); }
+          if (attempt.submittedAt) { const rules=await store.rules(arrival.buildingId); html(res, views.resultPage(arrival, attempt, quiz, {rulesText:rules.text}, url.searchParams.get('note') === 'late', store.now())); }
           else if (!url.searchParams.has('q')) redirect(res, base + goOn(quiz, attempt));
           else {
             const q = Number(url.searchParams.get('q'));

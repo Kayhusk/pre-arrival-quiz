@@ -10,6 +10,12 @@ export function ruleEvidence(question: Question, result?: QuestionResult): strin
   ].map(normalizeQuote))];
 }
 
+/** Which sentences are on this page, word for word. */
+export function onPage(rulesText: string) {
+  const page = normalizeQuote(rulesText);
+  return (sentence: string) => page.includes(normalizeQuote(sentence));
+}
+
 export function needsCorrection(result: QuestionResult): boolean {
   return result.unsure || result.leftOpen || result.wrongOptionIds.length > 0 || result.missedOptionIds.length > 0;
 }

@@ -15,6 +15,7 @@ import {generationPanel} from '../src/generation-view.ts';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {handler} from '../src/http.ts';
+import {deskPage} from '../src/staff.ts';
 
 const clock=()=>new Date('2026-12-29T17:00:00Z');
 const usage:Usage={inputTokens:12,outputTokens:6,costUsd:0.001,costKind:'reported'};
@@ -90,6 +91,16 @@ test('source is rejected for HTTP, HTML, empty, oversize or non-UTF8 responses',
   for(const response of samples) await assert.rejects(()=>fetchMarkdown('https://rules.example/page',new AbortController().signal,async()=>response));
 });
 
+test('bundled relative rules never make a self-request to a protected deployment',async()=>{
+  const x=await setup();let selfRequests=0;
+  try {
+    const source=new RuleSource(x.store.db,'https://deployment.invalid',{now:clock});
+    source.fetcher=async()=>{selfRequests++;return new Response('Sign in',{status:401});};
+    const result=await new QuizGeneration(x.jobs,source,x.clients,clock).make('harbor-lofts');
+    assert.equal(result.status,'active');assert.equal(selfRequests,0);
+  } finally {await x.store.close();}
+});
+
 test('one key or no keys keep recorded mode and never start a paid job',async()=>{
   for(const env of [{},{ANTHROPIC_API_KEY:'test-placeholder'},{AI_GATEWAY_API_KEY:'test-placeholder'}]) assert.equal(sdkClients(env).ready(),false);
   const stubs=fake();stubs.clients.ready=()=>false;
@@ -105,7 +116,7 @@ test('unreachable source makes no AI call; guests keep checked text and staff se
     assert.equal(result.report.error,'rules_unreachable');assert(result.report.fallbackQuizId);
     const arrival=await x.store.createArrival({buildingId:'harbor-lofts',guestName:'Cached',arrivalDate:'2026-12-30'});
     assert((await x.store.start(arrival.token)).quizId.includes('recorded'));
-    assert((await x.store.desk('harbor-lofts'))[0].rulesNotice!.includes('unavailable since'));
+    assert((await x.store.desk('harbor-lofts'))[0].rules.unreadSince);
     const page=generationPanel('harbor-lofts',true,await x.store.currentQuiz('harbor-lofts'),await x.jobs.latest('harbor-lofts'));
     assert(page.includes('No AI call was made'));
   } finally {await x.store.close();}
@@ -119,6 +130,66 @@ test('code rejects missing quotes and wrong numbers before Jev; scenario numbers
   const wrong=structuredClone(q);wrong.options.find(o=>o.right)!.text='You can arrive at 12345.';assert(candidateProblems(wrong,readRules('harbor-lofts')).some(p=>p.includes('12345')));
   wrong.question+=' You arrive at 12345.';assert(!candidateProblems(wrong,readRules('harbor-lofts')).some(p=>p.includes('12345')));
   assert.equal(wantedProbability({...answer('contradicts'),confidence:0.99},'supports'),0);
+});
+
+test('a broken or malformed writer gets one bounded retry and keeps only safe diagnostics',async()=>{
+  for(const malformed of [false,true]) {
+    const stubs=fake();const write=stubs.clients.write;let tries=0;
+    stubs.clients.write=async(...args)=>{
+      if(++tries===1) {
+        if(malformed) return {output:null,model:'stub',usage,stopReason:'max_tokens'};
+        throw Object.assign(new Error('secret request body must never be saved'),{status:503,cause:{code:'ECONNRESET'}});
+      }
+      return write(...args);
+    };
+    const x=await setup({clients:stubs.clients});
+    try {
+      const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');assert.equal(tries,2);
+      const attempts=result.report.calls.filter(c=>c.service==='writer');assert.equal(attempts.length,2);assert.equal(attempts[0].attempt,1);assert(attempts[0].error);
+      if(malformed) assert.equal(attempts[0].stopReason,'max_tokens');else {assert.equal(attempts[0].error.status,503);assert.equal(attempts[0].error.code,'ECONNRESET');assert.equal(result.report.cost.complete,false);}
+      assert(!JSON.stringify(result.report).includes('secret request body'));
+    } finally {await x.store.close();}
+  }
+});
+
+test('Jev retries a broken answer once, then rejects that question without losing the other checked rules',async()=>{
+  for(const persistent of [false,true]) {
+    const c=candidates(),stubs=fake(c),relation=stubs.clients.relation;let failures=0;
+    stubs.clients.relation=async(...args)=>{
+      if(args[1]===c[0].question&&(persistent||failures===0)) {failures++;throw new Error('temporary outage');}
+      return relation(...args);
+    };
+    const x=await setup({clients:stubs.clients});
+    try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');assert(failures>=1);if(persistent) {assert(result.report.rejections.some(r=>r.reasons.some(s=>s.includes('Not judged'))));assert.equal(result.report.accepted,7);}else assert.equal(result.report.accepted,8);}
+    finally {await x.store.close();}
+  }
+});
+
+test('a rejected lockout question forces a refill even with enough questions and all topics covered',async()=>{
+  const c=candidates();c[0].consequences=['lockout'];c.forEach(q=>q.topics=['parking','noise','check-in','deposits']);
+  const stubs=fake(c),relation=stubs.clients.relation,write=stubs.clients.write;let unclear=true,recovered:{rule:string;reasons:string[]}[]=[];
+  stubs.clients.relation=async(...args)=>{if(args[1]===c[0].question&&unclear) {unclear=false;return answer('says_nothing');}return relation(...args);};
+  stubs.clients.write=async(...args)=>{recovered=args[5]??[];return write(...args);};
+  const x=await setup({clients:stubs.clients});
+  try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');assert.equal(stubs.calls.writes.length,2);assert.equal(recovered[0].rule,c[0].rule);assert(recovered[0].reasons.some(s=>s.includes('Unclear option:')));assert.equal(result.report.accepted,8);}
+  finally {await x.store.close();}
+});
+
+test('missing required topics warn staff after a refill and duplicate supporting sentences never inflate rule count',async()=>{
+  const c=candidates();c.forEach(q=>q.topics=['other']);const stubs=fake(c);
+  const x=await setup({clients:stubs.clients});
+  try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');assert.equal(stubs.calls.writes.length,2);assert.equal(result.report.warnings!.length,4);assert(generationPanel('harbor-lofts',true,await x.store.currentQuiz('harbor-lofts'),await x.jobs.latest('harbor-lofts')).includes('No checked question about parking'));}
+  finally {await x.store.close();}
+  const repeated=candidates().slice(0,3).flatMap(q=>[q,{...q,rule:q.rule+'-another-name'}]);const dup=fake(repeated),y=await setup({clients:dup.clients});
+  try {const result=await y.generation.make('harbor-lofts');assert.equal(result.status,'failed');assert.equal(result.report.accepted,3);assert(result.report.rejections.some(r=>r.reasons.includes('Asks about the same rule.')));assert(result.report.message!.includes('Too few rules'));}
+  finally {await y.store.close();}
+});
+
+test('each unpunctuated list item is a complete source unit, while a fragment still fails',()=>{
+  const q=candidates()[0],line='Ask the desk before bringing a van';
+  const page=readRules('harbor-lofts')+`\n## Before arrival\n- ${line}\n- Bring your booking number\n`;
+  q.sentences=[line];assert.deepEqual(candidateProblems(q,page),[]);
+  q.sentences=['before bringing a van'];assert(candidateProblems(q,page).some(s=>s.includes('complete source sentence')));
 });
 
 test('malformed writer, low wanted probability, and Jev outage leave the same checked quiz active',async()=>{
@@ -208,10 +279,69 @@ test('manager form and API use the same checked generation path; raw rules stay 
     const raw=await fetch(base+config.buildings[0].rulesUrl);assert(raw.headers.get('content-type')!.startsWith('text/markdown'));assert.equal(await raw.text(),readRules('harbor-lofts'));
     const readable=await fetch(base+'/rules/harbor-lofts');assert(readable.headers.get('content-type')!.startsWith('text/html'));
     const manager=await (await fetch(base+'/manager?building=harbor-lofts')).text();assert(manager.includes('Make a new quiz'));assert(!manager.includes("can't make new ones"));
-    const result=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(result.status,201);assert.equal((await result.json() as {status:string}).status,'active');
-    const latest=await fetch(base+'/api/buildings/harbor-lofts/quizzes');assert.equal((await latest.json() as {run:{status:string}}).run.status,'active');
+    const result=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(result.status,201);const posted=await result.text();assert.equal(JSON.parse(posted).status,'active');
+    const latest=await fetch(base+'/api/buildings/harbor-lofts/quizzes');const listed=await latest.text();assert.equal(JSON.parse(listed).run.status,'active');
+    for(const receipt of [posted,listed]) for(const secret of ['correctOptionIds','"checked"','"candidate"','"right":true']) assert(!receipt.includes(secret),secret);
     const page=await (await fetch(base+'/manager?building=harbor-lofts')).text();assert(page.includes('8 written, 8 checked, 8 selected'));assert(page.includes('The new checked quiz is ready.'));
     x.clients.ready=()=>false;
     const disabled=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(disabled.status,503);
   } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await x.store.close();}
+});
+
+test('a page that changed and then went down: the desk keeps both facts, and compares with the text last fetched',async()=>{
+  let page=readRules('harbor-lofts'),down=false,calls=0;
+  const x=await setup({fetcher:async()=>{calls++;if(down) throw new Error('network down');return new Response(page,{headers:{'content-type':'text/markdown'}});}});
+  try {
+    const arrival=await x.store.createArrival({buildingId:'harbor-lofts',guestName:'Van',arrivalDate:'2026-12-30'}),attempt=await x.store.start(arrival.token);
+    await x.store.submit(arrival.token,attempt.id,0,true);
+    page=page.replace('taller than **2.0 m**','taller than **1.8 m**');await x.store.desk('harbor-lofts');down=true;
+    const [row]=await x.store.desk('harbor-lofts'),html=deskPage('harbor-lofts',[row],'http://127.0.0.1:8813',x.store.now());
+    assert(row.rules.changed&&row.rules.unreadSince&&row.quizPaused);
+    assert(row.message.includes('A spot must be booked')&&!row.message.includes('2.0 m')&&!row.message.includes('1.8 m'));
+    assert(html.includes("The house rules page can&#39;t be read since")&&html.includes('The house rules page has changed.')&&html.includes('Vehicles taller than 2.0 m')&&html.includes('Mark settled'));
+    const next=await x.store.createArrival({buildingId:'harbor-lofts',guestName:'New',arrivalDate:'2026-12-30'});
+    await assert.rejects(()=>x.store.start(next.token),/paused/);
+    // A guest's page asks the address once, not once per question about it.
+    calls=0;const rules=await x.store.rules('harbor-lofts');await assert.rejects(()=>x.store.availableQuiz('harbor-lofts',rules),/paused/);assert.equal(calls,1);
+  } finally {await x.store.close();}
+});
+
+test('page views share one reading of the rules address, also a failed one; making a quiz always reads again',async()=>{
+  let page=readRules('harbor-lofts'),down=false,asked=0,time=clock().getTime();
+  const now=()=>new Date(time),fetcher=(async()=>{asked++;await new Promise(done=>setTimeout(done,5));if(down) throw new Error('network down');return new Response(page,{headers:{'content-type':'text/markdown'}});}) as typeof fetch;
+  const x=await setup({fetcher,now}),id='harbor-lofts',memory=config.rulesMemorySeconds*1000;
+  const other=new RuleSource(x.store.db,'http://127.0.0.1:8813',{fetcher,now});
+  x.store.rulesReader=b=>x.source.recent(b);
+  try {
+    await Promise.all([x.store.rules(id),x.store.desk(id),x.store.availableQuiz(id)]);assert.equal(asked,1);
+    time+=memory-1;assert.equal((await x.store.rules(id)).cached,false);assert.equal((await other.recent(id)).text,page);assert.equal(asked,1);
+    page+='\nA new rule.';time+=1;assert.equal((await x.store.rules(id)).text,page);assert.equal(asked,2);
+    down=true;time+=memory;
+    const failed=await x.store.rules(id);assert(failed.cached&&failed.failedSince);assert.equal(asked,3);
+    time+=memory-1;assert.deepEqual(await x.store.rules(id),failed);assert.deepEqual(await other.recent(id),failed);assert.equal(asked,3);
+    down=false;time+=1;assert.equal((await x.store.rules(id)).cached,false);assert.equal(asked,4);
+    // The owner corrects the page and makes a quiz at once: read before and after, and nobody still sees the old page.
+    page=readRules(id);await assert.rejects(()=>x.store.availableQuiz(id),/paused/);
+    assert.equal((await x.generation.make(id)).status,'active');assert.equal(asked,6);
+    assert((await x.store.availableQuiz(id)).id.includes('live'));assert.equal((await other.recent(id)).text,page);assert.equal(asked,6);
+  } finally {await x.store.close();}
+});
+
+test('a new address that fails is remembered too, and the page of the old address is not shown for it',async()=>{
+  let asked=0,down=false;const building=config.buildings[0],before=building.rulesUrl;
+  const x=await setup({fetcher:(async()=>{asked++;if(down) throw new Error('network down');return new Response('Old address.',{headers:{'content-type':'text/plain'}});}) as typeof fetch});
+  try {
+    assert.equal((await x.source.recent(building.id)).text,'Old address.');
+    building.rulesUrl='https://rules.example/moved';down=true;
+    for(let view=0;view<3;view++) {const rules=await x.source.recent(building.id);assert(rules.cached);assert.equal(rules.text,readRules(building.id));}
+    assert.equal(asked,2);
+  } finally {building.rulesUrl=before;await x.store.close();}
+});
+
+test('a quiz that is stopped while reading the rules leaves no failure behind for the guests',async()=>{
+  const x=await setup({fetcher:(()=>new Promise(()=>{})) as unknown as typeof fetch}),stop=new AbortController();
+  try {
+    const reading=x.source.refresh('harbor-lofts',stop.signal);stop.abort();await assert.rejects(()=>reading);
+    assert.equal((await x.store.db.query('SELECT 1 FROM rule_sources')).rows.length,0);
+  } finally {await x.store.close();}
 });

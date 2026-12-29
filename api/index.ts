@@ -17,7 +17,7 @@ const application = retryingApplication(async () => {
   const store = new Store(database);
   return store.init(undefined,{migrations:false}).then(()=>{
     if(!process.env.VERCEL_URL) throw new Error('Deployment address is missing.');
-    enableLive(store,`https://${process.env.VERCEL_URL}`);
+    enableLive(store,process.env.APP_ORIGIN??`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL??process.env.VERCEL_URL}`);
     return store;
   }).catch(async error=>{ await store.close(); throw error; });
 });

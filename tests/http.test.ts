@@ -224,6 +224,35 @@ test('every page reads the same clock, and a wrong booking goes back to the form
   } finally { await instance.close(); }
 });
 
+test('somebody with a link but no quiz to start gets a true sentence and a way on', async () => {
+  const instance = await app();
+  try {
+    const arrival = await instance.store.createArrival({buildingId:'pine-court',guestName:'Not started',arrivalDate:'2026-12-30'}), link = `/guest/${arrival.token}`;
+    const read = instance.store.source; instance.store.source = id => read(id)+'\nA new line.';
+    const pressed = await fetch(instance.base+link+'/start',form(new URLSearchParams())); assert.equal(pressed.status,303); assert.equal(pressed.headers.get('location'),link);
+    const waiting = await fetch(instance.base+link), page = await waiting.text(); assert.equal(waiting.status,200);
+    assert(page.includes('Not started, you arrive tomorrow') && page.includes('so our questions are on hold') && page.includes(`href="/rules/pine-court?guest=${arrival.token}"`));
+    assert(!page.includes('did not finish') && !page.includes('<form'));
+    instance.store.source = read; assert((await (await fetch(instance.base+link)).text()).includes('<form'));
+    await instance.store.db.query("DELETE FROM current_quizzes WHERE building_id='pine-court'");
+    assert((await (await fetch(instance.base+link)).text()).includes('There are no questions for this house yet.'));
+    const desk = await (await fetch(instance.base+'/desk?building=pine-court')).text(); assert(desk.includes('Not started') && desk.includes('Copy house rules') && !desk.includes('has changed'));
+  } finally { await instance.close(); }
+});
+
+test('the desk can ask for itself again: same address, same page, until something changed', async () => {
+  const instance = await app();
+  try {
+    const arrival = await instance.store.createArrival({buildingId:'pine-court',guestName:'Other tab',arrivalDate:'2026-12-30'});
+    const main = async () => { const page = await (await fetch(instance.base+'/desk?building=pine-court')).text(); assert(page.includes('id="fresh" role="status" hidden')); return page.slice(page.indexOf('<main'),page.indexOf('</main>')); };
+    const before = await main(); assert.equal(await main(),before);
+    const attempt = await instance.store.start(arrival.token); await instance.store.submit(arrival.token,attempt.id,0,true);
+    assert.notEqual(await main(),before);
+    assert(!(await (await fetch(instance.base+'/manager?building=pine-court')).text()).includes('id="fresh"'));
+    assert.match((await fetch(instance.base+'/')).headers.get('content-security-policy')!,/connect-src 'self'/);
+  } finally { await instance.close(); }
+});
+
 test('bad inputs stay clear failures and foreign origins cannot post forms', async () => {
   const instance = await app();
   try {

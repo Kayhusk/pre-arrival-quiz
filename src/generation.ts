@@ -11,7 +11,8 @@ import {normalizeQuote} from './quizzes.ts';
 import {chooseCandidates} from './selection.ts';
 import {bounded} from './deadline.ts';
 import {wholeSourceSentences} from './source-sentences.ts';
-import {assignRuleIds} from './rule-identity.ts';
+import {assignRuleIds,sameRule} from './rule-identity.ts';
+import {providerCall,type CallRecord} from './provider-call.ts';
 
 const flat=(s:string)=>normalizeQuote(s).replaceAll('*','').toLowerCase();
 export const numbers=(s:string)=>[...flat(s).matchAll(/\$?\d+(?::\d\d)?(?:\.\d+)?/g)].map(m=>m[0].replace('$','').replace(/:00$/,''));
@@ -40,8 +41,7 @@ export function wantedProbability(reply:ChoiceReply,wanted:string) {
 }
 export type CheckedCandidate={candidate:Candidate;question:Question;verdicts:ChoiceReply[];arrivalVerdict:ChoiceReply};
 export type Rejection={rule:string;reasons:string[];candidate:unknown;verdicts?:ChoiceReply[]};
-type CallRecord={service:'writer'|'judge';model:string;usage:Usage};
-export type GenerationReport={sourceUrl:string;rulesHash?:string;settings:Record<string,unknown>;written:number;accepted:number;selected:number;rejections:Rejection[];calls:CallRecord[];durationMs:number;error?:string;message?:string;fallbackQuizId?:string|null;cost:{knownUsd:number;complete:boolean;kind:'contains-estimates'};checked?:CheckedCandidate[]};
+export type GenerationReport={sourceUrl:string;rulesHash?:string;settings:Record<string,unknown>;written:number;accepted:number;selected:number;rejections:Rejection[];calls:CallRecord[];warnings?:string[];durationMs:number;error?:string;message?:string;fallbackQuizId?:string|null;cost:{knownUsd:number;complete:boolean;kind:'contains-estimates'};checked?:CheckedCandidate[]};
 
 export class QuizGeneration {
   jobs:GenerationStore; source:RuleSource; clients:AiClients; now:()=>Date;
@@ -65,10 +65,22 @@ export class QuizGeneration {
         const required=config.selection.requiredTopics.filter(topic=>(config.generation.topicPatterns[topic]??[]).some(pattern=>new RegExp(pattern,'i').test(rules.text)));
         const checked:CheckedCandidate[]=[];
         const missing=()=>required.filter(topic=>!checked.some(c=>c.question.topics?.includes(topic)));
+        const recovery=()=>report.rejections.flatMap(r=>{
+          const parsed=candidateSchema.safeParse(r.candidate);if(!parsed.success) return [];
+          const candidate=parsed.data;
+          if(!candidate.consequences.some(c=>config.generation.refillConsequences.includes(c))||checked.some(c=>sameRule(c.question,toQuestion(candidate,false),rules.text))) return [];
+          return [{rule:candidate.rule,reasons:r.reasons.map(reason=>{
+            const option=reason.match(/^Option (\d+):/);return option?`${reason} Unclear option: ${candidate.options[Number(option[1])-1]?.text??''}`:reason;
+          })}];
+        }).filter((r,i,all)=>all.findIndex(other=>other.rule===r.rule)===i);
         for(let round=0;round<2;round++) {
-          const count=round===0?config.generation.candidateCount:Math.max(config.minQuestions-checked.length,missing().length,1)+config.generation.refillExtra;
-          const writer=await bounded(s=>this.clients.write(rules.text,count,checked.map(c=>c.candidate.rule),missing(),s),config.generation.writerTimeoutMs,signal);
-          report.calls.push({service:'writer',model:writer.model,usage:writer.usage}); update();
+          const recover=recovery();
+          const count=round===0?config.generation.candidateCount:Math.max(config.minQuestions-checked.length,missing().length,recover.length,1)+config.generation.refillExtra;
+          const writer=await providerCall('writer',report.calls,signal,s=>this.clients.write(rules.text,count,checked.map(c=>c.candidate.rule),missing(),s,recover),value=>{
+            const shape=outputSchema.safeParse(value.output);
+            if(!shape.success||shape.data.questions.length>count) throw new AppError(502,'writer_form','The writer returned an incomplete or malformed quiz. No unchecked questions were used.');
+          });
+          update();
           const parsed=outputSchema.safeParse(writer.output);
           if(!parsed.success||parsed.data.questions.length>count) throw new AppError(502,'writer_form','The writer returned an incomplete or malformed quiz. No unchecked questions were used.');
           report.written+=parsed.data.questions.length;
@@ -79,33 +91,41 @@ export class QuizGeneration {
             const batch=await Promise.all(candidates.slice(from,from+config.generation.judgeConcurrency).map(async candidate=>{
               const reasons=candidateProblems(candidate,rules.text),verdicts:ChoiceReply[]=[];
               if(checked.some(c=>c.candidate.rule===candidate.rule)) reasons.push('This rule is already covered.');
+              try {
               if(!reasons.length) {
                 for(const option of candidate.options) {
-                  const verdict=await bounded(s=>this.clients.relation(rules.text,candidate.question,option.text,s),config.generation.judgeTimeoutMs,signal);
-                  report.calls.push({service:'judge',model:verdict.model,usage:verdict.usage});verdicts.push(verdict);
+                  const verdict=await providerCall('judge',report.calls,signal,s=>this.clients.relation(rules.text,candidate.question,option.text,s),value=>{
+                    if(wantedProbability(value,'supports')===0&&wantedProbability(value,'contradicts')===0&&wantedProbability(value,'says_nothing')===0) throw new AppError(502,'judge_form','The answer check was malformed.');
+                  });
+                  verdicts.push(verdict);
                   const wanted=option.right?'supports':'contradicts';
                   if(wantedProbability(verdict,wanted)<config.generation.relationThreshold) reasons.push(`Option ${verdicts.length}: ${wanted} below ${config.generation.relationThreshold}.`);
                 }
               }
               if(reasons.length) return {kind:'rejected' as const,candidate,reasons,verdicts};
-              const arrivalVerdict=await bounded(s=>this.clients.about(candidate.sentences,s),config.generation.judgeTimeoutMs,signal);
-              report.calls.push({service:'judge',model:arrivalVerdict.model,usage:arrivalVerdict.usage});
+              const arrivalVerdict=await providerCall('judge',report.calls,signal,s=>this.clients.about(candidate.sentences,s),value=>{
               // A malformed classification cannot silently turn an action rule into information.
-              if(Object.keys(arrivalVerdict.probabilities).sort().join(',')!==['bring','arrange','let_in','arrival_facts','behaviour','leaving','charges'].sort().join(',')||!Object.values(arrivalVerdict.probabilities).every(p=>Number.isFinite(p)&&p>=0&&p<=1)||Math.abs(Object.values(arrivalVerdict.probabilities).reduce((a,b)=>a+b,0)-1)>0.02) throw new AppError(502,'judge_form','The rule check returned an invalid classification.');
+                if(Object.keys(value.probabilities).sort().join(',')!==['bring','arrange','let_in','arrival_facts','behaviour','leaving','charges'].sort().join(',')||!Object.values(value.probabilities).every(p=>Number.isFinite(p)&&p>=0&&p<=1)||Math.abs(Object.values(value.probabilities).reduce((a,b)=>a+b,0)-1)>0.02) throw new AppError(502,'judge_form','The rule check returned an invalid classification.');
+              });
               const before=['bring','arrange','let_in'].reduce((sum,k)=>sum+(arrivalVerdict.probabilities[k]??0),0)>=config.generation.beforeArrivalThreshold;
               const question=toQuestion(candidate,before);
               return {kind:'checked' as const,candidate,question,verdicts,arrivalVerdict};
+              } catch(error) {
+                if(signal.aborted) throw error;
+                return {kind:'rejected' as const,candidate,reasons:['Not judged: the checker failed twice.'],verdicts};
+              }
             }));
             for(const entry of batch) {
               if(entry.kind==='rejected') report.rejections.push({rule:entry.candidate.rule,reasons:entry.reasons,candidate:entry.candidate,verdicts:entry.verdicts});
-              else if(checked.some(c=>c.candidate.rule===entry.candidate.rule)) report.rejections.push({rule:entry.candidate.rule,reasons:['This rule is already covered.'],candidate:entry.candidate,verdicts:entry.verdicts});
+              else if(checked.some(c=>sameRule(c.question,entry.question,rules.text))) report.rejections.push({rule:entry.candidate.rule,reasons:['Asks about the same rule.'],candidate:entry.candidate,verdicts:entry.verdicts});
               else checked.push(entry);
             }
             signal.throwIfAborted();report.accepted=checked.length;update(); await this.jobs.checkpoint(id,report);
           }
-          if(checked.length>=config.minQuestions&&!missing().length) break;
+          if(checked.length>=config.minQuestions&&!missing().length&&!recovery().length) break;
         }
-        if(checked.length<config.minQuestions||missing().length) throw new AppError(502,'not_enough_checked',`Not enough checked questions cover the rules. Missing topics: ${missing().join(', ')||'none'}.`);
+        if(checked.length<config.minQuestions) throw new AppError(502,'not_enough_checked','Too few rules for a quiz: fewer than five distinct rules passed checking. Read the house rules instead.');
+        report.warnings=missing().map(topic=>`No checked question about ${topic}. Read that part of the rules with the guest.`);
         const history=(await this.jobs.db.query<{definition:Quiz}>(`SELECT definition FROM quiz_versions WHERE building_id=$1 ORDER BY definition->>'recordedAt' DESC,id`,[buildingId])).rows.map(r=>r.definition);
         const questions=assignRuleIds(chooseCandidates(checked.map(c=>c.question),config.maxQuestions,true),rules.text,history);
         report.selected=questions.length;report.checked=checked.map(c=>({...c,question:questions.find(q=>q.id===c.question.id)??c.question}));

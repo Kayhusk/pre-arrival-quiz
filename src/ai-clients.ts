@@ -6,13 +6,13 @@ import {config,AppError} from './config.ts';
 import {outputSchema,writerSystem,writerTask,relation,about} from './generation-request.ts';
 
 export type Usage={inputTokens:number|null;outputTokens:number|null;costUsd:number|null;costKind:'estimate'|'reported'|'unknown'};
-export type WriterReply={output:unknown;model:string;usage:Usage};
+export type WriterReply={output:unknown;model:string;usage:Usage;stopReason?:string|null};
 export type ChoiceReply={choice:string;confidence:number;probabilities:Record<string,number>;model:string;usage:Usage};
 export interface AiClients {
   ready():boolean;
   unavailableReason?():string|null;
   prepare?():Promise<void>;
-  write(page:string,count:number,covered:string[],missingTopics:string[],signal:AbortSignal):Promise<WriterReply>;
+  write(page:string,count:number,covered:string[],missingTopics:string[],signal:AbortSignal,recover?:{rule:string;reasons:string[]}[]):Promise<WriterReply>;
   relation(page:string,question:string,option:string,signal:AbortSignal):Promise<ChoiceReply>;
   about(sentences:string[],signal:AbortSignal):Promise<ChoiceReply>;
 }
@@ -47,15 +47,16 @@ export function sdkClients(env:NodeJS.ProcessEnv=process.env,fetcher:typeof fetc
         catch {throw new AppError(503,'gateway_auth_unavailable','The gateway sign-in is unavailable. No AI call was made.');}
       }
     },
-    async write(page,count,covered,missingTopics,signal) {
+    async write(page,count,covered,missingTopics,signal,recover=[]) {
       if(!ready()) throw new AppError(503,'recorded_mode','Live generation needs both AI services. The checked recorded quizzes remain available.');
       const client=new Anthropic({apiKey:env.ANTHROPIC_API_KEY,maxRetries:0,timeout:config.generation.writerTimeoutMs,fetch:fetcher,logLevel:'off'});
-      const result=await client.messages.parse({model:config.generation.writerModel,max_tokens:config.generation.maxTokens,system:writerSystem,
-        messages:[{role:'user',content:writerTask(page,count,covered,missingTopics)}],
+      const stream=client.messages.stream({model:config.generation.writerModel,max_tokens:config.generation.maxTokens,system:writerSystem,
+        messages:[{role:'user',content:writerTask(page,count,covered,missingTopics,recover)}],
         output_config:{effort:config.generation.writerEffort,format:zodOutputFormat(outputSchema)}},{signal,maxRetries:0});
+      const result=await stream.finalMessage();
       const input=result.usage.input_tokens,output=result.usage.output_tokens;
       const usage:Usage={inputTokens:input,outputTokens:output,costUsd:(input*config.generation.writerInputUsdPerMillion+output*config.generation.writerOutputUsdPerMillion)/1e6,costKind:'estimate'};
-      return {output:result.stop_reason==='end_turn'?result.parsed_output:null,model:result.model,usage};
+      return {output:result.stop_reason==='end_turn'?result.parsed_output:null,model:result.model,usage,stopReason:result.stop_reason};
     },
     relation:(page,question,option,signal)=>judgeCall('relation',{claim:`Question: ${question} Answer: ${option}`,page},signal),
     about:(sentences,signal)=>judgeCall('about',{house_rule:sentences.join(' ')},signal),

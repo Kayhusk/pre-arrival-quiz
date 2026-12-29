@@ -12,7 +12,16 @@ test('official SDK transports use structured Claude output and exact full-page J
       assert.equal(body.model,config.generation.writerModel);
       assert.equal(body.max_tokens,config.generation.maxTokens);
       assert.equal((body.output_config as {format:{type:string}}).format.type,'json_schema');
-      return Response.json({id:'unit-test',type:'message',role:'assistant',model:config.generation.writerModel,content:[{type:'text',text:JSON.stringify({questions:[]})}],stop_reason:'end_turn',stop_sequence:null,usage:{input_tokens:10,output_tokens:20}});
+      assert.equal(body.stream,true);
+      const events=[
+        {type:'message_start',message:{id:'unit-test',type:'message',role:'assistant',model:config.generation.writerModel,content:[],stop_reason:null,stop_sequence:null,usage:{input_tokens:10,output_tokens:0}}},
+        {type:'content_block_start',index:0,content_block:{type:'text',text:''}},
+        {type:'content_block_delta',index:0,delta:{type:'text_delta',text:JSON.stringify({questions:[]})}},
+        {type:'content_block_stop',index:0},
+        {type:'message_delta',delta:{stop_reason:'end_turn',stop_sequence:null},usage:{output_tokens:20}},
+        {type:'message_stop'},
+      ];
+      return new Response(events.map(event=>`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''),{headers:{'content-type':'text/event-stream'}});
     }
     assert.equal(request.url,config.generation.gatewayUrl+'/v1/systemone');
     assert.equal(request.headers.get('content-encoding'),null);

@@ -1,21 +1,46 @@
 # Build notes
 
-AI was used to challenge the plan before implementation. A number appearing in a quote was not enough: a gym closing time could be mistaken for its opening time. The fixture checks retain this case and separate recorded quizzes from future generated candidates.
+## Hosting
 
-The first penalty formula gave partial credit for selecting every option when three were correct. It was changed to subtract the fraction of false options selected, retaining exact-match scoring when only one option is correct.
 
-PGlite allows the local PoC to run without keys or a database account. It persists on disk but supports one app process; the hosted entry uses shared PostgreSQL. The hosted deployment remains unverified.
+Deploy this repository as an **Other** project on Vercel, Node **24.x**, region **iad1**. `vercel.json` supplies `npm ci`, build command `npm run build:hosted`, the `api/index.ts` Node Function and an all-path rewrite. No start command or long-running server is used online. The empty `static/` output directory leaves asset handling inside the protected function. Runtime config, fixtures, rules and public files are explicitly included in the function bundle. Local `npm start` remains a separate server entry.
 
-The browser caught a mistake the initial HTTP tests missed: a no-referrer policy made ordinary form POSTs send Origin: null, so the origin check rejected the app's own forms. The request header and HTTP documentation confirmed the cause. A regression was added and the policy changed to same-origin. Capability paths stay out of external referrers, while legitimate forms retain an origin; null and foreign origins remain rejected.
+Connect the Neon integration without a connection-name prefix. Configure environment values through the project, never in Git:
 
-The first recorded quizzes put the correct options first and used implausible distractors. They were replaced with plausible conflicting policies, varied positions frozen in each version, and noise, deposit and Pine Court arrival coverage. Each option carries exact source evidence. A deposit distractor was ambiguous: release within seven days does not exclude immediate release, so the alternative became a non-refundable fee. Pine Court's arrival condition was widened to all arrivals; the evidence now states the key/ID requirements and concierge hours without an ambiguous “before that”.
+| Name | Use |
+| --- | --- |
+| `DATABASE_URL` | App queries through the pooled address |
+| `DATABASE_URL_UNPOOLED` | Direct address for the numbered migration command |
+| `DEMO_ACCESS_CODE` | Shared demo password, chosen by the owner |
+| `APP_ORIGIN` | Optional exact HTTPS origin override for a custom host, without a trailing slash |
 
-The desk initially mixed gym hours with things to arrange before arrival. Actionable and informational issues are now separate, with actionable ones sorted by frozen weights in the same order as the ready text. The manager distinguishes wrong, missed-only, unsure and open. Copying does not mark sent; sent does not mean settled.
+No origin needs typing for a normal preview. The function accepts exactly the hosts supplied by `VERCEL_URL`, `VERCEL_BRANCH_URL` and `VERCEL_PROJECT_PRODUCTION_URL`, and uses the host the visitor requested for forms and copied links. An arbitrary Host header is rejected. `NODEJS_HELPERS` is unnecessary: the app reads the native stream without accessing Vercel's lazy body helper. The tests exercise that combination.
 
-The retake decision became one locked try per guest link. Reopening keeps answers readable; a second try is rejected server-side. Numbered migrations and a database interface keep storage replaceable. A quiz records only its quiz settings, not host, port or changing page copy.
+`hostedAccess` in config.json selects `code` or `open`. With `code`, the browser asks for a name and password; any nonempty name works and the password is the shared access code. All pages, assets and APIs pass through this gate. A missing code answers 401 without loading the database. A missing origin or database leaves the hosted entry closed with 503; an unrecognized host gets 421. There are no separate staff identities: everyone admitted can see guest answers and staff pages.
 
-Testing found that a missed right option was counted as a wrong pick, and evidence differed across the result, desk and copied message. Missed-only answers now have their own category, and one evidence selector supplies all three surfaces.
+Only a reviewed settings-file change selects `open`; environment values cannot open the app. In that mode pages, files and APIs need no code, including writes, so use made-up guests only. Origin checks, host checks and body limits still apply. Responses carry `X-Robots-Tag: noindex, nofollow, noarchive` and robots.txt disallows all crawling; these are crawler requests, not access controls. An explicit positive `hostedDailyQuizLimit` is required: the hosted service reserves its shared budget durably before any call, failed attempts included. The configured limit is 10 attempts across all houses per UTC day, in both open and code modes.
 
-Adversarial checks found a malformed-path server crash, cached failed startup, stale-form navigation loss, a stale desk action overwriting a colleague's state, and undo clearing both sent and settled. Regressions cover each failure. Full source hashes now pause only the changed building, including added exceptions that leave old quotes intact. This increment makes no live AI calls.
+`npm run build:hosted` runs the checks, then **one explicit `npm run migrate` command during the build** against `DATABASE_URL_UNPOOLED`. Functions never apply migrations on startup. Migration checksums prevent silently changing already-applied SQL. The app uses parameterized unnamed queries, transaction-local clients, no session settings and no temporary tables. Vercel's `attachDatabasePool` manages idle connections at suspension.
 
-Moving the test clock past December exposed three failures: page rendering used the real day while the store used its injected clock. All pages and copied dates now share that clock. Calendar verification runs the suite on 31 December and 2 January. Readable GET destinations after every guest form prevent browser Back from meeting a sent form; going on finds unseen questions, then open ones, then the check page. The desk returns to the guest just changed. The hosted password is checked before database initialization, and the seed command shares the server's runtime address settings.
+For a disposable PostgreSQL database, set both environment URLs, run `npm run migrate`, then `npm run test:postgres`. This writes synthetic bookings and retains them as evidence. `npm run test:postgres` itself has not yet run against a hosted PostgreSQL. The Vercel build, migrations, routing and Neon connection were tried by hand on 29 December 2026: both buildings, nine made-up guests from booking to score, front desk and manager. The deployed access prompt still needs a browser check. Locally, the same hosted handler is tested over HTTP with a PGlite store, including rejected writes without a code.
+
+Current official docs checked: [Node Functions and TypeScript](https://vercel.com/docs/functions/runtimes/node-js), [native helpers](https://vercel.com/docs/functions/runtimes/node-js/advanced-node-configuration), [configuration, regions and included files](https://vercel.com/docs/project-configuration/vercel-json), [system URLs](https://vercel.com/docs/environment-variables/system-environment-variables), [pool suspension](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package), [Neon integration variables](https://neon.com/docs/guides/vercel-managed-integration).
+
+
+## Checks and repairs
+
+The recorded app was checked through both buildings, booking to result to desk and manager. Tests cover every option combination, weighted scoring, saved revisions, repeated submission, persistence, stale desk actions, one-step undo and synthetic seeding. Local Chromium walks at 390 px and 320 px checked forms, browser Back, corrections and page width. Calendar checks use later dates.
+
+Real browser testing found that Referrer-Policy no-referrer made same-origin form submissions send Origin: null. The policy is now same-origin; foreign and null origins remain rejected. A shared clock fixes booking, page and message dates after midnight and across year boundaries.
+
+Missed right options are distinct from wrong picks. One evidence selector supplies result, desk and copied message. Every issue remains visible; copying does not mark sent, and undoing settled preserves sent. A changed or unreachable rules page keeps the desk list. Removed sentences are marked and excluded from the ready message. Yesterday's arrivals remain visible.
+
+The live path uses streamed structured Claude output and independent full-page Jev checks. Interrupted calls get one retry within the total deadline. A failed checker call rejects its question after retry, while other checked questions survive. Costly rejected rules cause a refill. Missing topics warn staff; fewer than five distinct checked rules refuses a quiz. Right-answer supporting sentences prevent duplicates under different names. The report keeps error names, HTTP status and stop reasons without request text or credentials.
+
+Relative bundled rules are read in process, avoiding hosted deployment sign-in. Generation API receipts omit checked candidates and answer keys. Rules views share a durable 30-second reading, and the desk loads arrivals together rather than querying each guest separately. The security header permits connect-src 'self' for the desk refresh.
+
+The earlier live core was exercised with real providers on both houses and a third configured house, an instruction-injection page, a long page and a page with too few rules. The revised streamed core still needs its final real run and fixture capture. Tests use stand-ins and recorded transports without paid calls. The exact new candidate still needs independent review. Hosted PostgreSQL test command, deployed sign-in, physical devices and assistive technology remain unchecked.
+
+## Known limits
+
+In open testing, a visitor can spend a building's daily quiz-making allowance. A failed rules fetch spends an attempt although no AI call was made. A slow rules address can hold one reading for its configured timeout; simultaneous views share it. Guest links are bearer capabilities, and staff have no separate accounts. Use made-up guest data only.

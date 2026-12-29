@@ -46,13 +46,16 @@ for (const recorded of recordedQuizzes()) {
     assert(/Do any of the following apply to you\? Tell the [a-z ]+ before you arrive on [A-Z][a-z]{2}, /.test(later)); assert(later.includes('None of these? Then you’re all set.'));
     assert(/Tell the [a-z ]+ before you arrive\./.test(resultPage({...arrival, arrivalDate:today}, attempt, quiz, quiz)));
   });
-  test(quiz.buildingId + ' does not give stale instructions after rules change', () => {
-    const page = resultPage(arrival, attempt, quiz, {...quiz, rulesHash:'new'});
-    assert(page.includes('Your answers are saved.'));
-    assert(page.includes('Read current rules'));
-    assert(!page.includes('retake'));
-    assert(!page.includes('Before you arrive'));
-    assert(!page.includes(h(missed.condition)));
+  test(quiz.buildingId + ' keeps what still stands after the page changed, and marks what does not', () => {
+    const elsewhere = resultPage(arrival, attempt, quiz, {rulesText: quiz.rulesText + '\nOne more line.'});
+    assert(elsewhere.includes('What you read here is still on it') && elsewhere.includes('Before you arrive') && elsewhere.includes(h(missed.condition)));
+    assert(!elsewhere.includes('This rule reads differently now.'));
+    const page = resultPage(arrival, attempt, quiz, {rulesText: 'Other rules'});
+    assert(page.includes('Rules that read differently now are marked below.') && page.includes('Read current rules'));
+    // An old sentence is never shown as a rule, only inside "What it said when you answered".
+    const outside = page.replace(/<details>[^]*?<\/details>/g, '');
+    assert(outside.includes('This rule reads differently now.') && !outside.includes('&ldquo;')); assert(page.includes('What it said when you answered'));
+    assert(!resultPage(arrival, attempt, quiz, quiz).includes('has changed'));
   });
 }
 
@@ -73,4 +76,13 @@ test('a rule for every guest stands first, without asking anybody to write', () 
   const contact = b.deskContact;
   try { b.deskContact = 'tel:+15550100'; const called = page(quiz); assert(called.includes('href="tel:+15550100"') && !called.includes('Just reply')); }
   finally { b.deskContact = contact; }
+});
+
+test('the check-in line on the welcome page goes when the rules page no longer has it', () => {
+  for (const quiz of recordedQuizzes()) {
+    const guest: Arrival = { id:'demo', buildingId:quiz.buildingId, guestName:'Ana', arrivalDate:'2026-12-30', token:'example' }, now = new Date('2026-12-29T17:00:00Z');
+    const line = h(normalizeQuote(getBuilding(quiz.buildingId).intro)); assert(line);
+    assert(start(guest, quiz, null, now).includes(line));
+    assert(!start(guest, quiz, null, now, quiz.rulesText.replace(/\*\*[34]:00 PM\*\*/, '**5:00 PM**')).includes(line));
+  }
 });

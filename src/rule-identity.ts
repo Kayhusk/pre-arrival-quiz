@@ -3,13 +3,18 @@ import {normalizeQuote,sourceHash} from './quizzes.ts';
 import {wholeSourceSentences} from './source-sentences.ts';
 
 const flat=(s:string)=>normalizeQuote(s).toLowerCase();
-function support(question:Question,page:string) {
+export function support(question:Question,page:string) {
   const sentences=wholeSourceSentences(page),out=new Set<string>();
   for(const option of question.options.filter(o=>question.correctOptionIds.includes(o.id))) {
     const matches=sentences.filter(s=>flat(s).includes(flat(option.quote)));
     for(const sentence of matches.length?matches:[option.quote]) out.add(flat(sentence));
   }
   return out;
+}
+export function sameRule(a:Question,b:Question,page:string) {
+  if(a.id===b.id) return true;
+  const right=support(a,page);
+  return [...support(b,page)].some(sentence=>right.has(sentence));
 }
 
 /** Reuse the strongest shared right-answer evidence first, then the writer's old name. */
