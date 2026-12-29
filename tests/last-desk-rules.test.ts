@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Store, recordedQuizzes, readRules } from "./store-fixture.ts";
+import { Store, checkedRecordings, recordedQuizzes, readRules } from "./store-fixture.ts";
 import { dayInZone, addDays } from "../src/dates.ts";
 import { config, getBuilding } from "../src/config.ts";
 import { rulesAbout } from "../src/rules-page.ts";
 import type { StayAnswer } from "../src/stay.ts";
 import { deskPage } from "../src/desk-view.ts";
+import { resultPage } from "../src/views.ts";
 
 async function sent(store: Store, name: string, trip: Record<string, StayAnswer>, half = false) {
   const buildingId = "harbor-lofts";
@@ -58,8 +59,6 @@ test("a correct car answer still needs arranging after Works, until a desk actio
     assert(!row.issues.some((i) => i.place.place === "quiet" && i.question.topics?.includes("check-in")));
     assert(row.message.includes("$18") && row.message.includes("2.0 m"));
     assert(!row.message.includes("isn't arranged yet"));
-    // Asked about arriving early, all right: no check-out rules on top.
-    assert(!/check-out costs/i.test(row.message));
     const page = deskPage("harbor-lofts", [row], "http://127.0.0.1:8813", store.now());
     assert(page.includes("1 to arrange") && page.includes("Answered right and says it works for them."));
     await store.mark(guest.arrival.id, guest.attempt.id, "arranged", "", row.actions.revision);
@@ -70,6 +69,46 @@ test("a correct car answer still needs arranging after Works, until a desk actio
     row = await guest.row();
     assert.equal(row.state, "contact");
     assert.equal(row.actions.settledAt, null);
+  } finally {
+    await store.close();
+  }
+});
+
+test("arriving early or late: without a question on exactly that, a question on the door code doesn't count as told", async () => {
+  const quizzes = structuredClone(recordedQuizzes()),
+    quiz = quizzes.find((q) => q.buildingId === "harbor-lofts")!;
+  quiz.questions = quiz.questions.filter((q) => q.applicability?.kind !== "outside-checkin");
+  assert(quiz.questions.some((q) => q.topics?.includes("check-in")));
+  const store = new Store();
+  await store.init({ loadCheckedQuizzes: async () => quizzes });
+  try {
+    const guest = await sent(store, "Noor", { "check-in": "yes" }),
+      row = await guest.row(),
+      page = resultPage(row.arrival, row.attempt!, row.quiz!, quiz, false, store.now());
+    for (const text of ["4:00 PM", "Early check-in"]) {
+      assert(row.message.includes(text), `message: ${text}`);
+      assert(page.includes(text), `guest page: ${text}`);
+    }
+    assert(page.includes('id="topic-check-in"'));
+  } finally {
+    await store.close();
+  }
+});
+
+test("arriving early or late: whoever was asked about exactly that reads no check-out rules on top", async () => {
+  const quizzes = checkedRecordings(),
+    quiz = quizzes.find((q) => q.buildingId === "harbor-lofts")!;
+  assert(quiz.questions.some((q) => q.applicability?.kind === "outside-checkin"));
+  const store = new Store();
+  await store.init({ loadCheckedQuizzes: async () => quizzes });
+  try {
+    const guest = await sent(store, "Noor", { "check-in": "yes", parking: "yes" }),
+      row = await guest.row(),
+      page = resultPage(row.arrival, row.attempt!, row.quiz!, quiz, false, store.now()),
+      card = page.slice(page.indexOf('id="topic-check-in"')).split("</section>")[0];
+    assert.equal(row.quiz!.id, quiz.id);
+    assert(row.message.includes("$18") && !/check-out costs/i.test(row.message));
+    assert(!/check-out costs/i.test(card));
   } finally {
     await store.close();
   }

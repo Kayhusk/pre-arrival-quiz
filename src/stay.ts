@@ -77,6 +77,10 @@ export function appliesTo(question: Question, stay: Stay | null, topics: Topic[]
     : "maybe";
 }
 
+/** Does the quiz ask about arriving outside check-in hours? Any other question on arrival, such as the lockbox code, says nothing about it. */
+export const asksOutsideHours = (questions: Question[]) =>
+  questions.some((question) => question.applicability?.kind === "outside-checkin");
+
 /** Topics the guest said yes to and the quiz has no question about. */
 export const notAsked = (stay: Stay | null, questions: Question[], topics: Topic[]) =>
   Object.entries(stay ?? {})

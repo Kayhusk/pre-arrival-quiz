@@ -4,7 +4,7 @@ import { t } from "./text.ts";
 import { onPage, inReadingOrder } from "./evidence.ts";
 import { correction } from "./message.ts";
 import { wholeRules } from "./whole-rule.ts";
-import { appliesTo, isYes, stayQuestions, topicsOf } from "./stay.ts";
+import { appliesTo, asksOutsideHours, isYes, stayQuestions, topicsOf } from "./stay.ts";
 import { isHalf, isMissed } from "./triage.ts";
 import type { StayAnswer, Topic } from "./stay.ts";
 import type { Reply } from "./triage.ts";
@@ -245,9 +245,11 @@ export function resultPage(
       const topic = topics.find((topic) => topic.id === id),
         words = topic?.words ?? [id],
         known = quiz.questions.some((q) => topicsOf(q, topics).includes(id)),
-        // Whoever arrives early or late and was asked about it needs no check-out rules on top.
+        // Whoever arrives early or late and was asked about exactly that needs no check-out rules on top.
         more =
-          isYes(said.answer) && !(known && topic?.stay?.onlyAdds) ? rulesLeft(current.rulesText, words, toldHere) : [];
+          isYes(said.answer) && !(topic?.stay?.onlyAdds && asksOutsideHours(quiz.questions))
+            ? rulesLeft(current.rulesText, words, toldHere)
+            : [];
       // Somebody who isn't sure yet only gets a card if there is a question to go back to.
       if (!rules.length && !more.length && (!isYes(said.answer) || known)) return "";
       toldHere.push(...more);

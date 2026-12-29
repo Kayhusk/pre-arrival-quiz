@@ -195,7 +195,7 @@ button:disabled {opacity:.65;cursor:wait}
 .option input:checked::before {opacity:1}
 .option [type=radio] {border-radius:50%}
 .option [type=radio]::before {clip-path:circle(38%)}
-.option span {min-width:0}
+.option span {min-width:0; text-wrap:pretty}
 .option + .option {border-top:1px solid var(--line)}
 .option.unsure {border:1.5px solid var(--edge); border-radius:.65rem; margin-top:.7rem}
 .option:has(:checked) {background:var(--pick)}

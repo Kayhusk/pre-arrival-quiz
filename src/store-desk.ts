@@ -2,7 +2,7 @@ import { AppError, config, getBuilding } from "./config.ts";
 import { ruleEvidence, onPage, inReadingOrder } from "./evidence.ts";
 import { correction, guestMessage } from "./message.ts";
 import { wholeRules } from "./whole-rule.ts";
-import { appliesTo, isYes, notAsked, stayQuestions, topicsOf } from "./stay.ts";
+import { appliesTo, asksOutsideHours, isYes, notAsked, stayQuestions, topicsOf } from "./stay.ts";
 import { partAbout, rulesAbout } from "./rules-page.ts";
 import { isHalf, isMissed, placeOf, riskOf } from "./triage.ts";
 import { arrivalDay, dayInZone } from "./dates.ts";
@@ -152,6 +152,7 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
         missed,
         unasked,
         topics: topicRules,
+        outsideHours: asksOutsideHours(quiz?.questions ?? []),
         help: help.map((id) => id && topicInSentence(id)),
         tell: state === "tell",
         blank,

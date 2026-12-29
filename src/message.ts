@@ -20,6 +20,7 @@ export type MessageFacts = {
   /** Everything this guest missed that may concern them. */ missed: Told[];
   /** What they said yes to and nobody asked them about. */ unasked: Unasked[];
   /** All topics the guest said yes to, whether the quiz asked about them or not. */ topics?: Unasked[];
+  /** The quiz asked about arriving outside check-in hours. */ outsideHours?: boolean;
   /** Topics the guest asked for help with, as they stand inside a sentence; '' for something else. */ help: string[];
   /** Nothing depends on it, it is only good to tell them. */ tell: boolean;
   /** Sent without one answer. */ blank: boolean;
@@ -45,6 +46,7 @@ export function guestMessage({
   missed,
   unasked,
   topics = unasked,
+  outsideHours = false,
   help,
   tell,
   blank,
@@ -111,8 +113,8 @@ export function guestMessage({
     return topics.flatMap(({ id, says, rules: sentences, part }) => {
       const topic = config.topics.find((topic) => topic.id === id),
         words = topic?.words;
-      // Whoever arrives early or late and was asked about it needs no check-out rules on top.
-      if (topic?.stay?.onlyAdds && !unasked.some((missing) => missing.id === id)) return [];
+      // Whoever arrives early or late and was asked about exactly that needs no check-out rules on top.
+      if (topic?.stay?.onlyAdds && outsideHours) return [];
       const open = words ? rulesLeft(page, words, [...said]) : sentences.filter((rule) => !said.has(rule));
       open.forEach((rule) => said.add(rule));
       if (open.length) return [`- ${says}: ${open.join(" ")}`];
