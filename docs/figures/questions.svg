@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="339" viewBox="0 0 432 339" role="img">
+  <title>How a draft became a quiz</title>
+  <desc>Harbor Lofts, recorded quiz. Ten questions written. Nine passed. One of those nine was left out to fit the eight-question limit.</desc>
+  <style>
+    text{font:21px Arial,sans-serif;fill:#103b43}
+    .head{font:bold 26px Georgia,serif}
+    .label{font-weight:bold}.number{font:bold 32px Arial,sans-serif}
+    .paper{fill:#faf5e7}.line{stroke:#abcac1}
+    .ink{stroke:#103b43}.sea{fill:#15655e}.rust{fill:#9b3523}
+    .return{stroke:#9b3523}.route{stroke:#15655e}
+    .mist{fill:#cce9e4}.sand{fill:#ffde9f}
+    @media (prefers-color-scheme:dark){
+      text{fill:#fff4d8}.paper{fill:#123544}.line{stroke:#406571}
+      .ink{stroke:#fff4d8}.sea{fill:#8fe3ce}.rust{fill:#ffaf8e}
+      .return{stroke:#ffaf8e}.route{stroke:#8fe3ce}
+      .mist{fill:#26555d}.sand{fill:#724630}
+    }
+  </style>
+  <rect width="432" height="339" rx="14" class="paper"/>
+  <text x="21" y="41" class="head">Harbor Lofts, saved quiz</text>
+  <path class="line" d="M21 59H411"/>
+  <text x="21" y="95" class="label">10 drafted by Claude</text>
+    <rect class="sea" x="21" y="112" width="30" height="16" rx="3"/>
+    <rect class="sea" x="61" y="112" width="30" height="16" rx="3"/>
+    <rect class="sea" x="101" y="112" width="30" height="16" rx="3"/>
+    <rect class="sea" x="141" y="112" width="30" height="16" rx="3"/>
+    <rect class="sea" x="181" y="112" width="30" height="16" rx="3"/>
+    <rect class="sea" x="221" y="112" width="30" height="16" rx="3"/>
+    <rect class="sea" x="261" y="112" width="30" height="16" rx="3"/>
+    <rect class="sea" x="301" y="112" width="30" height="16" rx="3"/>
+    <rect class="sea" x="341" y="112" width="30" height="16" rx="3"/>
+    <rect class="sea" x="381" y="112" width="30" height="16" rx="3"/>
+  <text x="21" y="169" class="label">9 passed the checks</text>
+    <rect class="sea" x="21" y="186" width="30" height="16" rx="3"/>
+    <rect class="sea" x="61" y="186" width="30" height="16" rx="3"/>
+    <rect class="sea" x="101" y="186" width="30" height="16" rx="3"/>
+    <rect class="sea" x="141" y="186" width="30" height="16" rx="3"/>
+    <rect class="sea" x="181" y="186" width="30" height="16" rx="3"/>
+    <rect class="sea" x="221" y="186" width="30" height="16" rx="3"/>
+    <rect class="sea" x="261" y="186" width="30" height="16" rx="3"/>
+    <rect class="sea" x="301" y="186" width="30" height="16" rx="3"/>
+    <rect class="sea" x="341" y="186" width="30" height="16" rx="3"/>
+<path class="return" stroke-width="3.5" d="M385 186l22 16m0-16-22 16"/>
+  <text x="21" y="243" class="label">8 made the quiz</text>
+    <rect class="sea" x="21" y="260" width="30" height="16" rx="3"/>
+    <rect class="sea" x="61" y="260" width="30" height="16" rx="3"/>
+    <rect class="sea" x="101" y="260" width="30" height="16" rx="3"/>
+    <rect class="sea" x="141" y="260" width="30" height="16" rx="3"/>
+    <rect class="sea" x="181" y="260" width="30" height="16" rx="3"/>
+    <rect class="sea" x="221" y="260" width="30" height="16" rx="3"/>
+    <rect class="sea" x="261" y="260" width="30" height="16" rx="3"/>
+    <rect class="sea" x="301" y="260" width="30" height="16" rx="3"/>
+<rect class="route" stroke-width="2.5" x="341" y="260" width="30" height="16" rx="3" fill="none"/>
+<path class="return" stroke-width="3.5" d="M385 260l22 16m0-16-22 16"/>
+  <g fill="none" stroke-width="3">
+    <path class="return" d="M24 302l17 13m0-13-17 13"/>
+    <rect class="route" x="192" y="302" width="24" height="14" rx="2"/>
+  </g>
+  <text x="52" y="316" class="rust">Rejected</text>
+  <text x="228" y="316" class="sea">Passed, left out</text>
+</svg>

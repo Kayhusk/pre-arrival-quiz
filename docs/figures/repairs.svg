@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="841" viewBox="0 0 432 841" role="img">
+  <title>Six faults and the changes that followed</title>
+  <desc>Selecting everything now scores zero. Editing a rule keeps all 33 desk actions. The expanded suite passes on future dates. Back no longer asks to resend. Streaming kept four calls open. Missing topics link to the rules.</desc>
+  <style>
+    text{font:21px Arial,sans-serif;fill:#103b43}
+    .head{font:bold 26px Georgia,serif}
+    .label{font-weight:bold}.number{font:bold 32px Arial,sans-serif}
+    .paper{fill:#faf5e7}.line{stroke:#abcac1}
+    .ink{stroke:#103b43}.sea{fill:#15655e}.rust{fill:#9b3523}
+    .return{stroke:#9b3523}.route{stroke:#15655e}
+    .mist{fill:#cce9e4}.sand{fill:#ffde9f}
+    @media (prefers-color-scheme:dark){
+      text{fill:#fff4d8}.paper{fill:#123544}.line{stroke:#406571}
+      .ink{stroke:#fff4d8}.sea{fill:#8fe3ce}.rust{fill:#ffaf8e}
+      .return{stroke:#ffaf8e}.route{stroke:#8fe3ce}
+      .mist{fill:#26555d}.sand{fill:#724630}
+    }
+  </style>
+  <rect width="432" height="841" rx="14" class="paper"/>
+  <text x="22" y="36" class="label rust">Before</text>
+  <text x="242" y="36" class="label sea">After repair</text>
+  <g transform="translate(0 53)">
+    <path class="line" d="M20 0H412" stroke-width="2"/>
+    <g transform="translate(19 7)">
+      <circle cx="24" cy="24" r="24" fill="#8ed4c8"/>
+      <g transform="translate(4 4) scale(.82)" fill="none" stroke="#103b43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h15v15H4zm23 0h15v15H27zM4 28h15v15H4zm23 0h15v15H27z" fill="#fff5cf"/><path d="M8 12l4 4 11-13m8 9 4 4L46 3M8 35l4 4 11-13m8 9 4 4 11-13"/></g>
+    </g>
+    <text x="79" y="40" class="head">Tick every box</text>
+    <text x="22" y="79" class="rust label">4 of 4 points</text>
+    <path class="ink" d="M193 71h29m-9-8 9 8-9 8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="242" y="79" class="sea label">0 of 4 points</text>
+    <text x="22" y="111">Wrong picks now cost points.</text>
+  </g>
+  <g transform="translate(0 184)">
+    <path class="line" d="M20 0H412" stroke-width="2"/>
+    <g transform="translate(19 7)">
+      <circle cx="24" cy="24" r="24" fill="#ffbe6b"/>
+      <g transform="translate(4 4) scale(.82)" fill="none" stroke="#103b43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 39h40M8 33h32a16 16 0 0 0-32 0ZM23 16v-6m-5 0h10" fill="#ffe1a6"/><path d="M11 13 6 9m31 4 5-4M13 28q1-5 6-6" /></g>
+    </g>
+    <text x="79" y="40" class="head">Change one word</text>
+    <text x="22" y="79" class="rust label">33 buttons to 0</text>
+    <path class="ink" d="M193 71h29m-9-8 9 8-9 8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="242" y="79" class="sea label">33 kept</text>
+    <text x="22" y="111">The desk checks each rule separately.</text>
+  </g>
+  <g transform="translate(0 315)">
+    <path class="line" d="M20 0H412" stroke-width="2"/>
+    <g transform="translate(19 7)">
+      <circle cx="24" cy="24" r="24" fill="#8ed4c8"/>
+      <g transform="translate(4 4) scale(.82)" fill="none" stroke="#103b43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="38" height="34" rx="4" fill="#fff5cf"/><path d="M5 18h38M14 4v9m20-9v9M13 26h3m6 0h3m6 0h3m-21 8h3m6 0h3"/></g>
+    </g>
+    <text x="79" y="40" class="head">Move ahead two days</text>
+    <text x="22" y="79" class="rust label">34 of 37 pass</text>
+    <path class="ink" d="M193 71h29m-9-8 9 8-9 8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="242" y="79" class="sea label">43 of 43 pass</text>
+    <text x="22" y="111">The app and tests share a clock.</text>
+  </g>
+  <g transform="translate(0 446)">
+    <path class="line" d="M20 0H412" stroke-width="2"/>
+    <g transform="translate(19 7)">
+      <circle cx="24" cy="24" r="24" fill="#ffbe6b"/>
+      <g transform="translate(4 4) scale(.82)" fill="none" stroke="#103b43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path fill="#fff5cf" d="M4 22 21 6v10q20 0 22 24-8-13-22-12v10z"/></g>
+    </g>
+    <text x="79" y="40" class="head">Press Back at review</text>
+    <text x="22" y="79" class="rust label">Resend form?</text>
+    <path class="ink" d="M193 71h29m-9-8 9 8-9 8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="242" y="79" class="sea label">Quiz reopens</text>
+    <text x="22" y="111">Each page now has its own address.</text>
+  </g>
+  <g transform="translate(0 577)">
+    <path class="line" d="M20 0H412" stroke-width="2"/>
+    <g transform="translate(19 7)">
+      <circle cx="24" cy="24" r="24" fill="#8ed4c8"/>
+      <g transform="translate(4 4) scale(.82)" fill="none" stroke="#103b43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 24h6l5-14 7 29 6-21 5 11 5-5h8"/></g>
+    </g>
+    <text x="79" y="40" class="head">Wait for the writer</text>
+    <text x="22" y="79" class="rust label">3 of 14 cut off</text>
+    <path class="ink" d="M193 71h29m-9-8 9 8-9 8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="242" y="79" class="sea label">4 of 4 finished</text>
+    <text x="22" y="111">The answer comes in as it’s written.</text>
+  </g>
+  <g transform="translate(0 708)">
+    <path class="line" d="M20 0H412" stroke-width="2"/>
+    <g transform="translate(19 7)">
+      <circle cx="24" cy="24" r="24" fill="#ffbe6b"/>
+      <g fill="#103b43" transform="rotate(-16 24 24)">
+        <ellipse cx="10" cy="21" rx="3.8" ry="5.2"/>
+        <ellipse cx="19" cy="13" rx="3.8" ry="5.8"/>
+        <ellipse cx="29" cy="13" rx="3.8" ry="5.8"/>
+        <ellipse cx="38" cy="21" rx="3.8" ry="5.2"/>
+        <path d="M13 33c0-5 7-13 11-13s11 8 11 13c0 9-7 3-11 3s-11 6-11-3Z"/>
+      </g>
+    </g>
+    <text x="79" y="40" class="head">Skip the pet rule</text>
+    <text x="22" y="79" class="rust label">“All set”</text>
+    <path class="ink" d="M193 71h29m-9-8 9 8-9 8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="242" y="79" class="sea label">Links to rules</text>
+    <text x="22" y="111">Guests see what the quiz left out.</text>
+  </g>
+</svg>

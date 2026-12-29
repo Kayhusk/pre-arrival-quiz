@@ -65,11 +65,27 @@ Open http://127.0.0.1:8813, pick a building, make up a name. For nine made-up gu
 
 ## AI LOG
 
-[AI LOG]
+AI wrote the code. I run a small team of AI agents (Claude, Codex and Gemini) that build, review and play the test readers. I set the goal, asked the questions below, and decided what changed. [How that team works](docs/how-i-work-with-ai.md) and [what the tests caught](docs/how-it-was-tested.md) have their own pages. What the app itself tells Claude is in `src/generation-request.ts`.
+
+What I asked for, what came back, and what I changed:
+
+- **Can we trust the questions?** I got a plan where every question carries the exact sentence from the rules and code checks that it's there. I asked for certainty on top of that and brought in Jev, a model made for checking claims. Every agent advised against it. I had seen its cookbook, so I sent them back to read it. All of them changed their minds. Measured on 88 answers, 44 of them wrong on purpose, it caught all 44 and lost none of the good ones.
+- **"How does this defeat the purpose of what we're building or not?"** The plan was to tell guests "choose 2", so that nobody gets full points by ticking everything. That hides exactly what a guest doesn't know. Now nobody is told the number, and a wrong tick takes points away.
+- **Guests don't wait.** I didn't want anyone sitting in front of a loading page. So a quiz is made once per building and version of the rules, checked and saved before a guest opens it.
+- **It should learn.** I asked for an app that gets better from what guests do. What came back had a limit I agreed with: guests can change what is asked, never what is right. A rule that most guests get wrong is asked again from another side. In the first live run one of those questions asked past the mistake, so it went back.
+- **Attack it first.** Before any code, I had every agent attack its own idea and everyone else's. That is how the last hole in the scoring came out: on a question with one right answer, one right and one wrong tick still earned 2.67 of 4 points. Now it earns 0.
+- **People who know nothing about it.** I asked for readers without any background at every stage. One played a guest with a tall van and a dog, and the result said "you're all set" although the quiz had never asked about pets. Now the result names what it didn't ask. These readers were AI too, not real guests.
+- **Don't reinvent the wheel, leave no debt.** The checking follows Jev's own recipe. Buildings, models, limits and points are settings. A third building took one entry and no code.
+
+Where the AI was wrong and it took a real run to see it: every form was refused in a real browser while 11 tests were green, 37 tests were green and three of them would have failed two days later, and calls to Claude were cut off after a minute of silence.
 
 ## TIME SPENT
 
-[TIME SPENT]
+- Start: 02:15 on 29 December 2026, after reading your mail and the brief.
+- Deciding what to build: until 02:35. Building, reviewing and testing side by side: from 02:35 to 05:58.
+- Counted separately: a short video.
+
+This is time on the clock with several agents working in parallel. I made the decisions; I did not write the code by hand.
 
 ## For developers
 
