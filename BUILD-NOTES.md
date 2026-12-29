@@ -113,7 +113,7 @@ To add a building, add one entry under `buildings` and its rules page as a file 
 
 ## Hosting on Vercel and Neon
 
-Deploy as an **Other** project on Vercel, Node `24.x`, region `iad1`. `vercel.json` runs `npm ci`, builds with `npm run build:hosted` (typecheck, tests, and one `npm run migrate` against `DATABASE_URL_UNPOOLED`), bundles `config.json`, `fixtures/**`, `rules/**`, and `public/**`, sets `maxDuration: 300`, keeps assets inside `api/index.ts` via empty `static/`, and rewrites all paths to `api/index.ts`.
+Deploy as an **Other** project on Vercel, Node `24.x`, region `iad1`. `vercel.json` runs `npm ci`, builds with `npm run build:hosted` (typecheck, tests, and one `npm run migrate` against `DATABASE_URL_UNPOOLED`), bundles `config.json`, `fixtures/**`, `rules/**`, and `public/**`, sets `maxDuration: 300`, keeps the assets inside `api/index.ts`, and rewrites all other paths to it. Only the film stands in `static/`: Vercel sends it itself, because a plain function response is limited to 4.5 MB.
 
 Set environment values in Vercel, never in Git: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `DESK_ACCESS_CODE`, `MANAGER_ACCESS_CODE` (distinct, 20+ chars), `ANTHROPIC_API_KEY`, and `AI_GATEWAY_API_KEY` (or Vercel OIDC). Optional `APP_ORIGIN` sets your own domain as the only accepted address; without it, the Vercel system URLs are accepted. Any other `Host` header returns 421. Queries are parameterized and transaction-local, using `attachDatabasePool` and `retryingApplication`. Run `npm run build`, `npm run test:calendar`, and `npm run trust:test` offline. `npm run build` also checks the code format; `npm run format` repairs it.
 
