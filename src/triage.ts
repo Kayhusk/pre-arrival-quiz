@@ -1,5 +1,5 @@
 import type { Question, QuestionResult } from "./model.ts";
-import { topicsOf, type Applies } from "./stay.ts";
+import type { Applies } from "./stay.ts";
 import { config } from "./config.ts";
 
 /** What the guest pressed under a topic on the result page. */
@@ -9,10 +9,11 @@ export type Reason = "help" | "arrange" | "costly" | "changed";
 /** contact: somebody has to do something. tell: worth a word, nothing depends on it. quiet: the guest knows it and the desk still has to arrange it. */
 export type Place = { place: "contact"; reason: Reason } | { place: "tell" | "quiet" | "none" };
 export type Facts = {
-  question: Partial<Pick<Question, "beforeArrival" | "consequences" | "topics" | "quotes" | "section">>;
+  question: Partial<Pick<Question, "beforeArrival" | "consequences">>;
   result: Pick<QuestionResult, "wrongOptionIds" | "missedOptionIds" | "unsure" | "leftOpen">;
   applies: Applies;
   reply: Reply | null;
+  /** The guest said yes to a topic this rule concerns, and that topic is not just an arrival time. */ brings?: boolean;
   /** The guest was told something that is no longer on the rules page. */ changed: boolean;
 };
 
@@ -26,7 +27,7 @@ const can = ({ consequences }: Facts["question"], kinds: string[] | null) =>
 const severe = ["losing-stay", "lockout", "towing"];
 
 /** One rule of one guest. "I need help" isn't decided here: it belongs to a topic and always reaches the desk. */
-export function placeOf({ question, result, applies, reply, changed }: Facts): Place {
+export function placeOf({ question, result, applies, reply, changed, brings = false }: Facts): Place {
   if (applies === "no") return { place: "none" };
   // About a second car or a late arrival, and this guest has neither.
   if (applies === "unlikely") return { place: (isMissed(result) && can(question, null)) || changed ? "tell" : "none" };
@@ -41,9 +42,6 @@ export function placeOf({ question, result, applies, reply, changed }: Facts): P
     return { place: can(question, null) ? "tell" : "none" };
   }
   if (changed || (isHalf(result) && (arrange || can(question, severe)))) return { place: "tell" };
-  const brings = topicsOf({ ...question, quotes: question.quotes ?? [] }, config.topics).some((id) =>
-    config.topics.some((topic) => topic.id === id && topic.stay && !topic.stay.onlyAdds),
-  );
   return { place: applies === "yes" && arrange && brings ? "quiet" : "none" };
 }
 

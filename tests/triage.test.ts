@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { placeOf } from "../src/triage.ts";
 import type { Facts } from "../src/triage.ts";
-import { appliesTo, notAsked, stayQuestions, topicsOf } from "../src/stay.ts";
+import { appliesTo, isYes, notAsked, stayQuestions, topicsOf } from "../src/stay.ts";
 import type { Stay, StayAnswer, Topic } from "../src/stay.ts";
 import type { Question } from "../src/model.ts";
 import { config } from "../src/config.ts";
@@ -84,6 +84,11 @@ const where = (question: Question, result: Facts["result"], said: Stay | null = 
     result,
     applies: appliesTo(question, said, topics),
     reply: null,
+    brings:
+      question.applicability?.kind !== "outside-checkin" &&
+      topicsOf(question, topics).some(
+        (id) => isYes(said?.[id]?.answer) && topics.some((t) => t.id === id && t.stay && !t.stay.onlyAdds),
+      ),
     changed: false,
     ...more,
   });
@@ -98,6 +103,15 @@ test("who stands on the list of the desk: the reviewed cases, by their number", 
     ["2 a car, wrong about towing", where(rules.towing, wrong, car), "arrange"],
     ["4 a car, all right, it works", where(rules.towing, right, car, { reply: "works" }), "quiet"],
     ["5 a car, all right, said nothing", where(rules.towing, right, car), "quiet"],
+    [
+      "only the arrival part applies, not the car",
+      where(
+        q({ topics: ["parking", "check-in"], beforeArrival: true }),
+        right,
+        stay({ parking: "no", "check-in": "yes" }),
+      ),
+      "none",
+    ],
     ["6 half right on quiet hours", where(rules.quiet, half), "tell"],
     ["7 half right on the second car", where(rules.secondCar, half, car), "arrange"],
     ["8 half right on the gym", where(rules.gym, half), "none"],

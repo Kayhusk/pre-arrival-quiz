@@ -60,7 +60,20 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
           works = about.some((id) => said[id] === "works");
         const place = about.some((id) => said[id] === "help")
           ? ({ place: "contact", reason: "help" } as const)
-          : placeOf({ question, result, applies, reply: works ? "works" : null, changed: gone.length > 0 });
+          : placeOf({
+              question,
+              result,
+              applies,
+              reply: works ? "works" : null,
+              changed: gone.length > 0,
+              brings:
+                question.applicability?.kind !== "outside-checkin" &&
+                about.some(
+                  (id) =>
+                    isYes(stay?.[id]?.answer) &&
+                    topics.some((topic) => topic.id === id && topic.stay && !topic.stay.onlyAdds),
+                ),
+            });
         const says = (
           isMissed(result) || isHalf(result)
             ? correction(question, result, currentRules.text)
