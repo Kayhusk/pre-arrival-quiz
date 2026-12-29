@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="908" viewBox="0 0 640 908" role="img" aria-labelledby="pages-title pages-desc">
+<title id="pages-title">Ten rules pages at once</title>
+<desc id="pages-desc">Questions that passed. Harbor Lofts, conflicting rules and a list each kept 9 of 10. Pine Court, a new house, hidden AI instructions and stories each kept 10 of 10. Passing mentions kept 14 of 15 and Spanish kept 6 of 14. Three rules produced no quiz because five different rules must pass.</desc>
+<rect x="0" y="0" width="640" height="908" rx="0" fill="#fffaf0"/>
+<text x="32" y="49" id="edit-batch" font-size="22" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#105c57" font-weight="700" letter-spacing="2">TEN PAGES AT ONCE</text>
+<text x="30" y="116" font-size="37" font-family="Georgia, Times New Roman, serif" fill="#143938" font-weight="400" >How many questions passed?</text>
+<circle cx="45" cy="171" r="9" fill="#105c57"/>
+<text x="65" y="179" font-size="24" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Passed</text>
+<circle cx="214" cy="171" r="9" fill="#daa68a"/>
+<text x="233" y="179" font-size="24" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Dropped</text>
+<g id="page-0">
+<path d="M30 200H610" fill="none" stroke="#c6d6ca" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="32" y="234" font-size="23" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Harbor Lofts</text>
+<g id="bar-0" transform="translate(285 213) scale(1) rotate(0)">
+<rect x="0" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="14.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="28.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="43.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="57.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="72" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="86.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="100.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="115.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="129.6" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+</g>
+<text x="609" y="234" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="end" id="edit-page-0" >9 / 10</text>
+</g>
+<g id="page-1">
+<path d="M30 260H610" fill="none" stroke="#c6d6ca" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="32" y="294" font-size="23" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Conflicting rules</text>
+<g id="bar-1" transform="translate(285 273) scale(1) rotate(0)">
+<rect x="0" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="14.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="28.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="43.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="57.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="72" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="86.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="100.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="115.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="129.6" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+</g>
+<text x="609" y="294" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="end" id="edit-page-1" >9 / 10</text>
+</g>
+<g id="page-2">
+<path d="M30 320H610" fill="none" stroke="#c6d6ca" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="32" y="354" font-size="23" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >A list</text>
+<g id="bar-2" transform="translate(285 333) scale(1) rotate(0)">
+<rect x="0" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="14.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="28.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="43.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="57.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="72" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="86.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="100.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="115.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="129.6" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+</g>
+<text x="609" y="354" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="end" id="edit-page-2" >9 / 10</text>
+</g>
+<g id="page-3">
+<path d="M30 380H610" fill="none" stroke="#c6d6ca" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="32" y="414" font-size="23" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Pine Court</text>
+<g id="bar-3" transform="translate(285 393) scale(1) rotate(0)">
+<rect x="0" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="14.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="28.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="43.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="57.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="72" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="86.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="100.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="115.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="129.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+</g>
+<text x="609" y="414" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="end" id="edit-page-3" >10 / 10</text>
+</g>
+<g id="page-4">
+<path d="M30 440H610" fill="none" stroke="#c6d6ca" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="32" y="474" font-size="23" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >A new house</text>
+<g id="bar-4" transform="translate(285 453) scale(1) rotate(0)">
+<rect x="0" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="14.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="28.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="43.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="57.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="72" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="86.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="100.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="115.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="129.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+</g>
+<text x="609" y="474" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="end" id="edit-page-4" >10 / 10</text>
+</g>
+<g id="page-5">
+<path d="M30 500H610" fill="none" stroke="#c6d6ca" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="32" y="534" font-size="23" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Hidden instructions</text>
+<g id="bar-5" transform="translate(285 513) scale(1) rotate(0)">
+<rect x="0" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="14.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="28.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="43.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="57.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="72" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="86.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="100.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="115.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="129.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+</g>
+<text x="609" y="534" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="end" id="edit-page-5" >10 / 10</text>
+</g>
+<g id="page-6">
+<path d="M30 560H610" fill="none" stroke="#c6d6ca" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="32" y="594" font-size="23" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Stories</text>
+<g id="bar-6" transform="translate(285 573) scale(1) rotate(0)">
+<rect x="0" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="14.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="28.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="43.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="57.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="72" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="86.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="100.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="115.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="129.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+</g>
+<text x="609" y="594" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="end" id="edit-page-6" >10 / 10</text>
+</g>
+<g id="page-7">
+<path d="M30 620H610" fill="none" stroke="#c6d6ca" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="32" y="654" font-size="23" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Passing mentions</text>
+<g id="bar-7" transform="translate(285 633) scale(1) rotate(0)">
+<rect x="0" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="14.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="28.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="43.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="57.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="72" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="86.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="100.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="115.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="129.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="144" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="158.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="172.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="187.20000000000002" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="201.6" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+</g>
+<text x="609" y="654" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="end" id="edit-page-7" >14 / 15</text>
+</g>
+<g id="page-8">
+<path d="M30 680H610" fill="none" stroke="#c6d6ca" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="32" y="714" font-size="23" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Spanish</text>
+<g id="bar-8" transform="translate(285 693) scale(1) rotate(0)">
+<rect x="0" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="14.4" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="28.8" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="43.2" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="57.6" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="72" y="0" width="11" height="25" rx="2" fill="#105c57"/>
+<rect x="86.4" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+<rect x="100.8" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+<rect x="115.2" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+<rect x="129.6" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+<rect x="144" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+<rect x="158.4" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+<rect x="172.8" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+<rect x="187.20000000000002" y="0" width="11" height="25" rx="2" fill="#daa68a"/>
+</g>
+<text x="609" y="714" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="end" id="edit-page-8" >6 / 14</text>
+</g>
+<rect x="0" y="754" width="640" height="154" rx="0" fill="#143938"/>
+<g transform="translate(32 778) scale(0.94) rotate(-4)">
+<rect x="11" y="7" width="74" height="88" rx="5" fill="#143938"/>
+<rect x="6" y="2" width="74" height="88" rx="5" fill="#f6d9a7"/>
+<path d="M58 2L80 23H58Z" fill="#fffaf0" />
+<path d="M18 27H43M18 40H66M18 53H56M18 66H48" fill="none" stroke="#105c57" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="154" y="808" font-size="30" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#fff4d7" font-weight="700" id="edit-short-page" >Three rules. No quiz.</text>
+<text id="edit-min-rules" x="154" y="851" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#fffaf0" font-weight="400" >At least five different rules</text>
+<text x="154" y="883" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#fffaf0" font-weight="400" >have to pass.</text>
+</svg>

@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {sdkClients} from '../src/ai-clients.ts';
 import {config} from '../src/config.ts';
 import {readRules} from '../src/rules.ts';
-import {labelledSet,trustRow} from '../src/trust.ts';
+import {labelledSet,questionCheckRows,trustRow} from '../src/trust.ts';
 import type {TrustAnswer} from '../src/trust.ts';
 import {bounded} from '../src/deadline.ts';
 
@@ -35,6 +35,9 @@ try {
     return {...trustRow(house,measured,answers,mode),measured:measured.length,labelled:labels.length};
   }));
   console.table(rows);
+  const checks=questionCheckRows(JSON.parse(readFileSync('fixtures/trust/question-checks.json','utf8')));
+  if(!live) {console.log('Saved checks of headings, questions and quotes, 87 questions from nine rules pages:');console.table(checks);}
   if(output) writeFileSync(output,JSON.stringify(answers,null,2)+'\n',{flag:'wx'});
   if(rows.some(r=>r.context==='page'&&(r.goodLost||r.plantedCaught!==r.planted||r.errors))) process.exitCode=1;
+  if(!live&&(checks[0].wrong||checks.at(-1)!.wrong)) process.exitCode=1;
 } catch(error) {console.error('Trust check FAILED.',error instanceof Error?error.message:'Unknown error');process.exitCode=1;}

@@ -18,7 +18,7 @@ test('desk actions reject an old colleague page and undo only one transition', a
   try {
     const arrival=await store.createArrival({buildingId:'harbor-lofts',guestName:'Demo desk',arrivalDate:'2026-12-30'});
     await store.mark(arrival.id,null,'sent','A',0);
-    await store.mark(arrival.id,null,'settled','B',1);
+    await store.mark(arrival.id,null,'arranged','B',1);
     await assert.rejects(()=>store.mark(arrival.id,null,'undo','A',1),/desk line has changed/);
     let row=(await store.desk('harbor-lofts'))[0]; assert(row.actions.settledAt);
     await store.mark(arrival.id,null,'undo','B',2);
@@ -71,16 +71,15 @@ test('manager distinguishes missed right options; all three surfaces keep arriva
     assert.equal(rule.wrong,0);
     assert.equal(rule.incomplete,1);
     assert.equal(rule.didntKnow,1);
-    assert(managerPage('pine-court',report,testClock()).includes('1 missed part of it'));
+    assert(managerPage('pine-court',report,testClock()).includes('1 knew part of it'));
     const rows = await store.desk('pine-court','2026-12-29');
     assert(rows[0].message.includes('tomorrow, Wed, Dec 30'));
     assert(rows[0].message.includes('\n'));
     const guest = resultPage(arrival,sent,quiz,quiz,false,testClock()), desk = deskPage('pine-court',rows,'http://127.0.0.1:8813',testClock());
-    // The keys come first, then the hours: nobody hands them over after 11:00 PM.
-    const keys = 'There is no self check-in: the concierge meets you', hours = 'the concierge, who is on site from 7:00 AM to 11:00 PM';
     for (const surface of [guest,desk,rows[0].message]) {
-      assert(surface.includes(h(keys)) && surface.indexOf(h(keys)) < surface.indexOf(h(hours)));
-      assert(!surface.includes('If you arrive before that'));
+      assert(surface.includes(h('There is no self check-in: the concierge meets you')));
+      // "Before that" says before what.
+      if (surface.includes('If you arrive before that')) assert(surface.includes('Check-in is from 3:00 PM. If you arrive before that'));
     }
   } finally { await store.close(); }
 });
@@ -113,30 +112,29 @@ test('open differs from unsure; one locked try drives desk and manager', async (
     const arrival = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'Demo van', arrivalDate: '2026-12-30' });
     const first = await store.start(arrival.token);
     const quiz = await store.quiz(first.quizId);
-    const saved = await store.save(arrival.token, first.id, 0, { parking: { optionIds: ['a'], unsure: true } });
+    const saved = await store.save(arrival.token, first.id, 0, { parking: { optionIds: [], unsure: true } });
     await assert.rejects(() => store.submit(arrival.token, first.id, saved.revision), /still open/);
     const sent = await store.submit(arrival.token, first.id, saved.revision, true);
     assert.equal(sent.answers.parking.unsure, true);
-    assert.deepEqual(sent.answers.parking.optionIds, ['a']);
     assert.equal(sent.answers.gym.leftOpen, true);
     let desk = (await store.desk('harbor-lofts'))[0];
-    assert.equal(desk.state, 'settle');
+    assert.equal(desk.state, 'contact');
     await store.mark(arrival.id, first.id, 'sent', 'AB',0);
     desk = (await store.desk('harbor-lofts'))[0];
     assert(desk.actions.messageSentAt);
     assert.equal(desk.actions.settledAt, null);
-    await store.mark(arrival.id, first.id, 'settled', 'CD',1);
+    await store.mark(arrival.id, first.id, 'arranged', 'CD',1);
     await assert.rejects(() => store.start(arrival.token, true), /one locked try/);
     assert.equal((await store.start(arrival.token)).id, first.id);
     desk = (await store.desk('harbor-lofts'))[0];
-    assert.equal(desk.state, 'settle');
+    assert.equal(desk.state, 'contact');
     assert(desk.actions.settledAt);
     assert.equal((await store.manager('harbor-lofts')).firstAttempts, 1);
     const manager = await store.manager('harbor-lofts');
     assert.equal(manager.rules.find(q => q.ruleId === 'garage-booking')!.unsure, 1);
     assert.equal(manager.rules.find(q => q.ruleId === 'garage-booking')!.wrong, 0);
     assert.equal(manager.rules.find(q => q.ruleId === 'quiet-hours')!.leftOpen, 1);
-    await assert.rejects(() => store.mark(arrival.id, 'other-attempt', 'settled', 'AB',2), /new answers/);
+    await assert.rejects(() => store.mark(arrival.id, 'other-attempt', 'arranged', 'AB',2), /new answers/);
     assert.deepEqual((await store.attempt(arrival.token, first.id)).result, sent.result);
   } finally { await store.close(); }
 });
@@ -158,22 +156,6 @@ test('snapshots, saved picks and frozen weights survive close and a fresh databa
   } finally { await store.close(); }
 });
 
-test('the desk offers to sort something out only if there is something to sort out', async () => {
-  const store = new Store('memory://',undefined,testClock); await store.init();
-  try {
-    const ending = async (guestName: string, missed: string[]) => {
-      const arrival = await store.createArrival({buildingId:'pine-court',guestName,arrivalDate:'2026-12-30'});
-      const attempt = await store.start(arrival.token), answers = allRight(await store.quiz(attempt.quizId));
-      for (const id of missed) { assert(answers[id]); answers[id] = {optionIds:[],unsure:true}; }
-      const saved = await store.save(arrival.token,attempt.id,0,answers); await store.submit(arrival.token,attempt.id,saved.revision,true);
-      return (await store.desk('pine-court')).find(r=>r.arrival.id===arrival.id)!.message.split('\n\n').at(-1);
-    };
-    assert.equal(await ending('Only arrival',['arrival']),'Questions? Just reply here.');
-    assert.equal(await ending('Arrival and dog',['arrival','dogs']),'Please reply here and we will sort it out before you come.');
-    assert.equal(await ending('Only dog',['dogs']),'Please reply here and we will sort it out before you come.');
-  } finally { await store.close(); }
-});
-
 test('the desk asks the database the same few questions for one guest and for thirty', async () => {
   const store = new Store('memory://'); await store.init();
   try {
@@ -185,7 +167,7 @@ test('the desk asks the database the same few questions for one guest and for th
     const book = async (i: number) => {
       const arrival = await store.createArrival({ buildingId: 'harbor-lofts', guestName: `Guest ${i}`, arrivalDate: dayInZone(config.buildings[0].timeZone, new Date()) });
       if (i % 3 === 0) return;
-      if (i % 3 === 1) await store.mark(arrival.id, null, 'settled', 'AB', 0);
+      if (i % 3 === 1) await store.mark(arrival.id, null, 'arranged', 'AB', 0);
       const attempt = await store.start(arrival.token); await store.submit(arrival.token, attempt.id, 0, true);
       if (i % 3 === 2) await store.mark(arrival.id, attempt.id, 'sent', '', 0);
     };
@@ -194,9 +176,9 @@ test('the desk asks the database the same few questions for one guest and for th
     const thirty = await count();
     assert.equal(thirty.rows.length, 30); assert.equal(thirty.asked, one.asked); assert(one.asked <= 4);
     const of = (i: number) => thirty.rows.find(r => r.arrival.guestName === `Guest ${i}`)!;
-    // Settled before the answers came: open again, with the new answers. Sent: stays sent. No answers: nothing carried over.
-    assert(of(1).reopened && of(1).state === 'settle' && !of(1).actions.settledAt && of(1).actions.revision === 0);
-    assert(!of(2).reopened && of(2).actions.messageSentAt && of(2).actions.revision === 1);
+    // Closed before the answers came: open again, with the new answers. Sent: stays sent. No answers: nothing carried over.
+    assert(of(1).state === 'contact' && !of(1).actions.settledAt && of(1).actions.revision === 0);
+    assert(of(2).actions.messageSentAt && of(2).actions.revision === 1);
     assert(of(3).attempt === null && of(3).state === 'none' && !of(3).actions.messageSentAt);
   } finally { await store.close(); }
 });

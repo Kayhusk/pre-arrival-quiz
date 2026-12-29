@@ -47,7 +47,7 @@ export function recordedQuizzes(readSource = readRules): Quiz[] {
       if (optionQuotes?.length !== 4) throw new Error(`Four option quotes required: ${q.id}`);
       return { ...q, options: options.map((text, i) => ({ id: String.fromCharCode(97 + i), text, quote: optionQuotes[i] })), correctOptionIds: correct.map(i => String.fromCharCode(97 + i)) };
     });
-    const questions = chooseCandidates(candidates);
+    const questions = chooseCandidates(candidates,config.maxQuestions,false,[],building.mustAsk);
     const weights = questions.map((_, i) => config.weightRatio ** i);
     const settingsSnapshot = quizSettings();
     const definitionHash = sourceHash(JSON.stringify({ rulesHash, questions, weights, settings:settingsSnapshot }));

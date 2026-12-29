@@ -1,50 +1,115 @@
 # Build notes
 
-## Hosting
+This file documents the 0.3.0 architecture, routes, data model, settings, question-writing pipeline, failure handling, and hosting setup.
 
+## Code layout
 
-Deploy this repository as an **Other** project on Vercel, Node **24.x**, region **iad1**. `vercel.json` supplies `npm ci`, build command `npm run build:hosted`, the `api/index.ts` Node Function and an all-path rewrite. No start command or long-running server is used online. The empty `static/` output directory leaves asset handling inside the protected function. Runtime config, fixtures, rules and public files are explicitly included in the function bundle. Local `npm start` remains a separate server entry.
+Each area lives in small single-purpose files.
 
-Connect the Neon integration without a connection-name prefix. Configure environment values through the project, never in Git:
+- **Routing and access:** `http.ts` dispatches to `http-api.ts`, `http-home.ts`, `http-guest.ts`, `http-desk.ts`, and `http-manager.ts`. Role checks live in `hosted.ts`, `roles.ts`, and `access.ts`. Entry points are `server.ts` locally and `api/index.ts` on Vercel.
+- **Pages and copy:** Views live in `home-views.ts`, `guest-views.ts`, `desk-view.ts`, `manager-view.ts`, `generation-view.ts`, `rules-view.ts`, `door.ts`, and `lost-view.ts`. Copy sits in `text.home.ts`, `text.guest.ts`, `text.desk.ts`, `text.manager.ts`, and `text.shared.ts`.
+- **Storage and rules:** `store.ts` coordinates `store-bookings.ts`, `store-attempts.ts`, `store-desk.ts`, `store-manager.ts`, `store-quizzes.ts`, `withdraw.ts`, `idempotency.ts`, and `demo-date.ts`. Pure logic sits in `scoring.ts`, `stay.ts`, `triage.ts`, `message.ts`, `evidence.ts`, `topics.ts`, `rule-registry.ts`, `learning.ts`, and `selection.ts`.
+- **AI pipeline:** `generation.ts` coordinates `generation-request.ts`, `generation-round.ts`, `generation-checks.ts`, `generation-question.ts`, `generation-store.ts`, `generation-public.ts`, `ai-clients.ts`, `provider-call.ts`, `deadline.ts`, `run-log.ts`, `rule-source.ts`, and `judge-rubrics.ts`.
 
-| Name | Use |
+## Routes and access control
+
+`src/roles.ts` maps every parsed pathname to `public`, `desk`, `manager`, or `unknown` (404). One signed cookie is active per browser (`origin + "/" + role`, Secure, HttpOnly, SameSite=Lax); switching roles replaces it, and `POST /sign-out` clears the cookie in this browser (a copied session cookie remains valid for up to `demoAccess.sessionDays`, 3 days, unless the code changes). API callers may also pass the role code as the HTTP Basic password. Wrong codes pause for 1 second.
+
+On `127.0.0.1` with neither `DESK_ACCESS_CODE` nor `MANAGER_ACCESS_CODE` set, both staff roles open locally and say so. Online, a missing, short (under 20 characters), or duplicated code closes that role. API errors return `{ "error", "message" }` with standard statuses (400, 401, 403, 404, 409, 421, 502 to 504).
+
+| Role | Routes |
 | --- | --- |
-| `DATABASE_URL` | App queries through the pooled address |
-| `DATABASE_URL_UNPOOLED` | Direct address for the numbered migration command |
-| `DEMO_ACCESS_CODE` | Shared demo password, chosen by the owner |
-| `APP_ORIGIN` | Optional exact HTTPS origin override for a custom host, without a trailing slash |
+| Public | `GET /`, `POST /try`, `GET /rules/:id`, `GET /raw-rules/:id`, `GET /api/health`, `GET /api/buildings`, assets, `/guest/:token` (start, stay, answer, check, submit, reply), `/api/guest/:token` (`GET`, `POST /attempts`, `PUT /stay`, `PATCH`, `POST /submit`, `POST /replies`) |
+| Front desk | `GET /desk`, `POST /desk/actions`, `GET /desk/links/:token`, `POST /desk/sample-guests`, `GET /buildings/:id`, `POST /arrivals`, `POST /api/arrivals`, `GET /api/desk`, `POST /api/desk/:arrivalId/actions` |
+| Manager | `GET /manager`, `GET /manager/quizzes`, `POST /manager/quizzes`, `POST /manager/use` (HTML form only: `buildingId`, `runId`, `requestId`; re-fetches rules and discards the draft if they changed), `POST /manager/remove`, `GET /api/manager`, `GET /api/buildings/:id/quizzes`, `POST /api/buildings/:id/quizzes` |
 
-No origin needs typing for a normal preview. The function accepts exactly the hosts supplied by `VERCEL_URL`, `VERCEL_BRANCH_URL` and `VERCEL_PROJECT_PRODUCTION_URL`, and uses the host the visitor requested for forms and copied links. An arbitrary Host header is rejected. `NODEJS_HELPERS` is unnecessary: the app reads the native stream without accessing Vercel's lazy body helper. The tests exercise that combination.
+Responses serialize fields explicitly. Guest routes hide keys, quotes, and weights before submission, and omit rejected candidates, costs, and other guests' counts afterwards. Desk routes never expose keys for unsubmitted attempts. Generation routes omit candidate keys.
 
-`hostedAccess` in config.json selects `code` or `open`. With `code`, a one-field access page signs the browser in using a host-only Secure, HttpOnly, SameSite=Lax cookie. Only its stylesheet and two fonts are available before sign-in. Set `DEMO_ACCESS_CODE` to a long random value meeting `demoAccess.minimumLength` after trimming. The cookie lasts `demoAccess.sessionDays`; changing the code invalidates existing signatures. Programs can still send HTTP Basic with any nonempty name. A wrong code waits `demoAccess.failureDelayMs`; parallel wrong requests can overlap this delay. There is no shared lockout. A missing or short configured code answers 401 without loading the database. A missing origin or database leaves the hosted entry closed with 503; an unrecognized host gets 421. There are no separate staff identities: everyone admitted can see guest answers and staff pages.
+### API walkthrough (local)
 
-Only a reviewed settings-file change selects `open`; environment values cannot open the app. In that mode pages, files and APIs need no code, including writes, so use made-up guests only. Origin checks, host checks and body limits still apply. Responses carry `X-Robots-Tag: noindex, nofollow, noarchive` and robots.txt disallows all crawling; these are crawler requests, not access controls. An explicit positive `hostedDailyQuizLimit` is required: the hosted service reserves its shared budget durably before any call, failed attempts included. The configured limit is 10 attempts across all houses per UTC day, in both open and code modes.
+With the app running on `http://127.0.0.1:8813` without staff codes, paste this end-to-end walkthrough (online, add `-u "desk:$DESK_ACCESS_CODE"` to step 1). It uses `curl` and Node 24 only:
 
-`npm run build:hosted` runs the checks, then **one explicit `npm run migrate` command during the build** against `DATABASE_URL_UNPOOLED`. Functions never apply migrations on startup. Migration checksums prevent silently changing already-applied SQL. The app uses parameterized unnamed queries, transaction-local clients, no session settings and no temporary tables. Vercel's `attachDatabasePool` manages idle connections at suspension.
+```sh
+BASE=http://127.0.0.1:8813
+DAY=$(node -e "console.log(new Date(Date.now()+86400000).toISOString().slice(0,10))")
+KEY="api-demo-$(date +%s)-0001"
 
-For a disposable PostgreSQL database, set both environment URLs, run `npm run migrate`, then `npm run test:postgres`. This writes synthetic bookings and retains them as evidence. `npm run test:postgres` itself has not yet run against a hosted PostgreSQL. The Vercel build, migrations, routing and Neon connection were tried by hand on 29 December 2026: both buildings, nine made-up guests from booking to score, front desk and manager. The deployed access prompt still needs a browser check. Locally, the same hosted handler is tested over HTTP with a PGlite store, including rejected writes without a code.
+# 1. Book a guest (requires Idempotency-Key: 16 to 128 letters, digits, - or _)
+TOKEN=$(curl -fsS -X POST "$BASE/api/arrivals" \
+  -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $KEY" \
+  -d "{\"buildingId\":\"harbor-lofts\",\"guestName\":\"Sam Rivera\",\"arrivalDate\":\"$DAY\"}" \
+  | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.token)")
 
-Current official docs checked: [Node Functions and TypeScript](https://vercel.com/docs/functions/runtimes/node-js), [native helpers](https://vercel.com/docs/functions/runtimes/node-js/advanced-node-configuration), [configuration, regions and included files](https://vercel.com/docs/project-configuration/vercel-json), [system URLs](https://vercel.com/docs/environment-variables/system-environment-variables), [pool suspension](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package), [Neon integration variables](https://neon.com/docs/guides/vercel-managed-integration).
+# 2. Start the attempt and read the first question ID (keys stay hidden until submit)
+START=$(curl -fsS -X POST "$BASE/api/guest/$TOKEN/attempts" \
+  -H 'Content-Type: application/json' -d '{}')
+ATTEMPT=$(printf '%s' "$START" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.attempt.id)")
+QID=$(printf '%s' "$START" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.quiz.questions[0].id)")
 
+# 3. Save "Your stay" (revision 0 -> 1)
+curl -fsS -X PUT "$BASE/api/guest/$TOKEN/attempts/$ATTEMPT/stay" \
+  -H 'Content-Type: application/json' \
+  -d '{"revision":0,"stay":{"parking":"yes","pets":"no","check-in":"no","visitors":"no"}}' > /dev/null
 
-## Checks and repairs
+# 4. Save an answer (revision 1 -> 2)
+curl -fsS -X PATCH "$BASE/api/guest/$TOKEN/attempts/$ATTEMPT" \
+  -H 'Content-Type: application/json' \
+  -d "{\"revision\":1,\"answers\":{\"$QID\":{\"optionIds\":[\"a\"],\"unsure\":false}}}" > /dev/null
 
-The recorded app was checked through both buildings, booking to result to desk and manager. Tests cover every option combination, weighted scoring, saved revisions, repeated submission, persistence, stale desk actions, one-step undo and synthetic seeding. Local Chromium walks at 390 px and 320 px checked forms, browser Back, corrections and page width. Calendar checks run two days, one week and six months after the day of the run, with offsets in config.json. A stale page before sending redirects to a fresh check page rather than submitting newer, unseen answers.
+# 5. Submit (revision 2 -> 3) and read the result with score and quotes
+curl -fsS -X POST "$BASE/api/guest/$TOKEN/attempts/$ATTEMPT/submit" \
+  -H 'Content-Type: application/json' \
+  -d '{"revision":2,"confirmUnanswered":true}' > /dev/null
+curl -fsS "$BASE/api/guest/$TOKEN" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log({score:d.attempt.result.finalScore, submittedAt:d.attempt.submittedAt, quotesShown:d.quiz.questions[0].quotes.length})"
+```
 
-Real browser testing found that Referrer-Policy no-referrer made same-origin form submissions send Origin: null. The policy is now same-origin; foreign and null origins remain rejected. A shared clock fixes booking, page and message dates after midnight and across year boundaries.
+## Data model
 
-Missed right options are distinct from wrong picks. One evidence selector supplies result, desk and copied message. Every issue remains visible; copying does not mark sent, and undoing settled preserves sent. A changed or unreachable rules page keeps the desk list. Removed sentences are marked and excluded from the ready message. Yesterday's arrivals remain visible.
+SQL migrations in `migrations/` run in order against PGlite locally (`data/postgres`, or `DATA_DIR`) and PostgreSQL online.
 
-The live path uses streamed structured Claude output and independent full-page Jev checks. Interrupted calls get one retry within the total deadline. A failed checker call rejects its question after retry, while other checked questions survive. Costly rejected rules cause a refill. Missing topics warn staff; fewer than five distinct checked rules refuses a quiz. Right-answer supporting sentences prevent duplicates under different names. The report keeps error names, HTTP status and stop reasons without request text or credentials.
+- **Questions and rules:** `quiz_versions` stores immutable question sets, source hashes, weights, and run metadata. `current_quizzes` holds the live pointer per building. `building_rules` stores stable per-building rule IDs with meaning, section, topics, evidence, applicability, and `retired`. `pulled_questions` tracks taken-out questions so a pulled question stays out for that rule until its sentence in the house rules changes.
+- **Guests and desk:** `arrivals` stores bookings, tokens, `is_demo`, and `demo_days` (only seeded samples move with the clock; visitor trials keep fixed dates). `attempts` enforces one open draft per arrival, storing `stay`, optimistic `revision`, picks, `result`, and `submitted_at`. `guest_replies` holds editable `works` or `help` replies per topic while answers stay locked. `desk_actions` tracks sent and closed states (`arranged`, `not_about`, `reopened`), revision, and `last_action`.
+- **Runs and guards:** `generation_runs` (`running`, `active`, `failed`, `expired`, `pending` with `draft`), `generation_locks`, `generation_budgets` (per building/day), `hosted_generation_budgets` (UTC day), `trial_days`, `rule_sources` (stored text, hash, `tried_at`, `failed_since`), and `request_results` (idempotency keyed by request ID, role, path, and SHA-256 of canonical body).
 
-Extra rounds and learning checks retain a valid quiz if they fail or run out of time. Each round leaves the configured activation reserve; an optional refill has its own shorter limit. Refill targets an uncovered heading or a rejected rule costlier than kept rules under that heading, without a separate list of kinds. Selection protects losing-stay, lockout and towing rules before learned rules, so learning displaces only fee or information questions. A learned question counts as asked again only when its right evidence addresses the old belief and the independent relation check finds that its right answer contradicts that belief. Different generated names keep a retry from being excluded as already covered.
+## Settings and fixed contract
 
-Relative bundled rules are read in process, avoiding hosted deployment sign-in. Generation API receipts omit checked candidates and answer keys. Rules views share a durable 30-second reading, and the desk loads arrivals together rather than querying each guest separately. The security header permits connect-src 'self' for the desk refresh.
+`src/config.ts` validates `config.json` at startup.
 
-The streamed core 65e7075 was exercised with real providers on ten rules pages at once. Nine produced checked quizzes in 57 to 84 seconds; the page with three rules was refused. Both supplied buildings' actual outputs are retained unchanged in fixtures/checked-live.json, including source, settings, usage and verdicts. Harbor Lofts took 59 seconds and about 15.5 cents, with 9 of 10 questions kept; Pine Court took 64 seconds and about 17.4 cents, with 10 of 10 kept. These are now the no-key runtime quizzes. fixtures/recorded.json remains only as authored regression cases. Automated tests use stand-ins and recorded transports without paid calls. The exact joined candidate still needs independent review. Hosted PostgreSQL test command, deployed sign-in, physical devices and assistive technology remain unchecked.
+- **In `config.json`:** `buildings` (id, name, desk, contact, `rulesUrl`, `timeZone`, `rulesFile`, `intro`, and `mustAsk`, which must leave at least one free slot under 8), one shared `topics` registry (id, name, drawing, match words, optional "Your stay" wording), sample limits (`demoDailyLimit: 100`, `demoGuestNames`), windows (`arrivalWindowDays: 14`, `soonDays: 2`, `pastDays: 7`, `smallSampleSize: 10`, `flagShare: 0.7`, `rulesMemorySeconds: 30`), AI models and budgets (`claude-opus-5-6`, `typesafe-ai/jev-1.16.0`, `dailyLimit: 3`, `hostedDailyQuizLimit: 10`, `totalTimeoutMs: 240000`, `writerTimeoutMs: 140000`, `judgeTimeoutMs: 6000`, `sourceTimeoutMs: 6000`, `refillTimeoutMs: 90000`, `activationReserveMs: 10000`, `retryBaseMs: 500`, `retryMaxMs: 5000`, `beliefMinGuests: 5`, `beliefMinShare: 0.5`), and PostgreSQL pool limits.
+- **Fixed in code on purpose:** `src/quiz-contract.ts` locks `options: 4`, `maxPoints: 4`, `weightRatio: 1.1`, `minQuestions: 5`, `maxQuestions: 8`, and `maxCorrectOptions: 2`; startup rejects overrides. `src/judge-limits.ts` locks measured cutoffs (`wholePage: 0.8`, `wording: 0.6`, `quoted: 0.5`, `beforeArrival: 0.5`), and `writerEffort` stays `medium`.
 
-## Known limits
+## Making questions step by step
 
-When a new quiz is requested, aggregate mistakes select up to three rules to ask from another side. A rule needs at least ten answers and 70% missed; both limits are checked settings. The writer receives only deciding rules sentences, earlier generated questions and the most common generated wrong option. Guest names and free text do not enter the request. All new candidates pass the same code and Jev checks, and old attempts remain fixed. The manager compares old and new question groups; this is a comparison, not proof of cause. Until ten guests answer the new question it advises waiting, while the button remains available.
+1. **Reserve and idempotency:** Acquire the building lock, spend one daily budget slot (failed runs count), and insert a `running` job. Replaying a `requestId` or `Idempotency-Key` with the same role, path, and body returns the first result (including a refused start); reusing a key for a different request returns `409`. `POST /api/buildings/:id/quizzes` requires `Idempotency-Key` (16 to 128 letters, digits, `-`, or `_`), else `400`.
+2. **Run in background:** Return immediately (`202` on API) and execute via one shared job function (`waitUntil` on Vercel, a plain promise locally).
+3. **Fetch rules and context:** Fetch `rulesUrl` (6s timeout, 128 KB max, UTF-8 Markdown or plain text; redirects and HTML rejected). Load `building_rules` and missed real-guest rules (10+ asked, 70%+ missed; shared belief requires 5+ guests and 50%+ of misses; samples excluded).
+4. **Write and code checks:** Stream structured output from Claude covering `mustAsk` topics. Code rejects bad shape, duplicate options, wrong right-answer count (1 or 2; `"Pick one"` must have 1), missing page quotes, unmatched numbers in right options, and answer leaks in headings or questions.
+5. **Independent Jev checks:** Jev checks each option against the full page (`0.8`), classifies before-arrival action (`0.5`), and checks headings and questions (`0.6`) plus combined question quotes (`0.5`). Retests must contradict the prior wrong belief (`0.8`).
+6. **Extra round:** Runs at most once inside remaining budget minus 10s reserve if fewer than 5 survive, a `mustAsk` topic is missing, or a costly rule or retest fell out.
+7. **Rule IDs and selection:** `rule-registry.ts` keeps known IDs by deciding words, writer hint on the same sentence, or an edited sentence under the same heading and topic when the old sentence left the page (ambiguous cases get a new ID). `selection.ts` picks 5 to 8 questions protecting `losing-stay`, `lockout`, and `towing`, cheapest to costliest. Pulled questions stay blocked for that rule until its sentence changes.
+8. **Re-fetch and activate:** Re-fetch `rulesUrl` to reject mid-run edits. In a short transaction, either activate the new quiz or hold a `pending` draft for **Try again** or **Use them anyway** (`POST /manager/use`) if a `mustAsk` topic is missing.
+9. **Step logs:** `run-log.ts` writes one JSON line per step (no guest data, rules text, or keys), and **Questions** shows those steps in plain words.
 
-In open testing, a visitor can spend a building's daily quiz-making allowance. A failed rules fetch spends an attempt although no AI call was made. A slow rules address can hold one reading for its configured timeout; simultaneous views share it. Guest links are bearer capabilities, and staff have no separate accounts. Use made-up guest data only.
+29 December runs with the finished 0.3.0 engine: Harbor Lofts 3 of 3 sets (108 to 120 seconds, 30 to 34 cents); Pine Court 3 of 3 (61 to 68 seconds, 18 to 20 cents). Just before the last 0.3.0 repairs, ten strange pages yielded 6 live sets, 3 held drafts for missing `mustAsk`, and 1 intended refusal on a three-rule page ([0.2.0 and 0.3.0 runs side by side](docs/how-it-was-tested.md)).
+
+## Failure handling
+
+| Failure | What happens |
+| --- | --- |
+| Missing AI keys | Returns `503` (`recorded_mode`); guests keep saved sets in `fixtures/checked-live.json`. |
+| Bad or unreachable `rulesUrl` | Stops before any AI call; pages show stored rules with their read date and warn staff. |
+| Transient provider error (timeout, `408`, `429`, `5xx`, stream drop) | `provider-call.ts` retries with jittered exponential backoff and `Retry-After` if budget remains. |
+| Non-transient error (refusal, bad key, invalid form) | Fails immediately with no retry. |
+| Under 5 surviving rules or missing `mustAsk` | Under 5 fails with no activation; missing `mustAsk` holds a `pending` draft for **Try again** or **Use them anyway**. |
+| Mid-run rules edit or `rulesHash` mismatch | The run ends without activating. New guests get the house rules page instead of old questions; a guest who has started keeps their set. |
+| Pulled question repeated | The question is dropped and the run goes on with the others. **Use them anyway** on a waiting set that still holds it returns `409`. |
+| Expired lock or timeout | Run stops without activating; the lock clears after its grace window so a new run can start. |
+
+## Hosting on Vercel and Neon
+
+Deploy as an **Other** project on Vercel, Node `24.x`, region `iad1`. `vercel.json` runs `npm ci`, builds with `npm run build:hosted` (typecheck, tests, and one `npm run migrate` against `DATABASE_URL_UNPOOLED`), bundles `config.json`, `fixtures/**`, `rules/**`, and `public/**`, sets `maxDuration: 300`, keeps assets inside `api/index.ts` via empty `static/`, and rewrites all paths to `api/index.ts`.
+
+Set environment values in Vercel, never in Git: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `DESK_ACCESS_CODE`, `MANAGER_ACCESS_CODE` (distinct, 20+ chars), `ANTHROPIC_API_KEY`, and `AI_GATEWAY_API_KEY` (or Vercel OIDC). Optional `APP_ORIGIN` sets your own domain as the only accepted address; without it, the Vercel system URLs are accepted. Any other `Host` header returns 421. Queries are parameterized and transaction-local, using `attachDatabasePool` and `retryingApplication`. Run `npm run build`, `npm run test:calendar`, and `npm run trust:test` offline.
+
+References: [Vercel Node Functions](https://vercel.com/docs/functions/runtimes/node-js), [vercel.json](https://vercel.com/docs/project-configuration/vercel-json), [pool suspension](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package), [Neon Vercel integration](https://neon.com/docs/guides/vercel-managed-integration), [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [TypeSafe citation recipe](https://docs.typesafe.ai/cookbooks/citation_check/typescript).

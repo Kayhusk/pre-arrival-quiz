@@ -1,6 +1,33 @@
 # Changelog
 
-Each version is one state of the app that was reviewed as a whole. The number is the one in `package.json`.
+Each version is one state of the app that was reviewed as a whole. The number matches `package.json`.
+
+## 0.3.0, 29 December 2026
+
+This release came from my own walkthrough of 0.2.0 as a guest, at the front desk, as a manager, and in the code.
+
+**What guests notice**
+- The start page opens without a code via **Try it as a guest**, creating a sample stay that shows nothing from other guests.
+- The welcome page explains the score up front and links to **Read the house rules first**.
+- A short **Your stay** step before Question 1 asks neutral trip facts (car, animal, visitors, arrival time) so staff skip rules that do not apply.
+- Questions say **Pick one** or **Pick everything that's right**, and picking an answer turns off **I'm not sure** even without JavaScript.
+- The result page opens with **That works for me** and **I need help with this**, puts what you missed ahead of what was not asked, shows "You knew 6 of 8 rules" before the score, and replaces harsh wording and looping error links.
+
+**What front desk staff notice**
+- **Front desk** has its own access code (`DESK_ACCESS_CODE`), separate from Manager, with **Sign out** and **Add a booking** behind it.
+- Arrivals split into **To contact**, **Good to tell them**, and **Nothing to do**, leaving out rules that do not apply. A half-right answer alone never puts a guest under **To contact**, and **I need help with this** always does. A guest who says yes to an animal, a car or visitors is on that list too if no question covered it.
+- One copied message lists every missed rule that applies, risk-ordered, and **Settled** splits into **Arranged** and **Not about this guest**.
+- The score is off the desk, and sample guests keep arrival days relative to today so the list stays active.
+
+**What managers notice**
+- **Manager** has its own access code (`MANAGER_ACCESS_CODE`) and never sees guest names or guest links.
+- **Missed rules** comes first, ranked by share of guests asked (sample guests are labelled and excluded from learning).
+- **Questions** is now its own page. **Write new questions** runs in the background so you can leave the page and shows each step in plain words. **Take this question out** pulls a bad question for new guests down to five, and keeps it out for that rule until its sentence in the house rules changes. If a required topic is missing, the draft waits for **Try again** or **Use them anyway**.
+
+**What developers notice**
+- Split HTTP routing, storage, generation, views, copy, and message building into single-purpose files.
+- Unified `topics` and per-building `mustAsk` in `config.json`, while locking the scoring contract (`src/quiz-contract.ts`) and calibration cutoffs (`src/judge-limits.ts`) in code.
+- Added stable per-building rule IDs (`building_rules`), idempotent request keys (`request_results`), jittered retries with `Retry-After` (`src/provider-call.ts`), structured JSON step logs (`src/run-log.ts`), tighter learning thresholds (`5` guests and `50%` share), live default `rulesUrl`, and checks on headings, questions, and quotes.
 
 ## 0.2.0, 29 December 2026
 

@@ -14,7 +14,7 @@ test('all 16 pick combinations for every recorded question match an independent 
     const wrong = ids.length - right;
     const expected = question.correctOptionIds.length === 1 ? (right === 1 && wrong === 0 ? 4 : 0) : table[right][wrong];
     assert.equal(questionScore(question, answer), expected, `${quiz.buildingId}/${question.id} mask ${mask}`);
-    assert.equal(questionScore(question, normalizeAnswer(question, { optionIds: ids, unsure: true })), 0);
+    assert.equal(questionScore(question, normalizeAnswer(question, { optionIds: ids, unsure: true })), expected, 'somebody who picks after all has picked');
     checked++;
   }
   assert.equal(checked, 256);
@@ -33,9 +33,11 @@ test('the weighted example is 62/21, not an arithmetic mean or a percentage', ()
   assert(Math.abs(result.finalScore - 62 / 21) < 1e-12);
 });
 
-test('uncertainty dominates picks, blank is distinct, foreign or duplicate options are rejected', () => {
+test('a pick counts even beside "not sure", a question for one takes one, blank is distinct, foreign or duplicate options are rejected', () => {
   const q = recordedQuizzes()[0].questions[0];
-  assert.deepEqual(normalizeAnswer(q, { optionIds: ['a'], unsure: true }), { optionIds: ['a'], unsure: true, leftOpen: false });
+  assert.deepEqual(normalizeAnswer(q, { optionIds: ['a'], unsure: true }), { optionIds: ['a'], unsure: false, leftOpen: false });
+  assert.deepEqual(normalizeAnswer(q, { optionIds: [], unsure: true }), { optionIds: [], unsure: true, leftOpen: false });
+  assert.throws(() => normalizeAnswer({ ...q, pick: 'one' }, { optionIds: ['a', 'b'], unsure: false }));
   assert.deepEqual(normalizeAnswer(q, { optionIds: [], unsure: false }), { optionIds: [], unsure: false, leftOpen: true });
   assert.throws(() => normalizeAnswer(q, { optionIds: ['f'], unsure: false }));
   assert.throws(() => normalizeAnswer(q, { optionIds: ['a', 'a'], unsure: false }));

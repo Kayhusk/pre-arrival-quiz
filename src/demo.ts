@@ -2,42 +2,73 @@ import { readFileSync } from 'node:fs';
 import { config, getBuilding } from './config.ts';
 import { dayInZone, addDays } from './dates.ts';
 import { subjectFor } from './subjects.ts';
-import type { Arrival, Attempt, DeskRow } from './model.ts';
+import type { Store } from './store.ts';
 
-type Demo = {buildingId:string;name:string;days:number;notTaken?:boolean;changes?:Record<string,'wrong'|'partial'|'unsure'>;state?:'sent'|'settled'};
+type Demo = {buildingId:string;name:string;oldName?:string;days:number;notTaken?:boolean;changes?:Record<string,'wrong'|'partial'|'unsure'>;state?:'sent'|'arranged'};
 const guests: Demo[] = JSON.parse(readFileSync('fixtures/demo-guests.json','utf8'));
-export async function seedDemo(base: string, code = '', now = new Date()) {
+
+/** The desk can install only these fixtures. The script never receives an answer key or a guest link. */
+export async function seedDemo(base: string, code = '', _now = new Date()) {
   const url=new URL(base);
   if(url.pathname!=='/'||url.search||url.hash||url.username||url.password) throw new Error('Use only the app origin.');
+  if(code && url.protocol!=='https:' && url.hostname!=='127.0.0.1') throw new Error('Use HTTPS for staff sign-in.');
   const headers: Record<string,string>={'content-type':'application/json'};
-  if(code) headers.authorization='Basic '+Buffer.from('demo:'+code).toString('base64');
-  async function call<T>(path:string,body?:unknown,method=body===undefined?'GET':'POST'):Promise<T> {
-    const response=await fetch(url.origin+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(config.demoTimeoutMs)});
-    if(!response.ok) throw new Error(`Demo request failed with HTTP ${response.status}; existing bookings were preserved.`);
-    return await response.json() as T;
+  if(code) headers.origin=url.origin;
+  if(code) headers.authorization='Basic '+Buffer.from('desk:'+code.trim()).toString('base64');
+  const response=await fetch(url.origin+'/desk/sample-guests',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(config.demoTimeoutMs),redirect:'error'});
+  if(!response.ok) throw new Error(`Demo setup returned HTTP ${response.status}. Existing guests were preserved.`);
+  return await response.json() as {created:number;skipped:number};
+}
+
+// Older releases created the entire dated set without a marker. Never infer a sample from a name alone.
+export async function recogniseFixtureSet(store:Store) {
+  const old=guests.map(g=>g.oldName??'Demo '+g.name);
+  const rows=(await store.db.query<{id:string;name:string;house:string;day:string}>(
+    'SELECT id,guest_name AS name,building_id AS house,arrival_date AS day FROM arrivals WHERE NOT is_demo AND guest_name=ANY($1::text[])',
+    [old])).rows;
+  if(!rows.length) return;
+  // A seed on a second day created a second set. Reconstruct each run by its start date.
+  const runs=new Map<string,Map<number,string>>();
+  for(const row of rows) {
+    const i=guests.findIndex((g,index)=>g.buildingId===row.house && old[index]===row.name);
+    if(i<0) continue;
+    const date=addDays(row.day,-guests[i].days);
+    const run=runs.get(date)??new Map<number,string>();
+    if(!run.has(i)) run.set(i,row.id);
+    runs.set(date,run);
   }
-  const existing=new Map<string,DeskRow[]>();
-  for(const id of new Set(guests.map(g=>g.buildingId))) existing.set(id,(await call<{arrivals:DeskRow[]}>(`/api/desk?buildingId=${id}`)).arrivals);
+  const dates=[...runs.keys()].filter(date=>runs.get(date)!.size===guests.length).sort();
+  if(!dates.length) return;
+  await store.db.transaction(async tx=>{
+    // Preserve older stays on their dates. Each fixture can have only one moving booking.
+    const moving=new Set((await tx.query<{guest_name:string}>('SELECT guest_name FROM arrivals WHERE demo_days IS NOT NULL')).rows.map(r=>r.guest_name));
+    for(const date of dates) for(const [i,id] of runs.get(date)!) {
+      const guest=guests[i];
+      const days=date===dates.at(-1)&&!moving.has(guest.name)?guest.days:null;
+      await tx.query('UPDATE arrivals SET is_demo=true,demo_days=$1,guest_name=$3 WHERE id=$2 AND NOT is_demo',[days,id,guest.name]);
+    }
+  });
+}
+
+export async function installSamples(store:Store) {
+  await recogniseFixtureSet(store);
   let created=0,skipped=0;
   for(const guest of guests) {
-    const arrivalDate=addDays(dayInZone(getBuilding(guest.buildingId).timeZone,now),guest.days);
-    if(existing.get(guest.buildingId)!.some(r=>r.arrival.guestName===guest.name&&r.arrival.arrivalDate===arrivalDate)){skipped++;continue;}
-    const arrival=await call<Arrival>('/api/arrivals',{buildingId:guest.buildingId,guestName:guest.name,arrivalDate});
+    const existing=await store.db.query('SELECT id FROM arrivals WHERE building_id=$1 AND guest_name=$2 AND demo_days IS NOT NULL',[guest.buildingId,guest.name]);
+    if(existing.rows.length) {skipped++;continue;}
+    const arrivalDate=addDays(dayInZone(getBuilding(guest.buildingId).timeZone,store.now()),guest.days);
+    const arrival=await store.createArrival({buildingId:guest.buildingId,guestName:guest.name,arrivalDate},undefined,guest.days);
     created++;
     if(guest.notTaken) continue;
-    const root=`/api/guest/${arrival.token}/attempts`;
-    let attempt=(await call<{attempt:Attempt}>(root,{})).attempt;
-    const row=(await call<{arrivals:DeskRow[]}>(`/api/desk?buildingId=${guest.buildingId}`)).arrivals.find(r=>r.arrival.id===arrival.id);
-    const quiz=row?.quiz;
-    if(!quiz||attempt.quizId!==quiz.id) throw new Error('The active quiz changed during demo setup. Existing bookings were preserved.');
+    const attempt=await store.start(arrival.token), quiz=await store.quiz(attempt.quizId);
     const answers=Object.fromEntries(quiz.questions.map(q=>{
       const change=guest.changes?.[q.id]??guest.changes?.[subjectFor(q)];
       const wrong=q.options.find(o=>!q.correctOptionIds.includes(o.id))!;
-      return [q.id,{optionIds:change==='wrong'?[wrong.id]:change==='partial'?q.correctOptionIds.slice(0,1):q.correctOptionIds,unsure:change==='unsure'}];
+      return [q.id,{optionIds:change==='unsure'?[]:change==='wrong'?[wrong.id]:change==='partial'?q.correctOptionIds.slice(0,1):q.correctOptionIds,unsure:change==='unsure'}];
     }));
-    attempt=(await call<{attempt:Attempt}>(root+'/'+attempt.id,{revision:attempt.revision,answers},'PATCH')).attempt;
-    await call(root+'/'+attempt.id+'/submit',{revision:attempt.revision,confirmUnanswered:true});
-    if(guest.state) await call(`/api/desk/${arrival.id}/actions`,{attemptId:attempt.id,action:guest.state,initials:'',revision:0});
+    const saved=await store.save(arrival.token,attempt.id,attempt.revision,answers);
+    await store.submit(arrival.token,attempt.id,saved.revision,true);
+    if(guest.state) await store.mark(arrival.id,attempt.id,guest.state,'',0);
   }
   return {created,skipped};
 }

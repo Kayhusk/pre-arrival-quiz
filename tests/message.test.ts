@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { guestMessage } from '../src/message.ts';
-import type { MessageFacts } from '../src/message.ts';
-import type { Issue, Quiz, Question } from '../src/model.ts';
+import type { MessageFacts, Told } from '../src/message.ts';
+import { riskOf } from '../src/triage.ts';
+import type { Quiz, Question } from '../src/model.ts';
 import { recordedQuizzes } from '../src/quizzes.ts';
 import { generationPanel } from '../src/generation-view.ts';
 import { home, registration } from '../src/views.ts';
@@ -16,60 +17,79 @@ import { config } from '../src/config.ts';
 import type { GenerationRun } from '../src/generation-store.ts';
 
 const quizzes = [...JSON.parse(readFileSync('fixtures/checked-live.json', 'utf8')) as Quiz[], ...recordedQuizzes()];
-const issue = (question: Question, leftOpen = false): Issue => ({ question, gone: [], knew: false, result: { questionId: question.id, ruleId: question.ruleId, score: 0, missedOptionIds: question.correctOptionIds, wrongOptionIds: [], unsure: !leftOpen, leftOpen } });
-const write = (issues: Issue[], more: Partial<MessageFacts> = {}) => guestMessage({ hello: 'Hi Ana, this is the front desk.', arriving: 'tomorrow, Wed, Dec 30', past: false, rules: '/rules/x', settle: true, issues, blank: false, stands: () => true, ...more });
-const quoted = (message: string) => message.split('\n').filter(line => line.startsWith('"'));
+const told = (question: Question, more: Partial<Told> = {}): Told => ({ question, risk: riskOf(question, 'maybe'), arrange: question.beforeArrival, works: false, result: { questionId: question.id, ruleId: question.ruleId, score: 0, missedOptionIds: question.correctOptionIds, wrongOptionIds: [], unsure: true, leftOpen: false }, ...more });
+const write = (missed: Told[], page: string, more: Partial<MessageFacts> = {}) => guestMessage({ hello: 'Hi Ana, this is the front desk.', arriving: 'tomorrow, Wed, Dec 30', past: false, rules: '/rules/x', missed, unasked: [], help: [], tell: false, blank: false, page, stands: () => true, ...more } as MessageFacts);
+const lines = (message: string) => message.split('\n').filter(line => line.startsWith('- '));
 
-test('no message says a sentence twice or has two parts with the same heading', () => {
-  for (const quiz of quizzes) for (const issues of [quiz.questions, quiz.questions.filter(q => q.beforeArrival)].map(list => list.map(q => issue(q)))) {
-    const message = write(issues), quotes = quoted(message), headings = message.split('\n').filter(line => line.endsWith(':'));
-    assert(quotes.length); assert.equal(new Set(quotes).size, quotes.length); assert.equal(new Set(headings).size, headings.length);
-    assert(message.includes("We didn't ask about everything. All the house rules: /rules/x"));
+test('the message carries everything the guest missed, the costliest first, one line per heading, no sentence twice', () => {
+  for (const quiz of quizzes) {
+    const message = write(quiz.questions.map(q => told(q)), quiz.rulesText), list = lines(message), headings = quiz.questions.map(q => q.condition);
+    assert.equal(list.length, new Set(headings).size); assert(message.includes('Here are all the house rules: /rules/x') && message.includes('Does this work for you? Just reply here.'));
+    const sentences = list.map(line => line.slice(line.indexOf(': ') + 2)); assert.equal(new Set(sentences).size, sentences.length);
+    const risks = list.map(line => Math.max(...quiz.questions.filter(q => line.startsWith(`- ${q.condition}:`)).map(q => riskOf(q, 'maybe')))); assert.deepEqual(risks, risks.toSorted((x, y) => y - x));
   }
-  const [first] = quizzes[0].questions, twice = write([issue(first), issue({ ...first, id: 'again', quotes: ['Another rule.'], options: [] })]);
-  assert.equal(twice.split(`${first.condition}:`).length, 2); assert(twice.includes('"Another rule."'));
-  assert.equal(write([issue(first)], { stands: () => false }), '');
+  // One thing about parking no longer pushes out the smoking fee and the door code.
+  const [harbor] = quizzes, message = write(harbor.questions.map(q => told(q)), harbor.rulesText);
+  for (const words of ['A spot must be booked in advance', 'The cleaning fee for smoking is $300.', 'Your door code arrives by SMS']) assert(message.includes(words), words);
+  assert.equal(write([told(harbor.questions[0])], harbor.rulesText, { stands: () => false }), '');
+  // Where nothing depends on the answer, nothing is asked.
+  const tell = write([told(harbor.questions[0])], harbor.rulesText, { tell: true }); assert(tell.includes('This is good to know for your stay.') && tell.includes('If you have a question, just reply here.') && !tell.includes('?'));
+});
+
+test('who asked for help is asked what they need; who has read the rule only hears what is still to do', () => {
+  const [harbor] = quizzes, parking = harbor.questions.find(q => q.beforeArrival)!;
+  assert(write([], harbor.rulesText, { help: ['parking', 'visitors'] }).endsWith('You asked for help with parking and visitors. What can we do for you? Just reply here.'));
+  assert(write([], harbor.rulesText, { help: [''] }).includes('You asked us to write to you.'));
+  // One question in the whole message, also when there is more to read.
+  const both = write([told(parking)], harbor.rulesText, { help: ['visitors'] }); assert(both.includes(`Please also read this before you come.\n- ${parking.condition}:`)); assert.equal(both.split('?').length, 2);
+  const works = write([told(parking, { works: true })], harbor.rulesText);
+  assert(works.includes(`You arrive tomorrow, Wed, Dec 30.\n\n- ${parking.condition}: you told us this works for you, but it isn't arranged yet.\n\nPlease reply here, so we can arrange it.`) && !works.includes('$18'));
 });
 
 test('a guest who answered nothing gets a short message: read the rules, and what we have to know', () => {
   for (const quiz of quizzes.slice(0, 2)) {
-    const settle = quiz.questions.filter(q => q.beforeArrival), message = write(settle.map(q => issue(q, true)), { blank: true });
-    assert(message.startsWith('Hi Ana, this is the front desk. You sent the quiz without answers, so please read the house rules before you arrive tomorrow, Wed, Dec 30: /rules/x'));
-    for (const q of settle.filter(q => !q.everyone)) { assert(message.includes(`- ${q.condition.replace(/^If y/, 'Y')}`)); assert(!q.quotes.some(quote => message.includes(quote.replaceAll('**', '')) && !settle.some(o => o.everyone && o.quotes.includes(quote)))); }
-    assert.equal(quoted(message).length > 0, settle.some(q => q.everyone));
-    assert(!/before you/.test(write(settle.map(q => issue(q, true)), { blank: true, past: true })));
+    const settle = quiz.questions.filter(q => q.beforeArrival), message = write(settle.map(q => told(q)), quiz.rulesText, { blank: true });
+    assert(message.startsWith('Hi Ana, this is the front desk. The questions came back without answers, so please read the house rules before you come: /rules/x'));
+    for (const q of settle.filter(q => !q.everyone)) assert(message.includes(`- ${q.condition.replace(/^If y/, 'Y')}`));
+    assert.equal(message.includes('There is no self check-in'), settle.some(q => q.everyone));
+    assert(!/before you/.test(write(settle.map(q => told(q)), quiz.rulesText, { blank: true, past: true })));
   }
-  assert(write([issue(quizzes[0].questions[0], true)], { blank: true, settle: false }).endsWith('Questions? Just reply here.'));
 });
 
-test('after making a quiz its questions stand open below the button, and every question left out has a plain reason', () => {
-  const quiz = quizzes[0], run: GenerationRun = { id: 'r', buildingId: quiz.buildingId, startedAt: '2026-12-29T10:31:00Z', finishedAt: null, status: 'active', rulesHash: quiz.rulesHash, quizId: quiz.id,
-    report: { written: 14, accepted: 10, selected: 8, rejections: [{ rule: 'secret-name', reasons: ['Option 2: contradicts below 0.8.'] }, { rule: 'b', reasons: ['Asks about the same rule.'] }, { rule: 'c', reasons: ['A complete source sentence is missing from the rules page.'] }, { rule: 'd', reasons: ['Not judged: the checker failed twice.'] }] } };
-  const panel = (made: boolean) => generationPanel(quiz.buildingId, true, quiz, run, null, undefined, made).replaceAll('&#39;', "'");
-  const page = panel(true);
-  assert(page.includes('Your new quiz is ready.') && page.includes('<details class="questions" open>') && page.indexOf('Make a new quiz</button>') < page.indexOf('class="questions"'));
-  for (const q of quiz.questions) assert(page.includes(q.prompt.replaceAll('&', '&amp;')), q.prompt);
-  for (const line of ['The AI wrote 14 questions, 10 passed the check, 8 are in the quiz.', '2 passed but had no room', "1 had an answer that the rules page doesn't clearly settle.", '1 asked about a rule that another question already covers.', "1 didn't quote the rules page word for word.", "1 couldn't be checked."]) assert(page.includes(line), line);
-  assert(!page.includes('secret-name') && !page.includes(quiz.rulesHash));
-  const later = panel(false); assert(!later.includes('is ready') && later.includes('<details class="questions">'));
+test('questions stay readable through a running, held, failed and finished job',()=>{
+  const quiz=quizzes[0];
+  function show(status:string,report:Record<string,unknown>) {
+    const run={id:'run',buildingId:quiz.buildingId,startedAt:'2026-12-29T10:31:00Z',finishedAt:null,status,rulesHash:quiz.rulesHash,quizId:status==='active'?quiz.id:null,report} as GenerationRun;
+    return generationPanel(quiz.buildingId,true,quiz,run,null,undefined,true).replaceAll('&#39;',"'");
+  }
+  const page=show('active',{written:14,accepted:10,selected:8,cost:{knownUsd:0.1199,complete:true},rejections:[{rule:'secret-name'}]});
+  assert(page.includes('The new questions are ready.')&&page.includes('It cost about $0.12.'));
+  assert(!page.includes('secret-name')&&!page.includes(quiz.rulesHash));
+  for(const q of quiz.questions) assert(page.includes(q.prompt.replaceAll('&','&amp;')),q.prompt);
+  const running=show('running',{step:'check'});
+  assert(running.includes('Checking the questions')&&!running.includes('action="/manager/quizzes"'));
+  const held=show('pending',{missingTopics:['parking','noise']});
+  assert(held.includes('Try again')&&held.includes('Use them anyway')&&held.includes(' or '));
+  assert.match(show('failed',{error:'not_enough_checked'}),/Fewer than 5 questions/);
+  assert.match(show('failed',{error:'other',message:'hidden'}),/Something went wrong/);
+  assert(!show('failed',{error:'other',message:'hidden'}).includes('>hidden<'));
 });
 
 test('the booking form says which days can be chosen before anybody chooses one', () => {
   assert(registration('harbor-lofts', new Date('2026-12-29T17:00:00Z')).includes('id="days">From today to Tue, Jan 12, 2027.</p>'));
 });
 
-test('the button stands first on the manager page, with what it does; limits are folded, and the start page leads there', async () => {
-  const quiz = quizzes[0], panel = generationPanel(quiz.buildingId, true, quiz, null), fold = panel.indexOf('Limits, and how this works');
-  assert(panel.indexOf('<button class="main">Make a new quiz</button>') > 0 && panel.includes('Claude writes new questions') && panel.includes('This takes about a minute.'));
-  assert(panel.indexOf('quiz-making attempts per building') > fold && fold > panel.indexOf('</form>'));
-  assert(!generationPanel(quiz.buildingId, false, quiz, null).includes('<button'));
-  const start = home(); assert(start.includes('Jev, a second AI, checks every answer'));
-  for (const b of config.buildings) assert(start.includes(`href="/manager?building=${b.id}#quiz-making"`));
+test('only the separate AI quizzes page shows how to make a quiz', async () => {
+  const quiz=quizzes[0], panel=generationPanel(quiz.buildingId,true,quiz,null);
+  assert(panel.includes('Write new questions')&&panel.includes('a second AI checks them'));
+  assert(!generationPanel(quiz.buildingId,false,quiz,null).includes('action="/manager/quizzes"'));
+  const start=home();assert(start.includes('href="/manager"')&&!start.includes('#quiz-making'));
   const store = new Store('memory://'); await store.init(); enableLive(store, 'http://127.0.0.1:0', {});
+  store.generation!.source.fetcher=async()=>new Response(quiz.rulesText,{headers:{'content-type':'text/markdown'}});
   const server = createServer(handler(store, 'http://127.0.0.1:0')); server.listen(0, '127.0.0.1'); await once(server, 'listening');
   try {
     const at = server.address(); assert(at && typeof at !== 'string');
-    const page = await (await fetch(`http://127.0.0.1:${at.port}/manager?building=${quiz.buildingId}`)).text();
+    const page = await (await fetch(`http://127.0.0.1:${at.port}/manager/quizzes?building=${quiz.buildingId}`)).text();
     assert(/<main class="staff" id="content"><section class="todo" id="quiz-making">/.test(page));
   } finally { server.closeAllConnections(); server.close(); await store.close(); }
 });

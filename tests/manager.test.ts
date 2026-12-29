@@ -23,7 +23,7 @@ async function guest(store: Store, changes: Record<string,string[] | 'unsure'>) 
   const quiz = await store.quiz(start.quizId);
   const answers = Object.fromEntries(quiz.questions.map(q => {
     const answer = changes[q.id] ?? q.correctOptionIds;
-    return [q.id, {optionIds: answer === 'unsure' ? q.correctOptionIds : answer, unsure: answer === 'unsure'}];
+    return [q.id, {optionIds: answer === 'unsure' ? [] : answer, unsure: answer === 'unsure'}];
   }));
   const saved = await store.save(token, start.id, start.revision, answers);
   await store.submit(token, saved.id, saved.revision, true);
@@ -40,7 +40,7 @@ test('only current rules rank, even before a new quiz exists, and earlier misses
     const empty = await store.manager(building);
     assert.equal(empty.firstAttempts, 0);
     assert.deepEqual(empty.rules, []);
-    assert.match(managerPage(building, empty), /No guest has answered under the new rules yet/);
+    assert.match(managerPage(building, empty), /The house rules have changed, and nobody has answered since/);
     await changeQuiz(store, quiz => { quiz.rulesText = rules; quiz.rulesHash = sourceHash(rules); });
     await guest(store, {deposit: ['a']});
     const report = await store.manager(building);
@@ -51,12 +51,12 @@ test('only current rules rank, even before a new quiz exists, and earlier misses
     assert.deepEqual([pool.didntKnow, pool.shown], [0,1]);
     assert.deepEqual(pool.before, {didntKnow: 2, shown: 2});
     const page = managerPage(building, report);
-    assert.match(page, /Before the rules changed, 2 of 2/);
+    assert.match(page, /Before the house rules changed, 2 of 2/);
     assert.match(page, /Everyone got these right[\s\S]+open until 10:00 PM/);
     rules = '';
     const unavailable = await store.manager(building);
     assert.deepEqual(unavailable.rules, []);
-    assert.match(managerPage(building, unavailable), /can’t check the current rules/);
+    assert.match(managerPage(building, unavailable), /can&#39;t load the house rules right now/);
   } finally { await store.close(); }
 });
 
@@ -115,5 +115,29 @@ test('manager API counts identical questions across quiz IDs but keeps different
     assert.match(page, /No &lt;deposit&gt;/);
     assert(!page.includes('<deposit>'));
     assert.match(page, /1 of 3/);
+    assert.match(page, /%<\/strong>.*missed it \(\d+ of 5 guests\)/);
+    // While there are few guests in all, that is said once above the list, and not at every rule.
+    const few=page.indexOf('Wait until 10 guests have answered before you change a house rule.');
+    assert(few>0&&few<page.indexOf('class="missed"')&&!page.includes('Few guests so far'));
+    assert(page.includes('/manager/quizzes?building=')&&!page.includes('id="quiz-making"')&&!page.includes('href="/desk'));
   } finally { server.closeAllConnections(); server.close(); await store.close(); }
+});
+
+test('ranking uses the share asked even when the less common question has fewer misses',async()=>{
+  const store=new Store('memory://',readRules,now);
+  await store.init();
+  try {
+    const original=await store.currentQuiz(building);
+    await changeQuiz(store,quiz=>{
+      const i=quiz.questions.findIndex(q=>q.id==='pool');
+      assert(i>=0);
+      quiz.questions.splice(i,1);
+      quiz.weights=quiz.weights.slice(0,quiz.questions.length);
+    });
+    for(let i=0;i<3;i++) await guest(store,{deposit:'unsure'});
+    await store.db.query('UPDATE current_quizzes SET quiz_id=$1 WHERE building_id=$2',[original.id,building]);
+    for(let i=0;i<2;i++) await guest(store,{pool:'unsure'});
+    const report=await store.manager(building);
+    assert.deepEqual(report.rules.slice(0,2).map(r=>[r.ruleId,r.didntKnow,r.shown]),[['pool-access',2,2],['damage-policy',3,5]]);
+  } finally {await store.close();}
 });

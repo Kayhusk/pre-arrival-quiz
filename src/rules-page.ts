@@ -1,10 +1,39 @@
 import MarkdownIt from 'markdown-it';
 import { normalizeQuote } from './quizzes.ts';
+import { wholeRule } from './whole-rule.ts';
 
 const markdown = new MarkdownIt({html:false,linkify:false}).disable('image');
 // Every heading gets an address, so another page can point to it.
 markdown.core.ruler.push('part_ids', state => { let n = 0; for (const token of state.tokens) if (token.type === 'heading_open') token.attrSet('id', `part-${++n}`); });
 export const renderRules = (source: string) => markdown.render(source);
+
+/** The address of the first heading these words name, or of the first one they stand under. '' if they aren't on the page. */
+export function partAbout(source: string, words: string[]): string {
+  const named = new RegExp(`\\b(${words.join('|')})\\b`, 'i'), tokens = markdown.parse(source, {});
+  let part = '', under = '';
+  for (const [i, token] of tokens.entries()) {
+    if (token.type === 'heading_open') { part = String(token.attrGet('id')); if (token.tag !== 'h1' && named.test(tokens[i + 1].content)) return part; }
+    else if (token.type === 'inline' && !under && named.test(token.content)) under = part;
+  }
+  return under;
+}
+
+/** What a rules page says about a topic, word for word: a list item is one rule, in running text each sentence that names it. It looks under the headings that name the topic, else under the first one where a rule does. [] if the page says nothing. */
+export function rulesAbout(source: string, words: string[]): string[] {
+  const named = new RegExp(`\\b(${words.join('|')})\\b`, 'i'), tokens = markdown.parse(source, {}), parts: { title: string; rules: string[] }[] = [{ title: '', rules: [] }];
+  let list = 0;
+  tokens.forEach((token, i) => {
+    if (token.type === 'list_item_open') list++;
+    if (token.type === 'list_item_close') list--;
+    if (token.type !== 'inline') return;
+    const text = normalizeQuote(token.content);
+    if (tokens[i - 1].type === 'heading_open') parts.push({ title: tokens[i - 1].tag === 'h1' ? '' : text, rules: [] });
+    else if (list) parts.at(-1)?.rules.push(...(named.test(text) ? [text] : []));
+    else parts.at(-1)?.rules.push(...[...sentences.segment(text)].map(s => s.segment.trim()).filter(sentence => named.test(sentence)).map(sentence => wholeRule(source, sentence)));
+  });
+  const about = parts.filter(part => part.rules.length), under = about.filter(part => named.test(part.title)), headed = about.filter(part => part.title);
+  return [...new Set((under.length ? under : (headed.length ? headed : about).slice(0, 1)).flatMap(part => part.rules))];
+}
 
 export type Part = { id: string; title: string; /** Some of it was told, but not all. */ some: boolean };
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });

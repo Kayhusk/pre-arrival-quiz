@@ -1,122 +1,78 @@
+<picture>
+  <source media="(prefers-reduced-motion: reduce), print" srcset="docs/figures/top-still.svg">
+  <img src="docs/figures/top.svg" width="100%" alt="House rules quiz. A few questions before the trip, no surprises at the garage. An orange van waits in front of a garage with a 2.0 m sign. A quiz card asks: Will a 2.3 m van fit? The answer, No, is ticked.">
+</picture>
+
 # Pre-arrival house rules quiz
 
-A guest answers a short quiz about the house rules before they arrive. The front desk sees who has misunderstood something that matters, early enough to help, with a message ready to copy. The manager sees which rules guests get wrong most. The score is stored and never blocks a stay.
+Before a stay, a guest answers short questions on the house rules so nothing surprises them at the door. The front desk sees who needs a message before check-in. The manager sees which rules guests still miss. The score is stored, and it never blocks a stay.
 
-**Real:** the app reads any Markdown rules page, Claude writes the questions, code and a second AI check every answer against the page, and nothing unchecked reaches a guest. Scoring is plain, tested code. PostgreSQL online, PGlite on your computer.
+**Real:** Node 24 and TypeScript app, REST API, PostgreSQL online (PGlite locally), tested scoring, live Markdown rules fetched from an address, and Claude questions checked by code and TypeSafe Jev. **Proof of concept:** made-up guests, no hotel system, no outbound messages, and shared access codes.
 
-**Proof of concept:** made-up bookings and guests, no hotel system, no messages sent by the app, no staff accounts.
+The REST API, data model, settings, and hosting setup are in [BUILD-NOTES.md](BUILD-NOTES.md).
 
 ## HOW TO RUN
 
-1. **Online:** the link is in my mail. If it asks for a code, the code is there too. Making a new quiz works there, three times a day per building, ten in all.
-2. **On your computer, no keys:** everything runs with two checked quizzes saved from real runs. Only "Make a new quiz" is off.
-3. **On your computer, live:** set `ANTHROPIC_API_KEY` (Claude writes) and `AI_GATEWAY_API_KEY` (Jev checks). The names are in `.env.example`. Both are needed, because the writer doesn't grade its own work. If one is missing, the manager's page says which.
+All guests and bookings are made up, so please use invented names. My AI key runs until 28 January 2027.
 
-You need Node 24.
+1. **Online:** Open [pre-arrival-quiz.vercel.app](https://pre-arrival-quiz.vercel.app) and click **Try it as a guest** with no code for a sample stay. **Front desk** (`DESK_ACCESS_CODE`) and **Manager** (`MANAGER_ACCESS_CODE`) each have a code in my email, with **Sign out** in the header. Writing new questions works online, up to three times a day for each building.
+2. **Locally, no keys:** Runs on two checked sets saved from live runs. On `127.0.0.1` without codes, both staff areas open and say so. Writing new questions is off.
+3. **Locally, live AI:** Set `ANTHROPIC_API_KEY` (Claude) and `AI_GATEWAY_API_KEY` (Jev). `.env.example` lists both names. I chose two paid models over a free one so that the writer never grades itself. One set of questions costs 18 to 34 cents.
 
 ```sh
-npm ci
-npm run build
-npm start
+npm ci && npm run build && npm start   # Node 24
 ```
 
-Open http://127.0.0.1:8813, pick a building, make up a name. For nine made-up guests in every state, run `npm run seed:demo` while the app is running, then open **Front desk** and **Manager**. The guest's score is at the front desk under **Score**.
-
-**Your own rules page:** set `rulesUrl` of a building in `config.json` to a direct address of a Markdown file (for a Gist, the `gist.githubusercontent.com` address, because redirects are refused), restart, and press **Make a new quiz** on the manager's page. A new building is one more entry there. No code changes.
+Open `http://127.0.0.1:8813`. In a second terminal, run `npm run seed:demo` for sample guests with current arrival dates. To use another rules page without code changes, set `rulesUrl` in `config.json` to a direct raw Markdown link (`gist.githubusercontent.com` for a Gist; redirects are rejected). Defaults point to the raw files on GitHub. Restart, open **Questions** under **Manager**, and click **Write new questions**.
 
 ## ASSUMPTIONS
 
 **The five decisions**
 
-1. **A question the rules don't support:** it is thrown out before anybody sees it, one more round fills the gaps, and if fewer than five are left there is no new quiz.
-2. **"Passed":** nobody fails; the front desk sees by arrival day what to settle with whom, with the rule and a ready message, and the score one click away.
-3. **Retake:** one try per guest; reloading brings back the saved answers, and sending twice changes nothing.
-4. **What never changes once a guest has answered:** rules text, questions, options, right answers, order, weights, answers and score; a new quiz is a new version for new guests.
-5. **The "most missed" list:** staff first check whether the question is fair, then make the rule or the booking message clearer. When staff make a new quiz, the app asks again about up to three rules missed by at least 70% of ten or more guests, from another side. Every new answer passes the same checks; guest mistakes never change what is right.
+1. **Unsupported question:** Code and Jev drop unsupported options, headings, or questions, retry once if needed, and never show unchecked questions.
+2. **"Passed" and staff views:** Nobody fails. Guests see "You knew 6 of 8 rules" before their score. The front desk sees **To contact** and **Good to tell them**, and the manager sees **Missed rules**.
+3. **Retakes:** Each guest gets one locked try. Reloading restores saved answers or the result, and only **That works for me** and **I need help with this** can change later.
+4. **Immutable once answered:** Rules text, rule IDs, questions, options, key, order, weights, answers, and score never change in place. Updates create a new version.
+5. **"Most missed" list:** Staff check fairness and can click **Take this question out** (down to five); it stays out for that rule until that rule's sentence changes. Staff then clarify the rule or booking message. Misses never change the key.
 
-**Scoring**
+**How the questions and score work**
 
-- One right option: 4 points for exactly that one, otherwise 0. Two right options: `4 × max(0, right picks / 2 − wrong picks / 2)`.
-- This changes the brief's formula in one point: ticking everything would have earned full points. Without a wrong pick it is the brief's formula.
-- Guests are not told how many options are right, because that hides what they don't know. "I'm not sure" is its own box and earns 0.
-- Weights are 1, 1.1, 1.21 and so on. Points of 4 and 2 give 6.2 / 2.1 = 2.95. Questions run from the cheapest mistake to the costliest, so the costliest counts most.
+- Before Question 1, **Your stay** asks four plain trip questions (car, animal, visitors, arrival time). The front desk skips rules that do not apply, while rules for every guest stay on.
+- Scoring departs from the brief by subtracting wrong picks, because proportional scoring pays full points for ticking every box (explained before Question 1). One right answer earns 4 only if picked alone. Two earn `4 * max(0, right / 2 - wrong / 2)`, so one right and one wrong earns 0.
+- "I'm not sure" earns 0. Weights grow 10% per question (`1, 1.1, 1.21, ...`), cheapest mistake to costliest.
+- Buildings list required topics (`mustAsk`) in `config.json`. If a required topic has no surviving question, the manager chooses **Try again** or **Use them anyway**.
+- On the saved 88-option set, Jev caught 44 of 44 planted mistakes and kept 44 of 44 good answers. A separate earlier trial of 42 harder options (not saved in this repository) missed 2 below 0.8, setting the 0.8 limit.
+- 0.3.0 runs on 29 December: Harbor Lofts 3 of 3 sets (108 to 120 seconds, 30 to 34 cents); Pine Court 3 of 3 (61 to 68 seconds, 18 to 20 cents).
 
-**Choosing the questions**
+The drawings show how questions are checked, and what the 0.2.0 tests found.
 
-- Five to eight: required topics first, then rules whose mistake costs the stay, a lockout or towing, then up to three learned rules, then everything else by cost.
-- Whether something has to be settled before arrival belongs to the rule. The app never guesses it about a guest.
-- If the rules page changes, new guests wait for a new quiz. The front desk keeps its list and sees which rules are no longer on the page.
-- The manager compares answers to an earlier question with answers to the new one. Once ten guests have answered the new question, those newer answers decide whether to ask again. These are different guests and questions; the comparison does not prove what caused a change.
-
-**How sure the checking is**
-
-- Code checks that every quote is on the page and that numbers in right answers match. Jev, a model made for checking claims against a source, then judges every option against the whole page.
-- Measured on 88 answers with known results, half of them wrong on purpose: all 44 wrong ones caught, none of the 44 good ones lost.
-- In one test it read ten rules pages at once: the two from the brief, a third made-up building, and seven written to trip it up. Nine became quizzes, each in 57 to 84 seconds for 15 to 23 cents. On the English pages at least 9 of 10 questions passed every check. The tenth page had only three rules and was refused.
-- A third made-up building, kept apart from implementation, ran with one settings entry and its page, without a code change.
+<picture>
+  <source media="(prefers-reduced-motion: reduce), print" srcset="docs/figures/route-still.svg">
+  <img src="docs/figures/route.svg" width="390" alt="In this example, the fictional Harbor Lofts has a 2.0 m garage limit. Claude drafts about a dozen questions with quotes from the rules. Code checks quotes and numbers in right answers. Jev, the AI checker, checks each option against the full page without seeing the key. If a topic the building wants is missing, the app tries again. It keeps a set of 5 to 8 questions that passed. An AI test guest with a 2.3 m van chose street parking after the quiz. The desk can copy a message for guests who need help. Managers see which rules guests miss most and can rewrite them before the next quiz.">
+</picture> <picture>
+  <source media="(prefers-reduced-motion: reduce), print" srcset="docs/figures/tests-still.svg">
+  <img src="docs/figures/tests.svg" width="390" alt="An early version passed 11 tests but nobody could submit a form in a browser. In another run with 37 passing, Back still failed three times. Back now works. The quiz ignored a request for card details hidden on the rules page. Given two full rules pages, Jev caught all 44 planted errors and kept all 44 valid choices. It missed 2 of 42 harder cases. The cutoff chosen afterward blocks both because Jev was less than 80% sure. Ten pages at once yielded nine quizzes at 57 to 84 seconds and about 14.7 to 23.3 cents each. One page had three rules, fewer than the five required. AI test readers. Edward Bowie, v0.2.0.">
+</picture>
 
 ## NOT BUILT
 
-- Sending messages, the hotel's booking system, staff accounts, deleting guest data after a while. Use made-up names only.
-- A button to take a question out and a box "This is about me" for the guest. These come next.
-- A second try, or a rerun that skips known questions: after seeing the answers it would only test memory.
-- Rules pages in other languages work only partly: the number check doesn't know that 18:00 is 6 PM and throws such questions out.
-- Watching a rules page in the background. Page views reuse the last reading or failed reading for up to 30 seconds. Making a quiz always reads it again before and after.
+- Personal logins, sending messages, a hotel booking system, and deleting guest data. Signing out ends the session in this browser; a copied session would last up to three days. One visitor can use up the day's 100 sample stays for everyone.
+- A tracing tool like Langfuse. Generation steps log as JSON lines and show on **Questions**.
+- Editing topics or `mustAsk` in the browser, full non-English support, background rule checks, and retakes.
 
 ## AI LOG
 
-AI wrote the code. I run a small team of AI agents (Claude, Codex and Gemini) that build, review and play the test readers. I set the goal, asked the questions below, and decided what changed. [How that team works](docs/how-i-work-with-ai.md) and [what the tests caught](docs/how-it-was-tested.md) have their own pages. What the app itself tells Claude is in `src/generation-request.ts`.
+AI agents (Claude, Codex, and Gemini) wrote the code, reviewed each other, and played first-time readers. I set the goal, challenged wrong results, and decided what ships. [How that team works](docs/how-i-work-with-ai.md) and [what the tests caught](docs/how-it-was-tested.md) have their own pages. The prompt is in `src/generation-request.ts`.
 
-What I asked for, what came back, and what I changed:
-
-- **Can we trust the questions?** I got a plan where every question carries the exact sentence from the rules and code checks that it's there. I asked for certainty on top of that and brought in Jev, a model made for checking claims. Every agent advised against it. I had seen its cookbook, so I sent them back to read it. All of them changed their minds. Measured on 88 answers, 44 of them wrong on purpose, it caught all 44 and lost none of the good ones.
-- **"How does this defeat the purpose of what we're building or not?"** The plan was to tell guests "choose 2", so that nobody gets full points by ticking everything. That hides exactly what a guest doesn't know. Now nobody is told the number, and a wrong tick takes points away.
-- **Guests don't wait.** I didn't want anyone sitting in front of a loading page. So a quiz is made once per building and version of the rules, checked and saved before a guest opens it.
-- **It should learn.** I asked for an app that gets better from what guests do. What came back had a limit I agreed with: guests can change what is asked, never what is right. A rule that most guests get wrong is asked again from another side. In the first live run one of those questions asked past the mistake, so it went back.
-- **Attack it first.** Before any code, I had every agent attack its own idea and everyone else's. That is how the last hole in the scoring came out: on a question with one right answer, one right and one wrong tick still earned 2.67 of 4 points. Now it earns 0.
-- **People who know nothing about it.** I asked for readers without any background at every stage. One played a guest with a tall van and a dog, and the result said "you're all set" although the quiz had never asked about pets. Now the result names what it didn't ask. These readers were AI too, not real guests.
-- **Don't reinvent the wheel, leave no debt.** The checking follows Jev's own recipe. Buildings, models, limits and points are settings. A third building took one entry and no code.
-
-Where the AI was wrong and it took a real run to see it: every form was refused in a real browser while 11 tests were green, 37 tests were green and three of them would have failed two days later, and calls to Claude were cut off after a minute of silence.
+- **Trusting the questions:** Every agent advised against Jev from memory. I sent them to its docs, and all flipped.
+- **No hint of the count:** I rejected "choose 2" because it hides what guests do not know. Wrong picks lower the score instead.
+- **No guest wait:** Questions are written once per rules version, in the background so a manager can leave the page.
+- **Learning:** Past misses guide new questions only after enough real guests repeat them (samples excluded), never changing right answers.
+- **Attacking ideas first:** Reviewing designs before code caught a scoring hole paying 2.67 of 4 on single-answer questions.
+- **Fresh readers and real runs:** AI readers (not real guests) caught "you're all set" when pets went unasked. Real runs caught blocked forms with 11 tests green, 3 of 37 green tests failing two days ahead, and Claude calls dropping after a minute of silence until replies streamed.
+- **My 0.2.0 audit:** Going through the app and code myself found open staff pages, an unreadable desk list, unchecked headings, code tied to English wording, an exam tone, and a long README. Those fixes are 0.3.0.
 
 ## TIME SPENT
 
-- Start: 02:15 on 29 December 2026, after reading your mail and the brief.
-- Deciding what to build: until 02:35. Building, reviewing and testing side by side: from 02:35 to 06:05.
-- Counted separately: a short video.
-
-This is time on the clock with several agents working in parallel. I made the decisions; I did not write the code by hand.
-
-## For developers
-
-**Data flow:** rules address → Markdown → Claude → checks by code → checks by Jev → choice of questions → frozen quiz version → a guest's answers → score → front desk and manager.
-
-**Tables** (`migrations/`): `quiz_versions` holds the frozen quiz with its rules text, `attempts` one try per guest with answers and score, `arrivals` the made-up bookings, `desk_actions` what staff marked as sent or settled, `generation_runs` every attempt to make a quiz, also the failed ones, with what was thrown out and why, time and cost.
-
-**If something goes wrong:** Claude and Jev have time limits and one more try, 240 seconds in total. A malformed answer is thrown away. If no checked quiz comes out, the last one stays available while the address is down if it matches the last saved rules text. A changed page pauses new starts until a matching quiz is checked. Two presses at once make one quiz. Old pages can't overwrite newer entries; they get a 409.
-
-**REST API.** Errors are JSON with `error` and `message`. If the online version asks for a code, send it as the password with HTTP Basic, any user name.
-
-| Address | What it does |
-| --- | --- |
-| `GET /api/health`, `GET /api/buildings` | Is it running, and with which buildings |
-| `POST /api/arrivals` | Make a booking: `buildingId`, `guestName`, `arrivalDate`; answers with the guest's link |
-| `GET /api/guest/:token` | Quiz and saved answers; the right answers only after sending |
-| `POST /api/guest/:token/attempts` | Start, or come back to, the one try |
-| `PATCH /api/guest/:token/attempts/:id` | Save answers (`revision`, `answers`) |
-| `POST /api/guest/:token/attempts/:id/submit` | Send (`revision`, `confirmUnanswered`), answers with the score |
-| `GET /api/desk?buildingId=…` | Arrivals, what to settle, message to copy |
-| `POST /api/desk/:arrivalId/actions` | `sent`, `settled` or `undo`, with `attemptId`, `revision`, `initials` |
-| `GET /api/manager?buildingId=…` | Rules by how many guests missed them |
-| `POST /api/buildings/:id/quizzes` | Make a new quiz |
-| `GET /api/buildings/:id/quizzes` | How the last one went, without the right answers |
-
-```sh
-curl -H 'Content-Type: application/json' \
-  --data '{"buildingId":"harbor-lofts","guestName":"Demo","arrivalDate":"YYYY-MM-DD"}' \
-  http://127.0.0.1:8813/api/arrivals
-```
-
-**Settings:** models, limits, prices, the 0.8 threshold and the buildings are in `config.json`, checked at every start. **Tests:** `npm run build` runs them all without a paid call; `npm run test:calendar` runs them on later dates. **Hosting:** one Vercel function with Neon; the steps are in [BUILD-NOTES.md](BUILD-NOTES.md).
-
-**Sources:** [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [Jev's citation check recipe](https://docs.typesafe.ai/cookbooks/citation_check/typescript), [Jev through Vercel's AI Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe).
+- First complete version online: 02:15 to 06:11 on 29 December 2026, just under four hours (wall-clock with parallel AI; I directed rather than typing by hand).
+- Then I went through it myself as guest, front desk, manager, and in the code, and fixed what I found, from 06:11 on. That is version 0.3.0.

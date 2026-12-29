@@ -81,7 +81,8 @@ h1 {
   font: 550 clamp(1.8rem, 7.8vw, 2.4rem)/1.1 "Source Serif", Georgia, serif;
   letter-spacing: -.035em;
 }
-#hint { margin: .65rem 0 1.5rem; text-align: center; text-wrap: balance; }
+form { margin-top: 1.5rem; }
+#hint { margin: .5rem 0 0; }
 label { display: block; font-weight: 620; }
 input, button {
   display: block;
@@ -110,7 +111,7 @@ button:hover { text-decoration: underline; text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid var(--act); outline-offset: 3px; }
 @media (max-height: 32rem) {
   svg { display: none; }
-  #hint { margin-bottom: 1rem; }
+  form { margin-top: 1rem; }
   .paper { padding-block: 1rem; }
 }
 @media (forced-colors: active) {
@@ -118,3 +119,4 @@ button:hover { text-decoration: underline; text-underline-offset: .2em; }
   main { border: 1px solid CanvasText; }
   button { border-color: ButtonText; }
 }
+.paper a { display: flex; width: fit-content; min-height: 44px; margin: .5rem auto 0; align-items: center; color: inherit; text-underline-offset: .2em; }

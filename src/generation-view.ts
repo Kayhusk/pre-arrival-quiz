@@ -1,62 +1,106 @@
+import {subjectImage} from './subjects.ts';
+import {hidden} from './staff-common.ts';
+import {requestId} from './idempotency.ts';
+import {lostTopics} from './withdraw.ts';
 import type {Quiz} from './model.ts';
 import type {GenerationRun} from './generation-store.ts';
 import {config,getBuilding} from './config.ts';
-import {h} from './views.ts';
+import {h} from './view-common.ts';
 import {t} from './text.ts';
+import {questionsProblem,questionsOutProblem} from './text.questions.ts';
 import {enough,missedRules} from './learning.ts';
-import type {Learned} from './learning.ts';
 import type {Store} from './store.ts';
 
 type Report=Awaited<ReturnType<Store['manager']>>;
-const missedBy=(l:Learned)=>t('learn.missed',{n:l.didntKnow,s:l.shown})+(l.wrongPick?' '+t('learn.pick',{option:l.wrongPick}):'');
-/** What the button would do now, said before it is pressed. */
 function nextPanel(current:Quiz|null,report:Report) {
-  const missed=missedRules(report.rules),fewest=config.smallSampleSize;
+  const missed=missedRules(report.rules);
   if(!missed.length) return '';
-  const waiting=missed.filter(l=>current?.rulesHash===report.rulesHash&&current.generation?.learned?.some(old=>old.asked&&old.ruleId===l.ruleId)&&!enough(report.rules.find(r=>r.ruleId===l.ruleId)?.again?.since??{shown:0,didntKnow:0}));
-  if(waiting.length===missed.length) return `<p>${h(t('learn.wait',{n:fewest}))}</p>`;
-  return `<p>${h(t('learn.next'))}</p><ul class="learn">${missed.map(l=>`<li>${h(l.subject)}: ${h(missedBy(l))}</li>`).join('')}</ul>`;
+  const waiting=missed.every(l=>current?.rulesHash===report.rulesHash&&current.generation?.learned?.some(old=>old.asked&&old.ruleId===l.ruleId)&&!enough(report.rules.find(r=>r.ruleId===l.ruleId)?.again?.since??{shown:0,didntKnow:0}));
+  if(waiting) return `<p>${h(t('questions.wait',{n:config.smallSampleSize}))}</p>`;
+  return `<p>${h(t('questions.next'))}</p><ul class="learn">${missed.map(l=>`<li>${h(t('questions.next.rule',{subject:l.subject,n:l.didntKnow,s:l.shown}))} ${l.wrongPick?h(t('questions.pick',{option:l.wrongPick})):''}</li>`).join('')}</ul>`;
 }
 
-/** Why the next quiz learns nothing from guests yet. */
-const nothingLearned=(report:Report)=>missedRules(report.rules).length?'':`<p>${h(report.rules.some(enough)?t('learn.none',{p:Math.round(config.flagShare*100)}):t('learn.few',{g:report.firstAttempts,n:config.smallSampleSize}))}</p>`;
+const topicNames=(ids:string[])=>new Intl.ListFormat('en',{type:'disjunction'}).format(ids.map(id=>(config.topics.find(t=>t.id===id)?.name??id).toLowerCase()));
+const fields=(id:string)=>hidden('buildingId',id)+hidden('requestId',requestId());
+const self=(id:string)=>'/manager/quizzes?building='+encodeURIComponent(id);
 
-/** Why written questions aren't in the quiz, counted, in the manager's words. */
-function leftOut(report:Record<string,unknown>) {
-  const rejected=(Array.isArray(report.rejections)?report.rejections:[]) as {reasons:string[]}[],spare=Number(report.accepted??0)-Number(report.selected??0);
-  const why=(reasons:string[])=>{const all=reasons.join(' ');
-    return /same rule|already covered/.test(all)?'learn.out.same':/Not judged/.test(all)?'learn.out.unjudged':/^Option \d/.test(all)?'learn.out.unclear':/sentence|quote|number/.test(all)?'learn.out.quote':'learn.out.form';};
-  const counts=new Map<ReturnType<typeof why>,number>();for(const r of rejected) counts.set(why(r.reasons),(counts.get(why(r.reasons))??0)+1);
-  return [spare>0&&Number(report.selected)>0&&t('learn.out.spare',{x:spare,n:config.maxQuestions}),...[...counts].map(([key,x])=>t(key,{x}))].filter(Boolean).map(text=>`<li>${h(text)}</li>`).join('');
+function questionList(quiz:Quiz,editable:boolean) {
+  const required=getBuilding(quiz.buildingId).mustAsk;
+  const floor=quiz.questions.length<=config.minQuestions;
+  const items=quiz.questions.map((q,i)=>{
+    const lost=lostTopics(quiz,q,required);
+    const action=!editable||floor?'':`<details class="remove">
+      <summary aria-describedby="prompt-${i}"><span class="begin">${h(t('questions.out'))}</span><span class="keep">${h(t('questions.out.no'))}</span></summary>
+      <form action="/manager/remove" method="post">
+        ${fields(quiz.buildingId)}${hidden('quizId',quiz.id)}${hidden('questionId',q.id)}
+        <p>${h(t('questions.out.what'))}</p>
+        ${lost.length?`<p class="notice">${h(t('questions.out.topic',{topic:topicNames(lost)}))}</p>${hidden('acknowledge',1)}`:''}
+        <label>${h(t('questions.out.why'))}<input class="field" type="text" name="reason" required pattern=".*\\S.*"></label>
+        <button type="submit" class="main">${h(t(lost.length?'questions.out.anyway':'questions.out.yes'))}</button>
+      </form>
+      </details>`;
+    const answers=q.options.filter(o=>q.correctOptionIds.includes(o.id)).map(o=>`<li>${h(o.text)}</li>`).join('');
+    return `<li id="item-${i}" tabindex="-1">${subjectImage(q,48)}<h2 class="ask" id="prompt-${i}">${h(q.prompt)}</h2>
+      <ul class="rights" aria-label="${h(t('mgr.right'))}">${answers}</ul>${action}</li>`;
+  });
+  return `<div class="questions">${floor?`<p>${h(t('questions.out.few',{min:config.minQuestions}))}</p>`:''}<ol>${items.join('')}</ol></div>`;
 }
-/** The questions new guests get, with the right answers: open as soon as somebody has made them. */
-const questionList=(quiz:Quiz,open:boolean)=>`<details class="questions"${open?' open':''}><summary>${h(t('learn.questions',{n:quiz.questions.length}))}</summary><ol>${quiz.questions.map(q=>`<li>${h(q.prompt)}<br><span class="quiet">${h(t('mgr.right'))}: ${h(q.options.filter(o=>q.correctOptionIds.includes(o.id)).map(o=>o.text).join(' / '))}</span></li>`).join('')}</ol></details>`;
 
-export function generationPanel(buildingId:string,ready:boolean,current:Quiz|null,run:GenerationRun|null,unavailableReason?:string|null,counts?:Report,justMade=false) {
+type Notice={removed?:string;error?:string;removing?:boolean};
+function stepKey(step:unknown) {
+  switch(step) {
+    case 'rules': case 'read': return 'questions.step.rules';
+    case 'write': case 'writer': return 'questions.step.write';
+    case 'done': case 'active':return 'questions.step.done';
+    default: return 'questions.step.check';
+  }
+}
+/** Where the run is: what is done, what happens now, what comes. app.js keeps it up to date, without a script there is a link. */
+function stepList(now:ReturnType<typeof stepKey>,href:string) {
+  const all=['questions.step.rules','questions.step.write','questions.step.check','questions.step.done'] as const,at=all.indexOf(now);
+  return `<ol class="steps" data-progress>${all.map((key,i)=>`<li${i<at?' class="past"':i===at?' aria-current="step"':''}>${h(t(key))}</li>`).join('')}</ol>
+    <noscript><p><a href="${href}&amp;made=1">${h(t('desk.refresh'))}</a></p></noscript>`;
+}
+export function generationPanel(buildingId:string,ready:boolean,current:Quiz|null,run:GenerationRun|null,_reason?:string|null,counts?:Report,justMade=false,notice:Notice={}) {
   const b=getBuilding(buildingId), report=run?.report;
   const date=(value:string)=>new Intl.DateTimeFormat('en-US',{timeZone:b.timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
+  const time=run?new Intl.DateTimeFormat('en-US',{timeZone:b.timeZone,timeStyle:'short'}).format(new Date(run.startedAt)):'';
   const cost=report?.cost as {knownUsd?:number;complete?:boolean}|undefined;
-  const made=justMade&&run?.status==='active'&&run.quizId===current?.id,left=report?leftOut(report):'';
-  const read=counts?.rulesAvailable&&counts.rulesReadAt&&current?date(counts.rulesReadAt):'',stale=counts?.rulesHash!==current?.rulesHash;
-  const note=!run||run.status==='active'?(made?t('learn.made'):''):run.status==='running'?`A quiz is being made since ${date(run.startedAt)}.`:run.status==='expired'?`The attempt of ${date(run.startedAt)} ran out of time. Its quiz was not used.`:`${date(run.startedAt)}: ${String(report?.message??'The last attempt failed. No unchecked quiz was used.')}`;
-  return `<section class="todo" id="quiz-making"><h2>Questions for new guests</h2>
-    <p>${current?h(t('make.current',{date:date(current.recordedAt)})):'No checked quiz is ready for this house.'} ${h(ready?t('make.what'):unavailableReason??'Recorded mode. Live generation needs both AI services; guests use the checked recorded quizzes.')}</p>
-    ${read&&stale?`<p>${h(t('learn.rules.changed',{read}))}</p>`:''}
-    ${counts?.rulesAvailable&&ready?nextPanel(current,counts):''}
-    ${ready?`<form method="post" action="/manager/quizzes"><input type="hidden" name="buildingId" value="${h(b.id)}"><button class="main"${run?.status==='running'?' disabled':''}>Make a new quiz</button></form>
-    <p class="working" role="status" data-text="${h(t('make.working'))}"></p><p class="working seconds" aria-hidden="true" data-text="${h(t('make.seconds'))}"></p>`:''}
-    ${Array.isArray(report?.warnings)?report.warnings.map(w=>`<p role="status">${h(String(w))}</p>`).join(''):''}
-    ${note?`<p role="status"${made?' class="made"':''}>${h(note)}</p>`:''}
-    ${current?questionList(current,made):''}
-    <details><summary>${h(t('make.more'))}</summary>
-      <p>${h(t('make.kept'))} <a href="/rules/${h(b.id)}">Read the house rules</a>.</p>
-      ${read&&!stale?`<p>${h(t('learn.rules.same',{read}))}</p>`:''}
-      ${counts?.rulesAvailable&&ready?nothingLearned(counts):''}
-      <p>Up to ${config.generation.dailyLimit} quiz-making attempts per building per day. Online, at most ${config.hostedDailyQuizLimit} across all buildings per UTC day. Failed attempts count too.</p>
-      ${run?`<h3>${h(t(run.status==='active'?'learn.how':'learn.how.last'))}</h3><p>Started ${h(date(run.startedAt))}, took ${Math.round(Number(report?.durationMs??0)/1000)} seconds. Rules read from ${h(String(report?.sourceUrl??b.rulesUrl))}</p>
-      <p>${h(t('learn.counts',{w:Number(report?.written??0),c:Number(report?.accepted??0),s:Number(report?.selected??0)}))}${report?.strategy?` Chosen ${h(String(report.strategy))}.`:''}</p>${left?`<ul>${left}</ul>`:''}
-      <p>Known cost: $${Number(cost?.knownUsd??0).toFixed(4)}, including token-based estimates.${cost?.complete?'':' Some calls have no reported cost; this is a partial total.'}</p>
-      <p>Writer: ${h(config.generation.writerModel)}. Checker: ${h(config.generation.judgeModel)}.</p>
-      ${Array.isArray(report?.calls)?report.calls.filter(c=>c.error).map(c=>`<p>${h(c.service)} attempt ${Number(c.attempt)}: ${h(c.error.name)}${c.error.status?` (HTTP ${Number(c.error.status)})`:''}${c.error.code?` ${h(c.error.code)}`:''}${c.stopReason?`; stop reason ${h(c.stopReason)}`:''}.</p>`).join(''):''}
-      `:''}</details></section>`;
+  const status:string|undefined=run?.status, running=status==='running', held=status==='pending';
+  const stale=!!current&&!!counts&&counts.rulesHash!==current.rulesHash;
+  const live=!!current&&!stale;
+  const keep=t(live?'questions.keep':'questions.keep.none');
+  const missing=Array.isArray(report?.missingTopics)?report.missingTopics.map(String):[];
+  const topics=topicNames(missing), same=!!current&&run?.quizId===current.id;
+  const problem=notice.error??(status==='expired'?'generation_expired':status==='failed'?String(report?.error??'failed'):'');
+  const errors=notice.removing?questionsOutProblem:questionsProblem;
+  const errorKey=Object.hasOwn(errors,problem)?errors[problem]:'questions.problem.failed';
+  const steps=Array.isArray(report?.steps)?report.steps:[];
+  const step=report?.step??steps.at(-1)?.step;
+  const feedback=problem?t(errorKey,{min:config.minQuestions,limit:config.generation.dailyLimit,keep,time}):
+    notice.removed&&notice.removed===current?.id?t('questions.out.done',{n:current.questions.length}):
+    running?t('questions.running',{time,keep}):
+    held?t('questions.held',{topics,keep}):
+    justMade&&same?t('questions.ready'):'';
+  const write=ready&&!running?`<form method="post" action="/manager/quizzes">${fields(b.id)}<button class="main">${h(t(held||problem?'questions.held.again':'questions.write'))}</button></form>`:'';
+  const use=held&&run?`<form method="post" action="/manager/use">${fields(b.id)}${hidden('runId',run.id)}<button>${h(t('questions.held.use'))}</button></form>`:'';
+  const last=run&&report&&!running?`<details>
+    <summary>${h(t(same?'questions.run':'questions.run.last'))}</summary>
+    <p>${h(t('questions.run.time',{time:date(run.startedAt),s:Math.round(Number(report.durationMs??0)/1000),address:String(report.sourceUrl??b.rulesUrl)}))}</p>
+    ${steps.length?`<ol>${[...new Set(steps.map(s=>stepKey(s.step)))].map(k=>`<li>${h(t(k))}</li>`).join('')}</ol>`:''}
+    ${report.written?`<p>${h(t('questions.run.counts',{w:Number(report.written),c:Number(report.accepted??0),s:same?current!.questions.length:0}))}</p>`:''}
+    ${cost?.knownUsd!=null?`<p>${h(t(cost.complete?'questions.run.cost':'questions.run.cost.least',{usd:cost.knownUsd.toFixed(2)}))}</p>`:''}
+    </details>`:'';
+  return `<section class="todo" id="quiz-making">
+    ${feedback?`<p class="progress" role="${problem?'alert':'status'}">${h(feedback)}</p>`:''}
+    ${running?stepList(stepKey(step??'rules'),self(b.id)):''}
+    ${counts?.rulesAvailable&&ready&&!running&&!held?nextPanel(current,counts):''}
+    ${write}${use}
+    ${!running&&!held&&(!feedback||!ready)?`<p>${h(t(ready?'questions.how':'questions.problem.ai'))}</p>`:''}
+    ${!current||stale?`<p>${h(t(stale?'questions.old':'questions.none'))}</p>`:`
+    <p>${h(t('questions.now',{n:current.questions.length,date:date(current.recordedAt)}))}</p>
+    ${same&&topics?`<p class="notice">${h(t('questions.gap',{topics}))}</p>`:''}
+    ${questionList(current,!!counts?.rulesAvailable)}`}
+    ${last}<a href="/rules/${h(b.id)}?from=questions">${h(t('desk.rules'))}</a>
+  </section>`;
 }
