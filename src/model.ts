@@ -98,6 +98,8 @@ export type DeskRow = {
   attempt: Attempt | null;
   quiz: Quiz | null;
   state: "contact" | "tell" | "quiet" | "ok" | "none";
+  /** Something to arrange although nothing was missed, and what the guest says about it. "": nothing. "open": not everything about it was asked. */ arrange:
+    "" | "open" | "right" | "works";
   issues: Issue[];
   unasked: Unasked[];
   help: string[];

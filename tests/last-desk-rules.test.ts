@@ -8,8 +8,13 @@ import type { StayAnswer } from "../src/stay.ts";
 import { deskPage } from "../src/desk-view.ts";
 import { resultPage } from "../src/views.ts";
 
-async function sent(store: Store, name: string, trip: Record<string, StayAnswer>, half = false) {
-  const buildingId = "harbor-lofts";
+async function sent(
+  store: Store,
+  name: string,
+  trip: Record<string, StayAnswer>,
+  half = false,
+  buildingId = "harbor-lofts",
+) {
   const arrival = await store.createArrival({
     buildingId,
     guestName: name,
@@ -60,7 +65,9 @@ test("a correct car answer still needs arranging after Works, until a desk actio
     assert(row.message.includes("$18") && row.message.includes("2.0 m"));
     assert(!row.message.includes("isn't arranged yet"));
     const page = deskPage("harbor-lofts", [row], "http://127.0.0.1:8813", store.now());
-    assert(page.includes("1 to arrange") && page.includes("Answered right and says it works for them."));
+    // The line names the car and the arrival. This set never asked about the arrival, so it can't say "Answered right".
+    assert(page.includes("1 to arrange") && page.includes("Coming by car · Arriving early or late"));
+    assert(!page.includes("Answered right"));
     await store.mark(guest.arrival.id, guest.attempt.id, "arranged", "", row.actions.revision);
     row = await guest.row();
     assert(row.actions.settledAt);
@@ -109,6 +116,57 @@ test("arriving early or late: whoever was asked about exactly that reads no chec
     assert.equal(row.quiz!.id, quiz.id);
     assert(row.message.includes("$18") && !/check-out costs/i.test(row.message));
     assert(!/check-out costs/i.test(card));
+  } finally {
+    await store.close();
+  }
+});
+
+test("whoever arrives outside check-in hours stands under To arrange until somebody presses Arranged, also with every answer right", async () => {
+  const store = new Store();
+  await store.init({ loadCheckedQuizzes: async () => checkedRecordings() });
+  try {
+    for (const [house, rule] of [
+      ["harbor-lofts", "only if the front desk confirms it in writing"],
+      ["pine-court", "There is no self check-in"],
+    ]) {
+      const guest = await sent(store, "Iris", { "check-in": "yes" }, false, house),
+        desk = async () => deskPage(house, [await guest.row()], "http://127.0.0.1:8813", store.now());
+      let row = await guest.row(),
+        page = await desk();
+      assert.deepEqual([row.state, row.arrange], ["quiet", "right"], house);
+      assert(row.message.includes(rule) && !/check-out|missing key/i.test(row.message), row.message);
+      assert(page.includes("1 to arrange") && page.includes("Copy message") && !page.includes("Nothing to do"));
+      assert(page.includes("Answered right, but hasn&#39;t said if it works for them."));
+      await store.reply(guest.arrival.token, guest.attempt.id, "check-in", "works");
+      row = await guest.row();
+      assert.deepEqual([row.state, row.arrange], ["quiet", "works"], house);
+      // Something else missed on a later day: the line stays in sight, with the button.
+      const later = {
+        ...row,
+        state: "tell" as const,
+        arrival: { ...row.arrival, arrivalDate: addDays(row.arrival.arrivalDate, 2) },
+      };
+      page = deskPage(house, [later], "http://127.0.0.1:8813", store.now());
+      assert(page.includes('value="arranged"') && !page.includes("Good to tell them (1)"));
+      await store.mark(guest.arrival.id, guest.attempt.id, "arranged", "", row.actions.revision);
+      page = await desk();
+      assert(page.includes("Arranged at") && !page.includes("1 to arrange"));
+      // What the guest reads: the rule they were asked about, nothing on leaving.
+      const read = resultPage(row.arrival, row.attempt!, row.quiz!, row.quiz!, false, store.now()),
+        card = read.slice(read.indexOf('id="topic-check-in"')).split("</section>")[0];
+      assert(card.includes(rule) && !/check-out is|missing key/i.test(card), card);
+    }
+  } finally {
+    await store.close();
+  }
+});
+
+test("a guest with nothing to do has no message waiting that nobody can see", async () => {
+  const store = new Store();
+  await store.init({ loadCheckedQuizzes: async () => checkedRecordings() });
+  try {
+    const row = await (await sent(store, "Leo", { visitors: "yes", parking: "no", "check-in": "no" })).row();
+    assert.deepEqual([row.state, row.arrange, row.message], ["ok", "", ""]);
   } finally {
     await store.close();
   }

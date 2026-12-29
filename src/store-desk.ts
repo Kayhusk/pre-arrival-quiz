@@ -2,14 +2,14 @@ import { AppError, config, getBuilding } from "./config.ts";
 import { ruleEvidence, onPage, inReadingOrder } from "./evidence.ts";
 import { correction, guestMessage } from "./message.ts";
 import { wholeRules } from "./whole-rule.ts";
-import { appliesTo, asksOutsideHours, isYes, notAsked, stayQuestions, topicsOf } from "./stay.ts";
+import { appliesTo, isYes, notAsked, outsideHours, stayQuestions, topicsOf } from "./stay.ts";
 import { partAbout, rulesAbout } from "./rules-page.ts";
 import { isHalf, isMissed, placeOf, riskOf } from "./triage.ts";
 import { arrivalDay, dayInZone } from "./dates.ts";
 import { demoArrival } from "./demo-date.ts";
 import { topicInSentence } from "./subjects.ts";
 import { t } from "./text.ts";
-import type { DeskRow, Issue, Quiz } from "./model.ts";
+import type { DeskRow, Issue, Question, Quiz } from "./model.ts";
 import type { Store } from "./store.ts";
 import { deskQuery, type DeskRecord } from "./store-queries.ts";
 
@@ -112,6 +112,20 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
       : [];
     const unansweredTopics = new Set(notAsked(stay, quiz?.questions ?? [], topics).map((topic) => topic.id));
     const unasked = topicRules.filter((topic) => unansweredTopics.has(topic.id));
+    // Whoever arrives outside check-in hours stays in sight, whatever was asked: some houses have to agree first, and in some nobody is there.
+    const outside = affirmative.find(({ id }) => topics.some((topic) => topic.id === id && topic.stay?.onlyAdds)),
+      aboutOutside = outsideHours(quiz?.questions ?? [], building.checkInHours),
+      knew = (question: Question) =>
+        attempt!.result!.questions.some((r) => r.questionId === question.id && !isMissed(r) && !isHalf(r));
+    const known = issues.filter((i) => i.place.place === "quiet"),
+      arrange =
+        !known.length && !outside
+          ? ""
+          : outside && !(aboutOutside.length && aboutOutside.every(knew))
+            ? "open"
+            : known.every((i) => i.works) && (!outside || said[outside.id] === "works")
+              ? "works"
+              : "right";
     const has = (place: Issue["place"]["place"]) => issues.some((i) => i.place.place === place);
     const state = !attempt?.submittedAt
       ? "none"
@@ -119,7 +133,7 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
         ? "contact"
         : has("tell")
           ? "tell"
-          : has("quiet")
+          : arrange
             ? "quiet"
             : "ok";
     const blank = !!attempt?.result && attempt.result.questions.every((q) => q.leftOpen);
@@ -134,7 +148,7 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
         past || rulesOnly
           ? `${hello} ${t(past ? "message.rules.past" : "message.rules")} ${rules}\n\n${t("message.reply")}`
           : `${hello} ${t("message.quiz", { n: quiz.questions.length, arriving })} /guest/${arrival.token}`;
-    } else if (state === "contact" || state === "tell" || state === "quiet" || topicRules.length) {
+    } else if (state === "contact" || state === "tell" || state === "quiet") {
       const missed = issues
         .filter((i) => !i.knew && i.applies !== "no")
         .map((i) => ({
@@ -152,7 +166,12 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
         missed,
         unasked,
         topics: topicRules,
-        outsideHours: asksOutsideHours(quiz?.questions ?? []),
+        arrivalRules: aboutOutside.length
+          ? wholeRules(
+              currentRules.text,
+              aboutOutside.flatMap((q) => q.quotes),
+            ).filter(stands)
+          : null,
         help: help.map((id) => id && topicInSentence(id)),
         tell: state === "tell",
         blank,
@@ -165,6 +184,7 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
       attempt,
       quiz,
       state,
+      arrange,
       issues,
       unasked,
       help,

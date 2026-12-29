@@ -150,8 +150,8 @@ export function deskPage(
   };
   /** Whoever comes today or tomorrow and still needs something never stands behind a closed fold. */
   const soonest = (row: DeskRow) => [when.today, addDays(when.today, 1)].includes(row.arrival.arrivalDate);
-  /** Brings something that has to be arranged and knows the rule. It stays in sight on every day, also when there is something to tell. */
-  const arranges = (row: DeskRow) => row.issues.some((i) => i.place.place === "quiet");
+  /** Brings something that has to be arranged and knows the rule, or arrives outside check-in hours. It stays in sight on every day, also when there is something to tell. */
+  const arranges = (row: DeskRow) => row.arrange !== "";
   const open = (row: DeskRow) =>
     row.state === "contact" ||
     (row.state === "none" && soonest(row)) ||
@@ -228,7 +228,7 @@ export function deskPage(
       return line(
         row,
         "line",
-        `${h(row.stay.join(" · "))}<br><span class="quiet">${h(t(row.issues.every((i) => i.works || i.place.place !== "quiet") ? "desk.quiet.works" : "desk.quiet"))}</span>`,
+        `${h(row.stay.join(" · "))}${row.arrange === "open" ? "" : `<br><span class="quiet">${h(t(row.arrange === "works" ? "desk.quiet.works" : "desk.quiet"))}</span>`}`,
         copy(row, t("desk.copy")) + form(row, button(row, "arranged", t("desk.arranged"))),
         "",
         message(row),

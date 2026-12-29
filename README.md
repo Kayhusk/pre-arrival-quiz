@@ -64,7 +64,7 @@ AI agents (Claude, Codex, Gemini) wrote code, reviewed each other, and tried the
 
 ## TIME SPENT
 
-Total on 29 December 2026: about seven hours (02:15 to about 09:20, wall-clock with parallel AI; I directed).
+Total on 29 December 2026: about seven hours (02:15 to about 09:30, wall-clock with parallel AI; I directed).
 
 - First version online: 02:15 to 06:11 (just under four hours).
-- My audit (guest, desk, manager, code) and fixes: 06:11 to about 09:20.
+- My audit (guest, desk, manager, code) and fixes: 06:11 to about 09:30.

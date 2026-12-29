@@ -1,4 +1,5 @@
 import type { Question } from "./model.ts";
+import { normalizeQuote } from "./quizzes.ts";
 
 /** A topic as the settings describe it. Only a topic with `stay` is asked about in "Your stay". */
 export type Topic = {
@@ -77,9 +78,15 @@ export function appliesTo(question: Question, stay: Stay | null, topics: Topic[]
     : "maybe";
 }
 
-/** Does the quiz ask about arriving outside check-in hours? Any other question on arrival, such as the lockbox code, says nothing about it. */
-export const asksOutsideHours = (questions: Question[]) =>
-  questions.some((question) => question.applicability?.kind === "outside-checkin");
+/** The questions about arriving outside check-in hours: marked so, or quoting everything the house says about its hours. One sentence alone only says when check-in opens. Any other question on arrival, such as the door code, says nothing about it. */
+export const outsideHours = (questions: Question[], hours: string[] = []) =>
+  questions.filter(({ applicability, quotes }) => {
+    const told = quotes.map(normalizeQuote).join(" ");
+    return (
+      applicability?.kind === "outside-checkin" ||
+      (hours.length > 1 && hours.every((hour) => told.includes(normalizeQuote(hour))))
+    );
+  });
 
 /** Topics the guest said yes to and the quiz has no question about. */
 export const notAsked = (stay: Stay | null, questions: Question[], topics: Topic[]) =>

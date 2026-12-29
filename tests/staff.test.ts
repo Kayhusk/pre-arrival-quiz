@@ -140,7 +140,7 @@ test('no car, no word about parking; a clear yes and "I need help" bring a guest
         quietly(quiet).includes("Answered right, but hasn&#39;t said if it works for them.") &&
         quietly(quiet).includes('value="arranged"'),
     );
-    const says = quietly({ ...quiet, issues: quiet.issues.map((issue) => ({ ...issue, works: true })) });
+    const says = quietly({ ...quiet, arrange: "works" });
     assert(says.includes("Answered right and says it works for them.") && says.includes('value="arranged"'));
     const attempt = (await store.latest(van.id))!;
     await store.reply(van.token, attempt.id, "parking", "help");
