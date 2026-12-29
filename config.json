@@ -11,7 +11,11 @@
   "guestNameLimit": 80,
   "smallSampleSize": 10,
   "arrivalWindowDays": 14,
-  "recordedRevision": 2,
+  "recordedRevision": 3,
+  "selection": {
+    "requiredTopics": ["parking", "noise", "check-in", "deposits"],
+    "costlyConsequences": ["money", "towing", "losing-stay", "lockout"]
+  },
   "subjects": {
     "animal": [
       "pets?",
@@ -102,5 +106,10 @@
     }
   ],
   "flagShare": 0.8,
-  "soonDays": 2
+  "soonDays": 2,
+  "postgres": {
+    "maxConnections": 2,
+    "connectionTimeoutMs": 10000,
+    "idleTimeoutMs": 30000
+  }
 }

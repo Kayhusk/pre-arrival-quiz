@@ -6,6 +6,7 @@
       {
         "id": "gym",
         "ruleId": "gym-hours",
+        "topics": [], "consequences": [],
         "section": "Amenities",
         "prompt": "What's true about the gym?",
         "options": [
@@ -33,6 +34,7 @@
       {
         "id": "door-code",
         "ruleId": "door-code",
+        "topics": ["check-in"], "consequences": ["lockout"],
         "section": "Check-in and check-out",
         "prompt": "How do you get your door code?",
         "options": [
@@ -59,6 +61,7 @@
       {
         "id": "deposit",
         "ruleId": "security-deposit",
+        "topics": ["deposits"], "consequences": ["money"],
         "section": "Deposits and damages",
         "prompt": "What happens with the security deposit?",
         "options": [
@@ -86,6 +89,7 @@
       {
         "id": "noise",
         "ruleId": "quiet-hours",
+        "topics": ["noise"], "consequences": ["losing-stay"],
         "section": "Noise",
         "prompt": "What's true about noise at night?",
         "options": [
@@ -114,6 +118,7 @@
       {
         "id": "smoking",
         "ruleId": "no-smoking",
+        "topics": [], "consequences": ["money"],
         "section": "Smoking and pets",
         "prompt": "Where can you smoke or vape?",
         "options": [
@@ -140,6 +145,7 @@
       {
         "id": "early-check-in",
         "ruleId": "early-check-in",
+        "topics": ["check-in"], "consequences": ["money"],
         "section": "Check-in and check-out",
         "prompt": "You'd like to get in before check-in opens. What do you need?",
         "options": [
@@ -166,6 +172,7 @@
       {
         "id": "animals",
         "ruleId": "service-animal",
+        "topics": [], "consequences": [],
         "section": "Smoking and pets",
         "prompt": "You'd like to bring your dog. What applies?",
         "options": [
@@ -193,6 +200,7 @@
       {
         "id": "parking",
         "ruleId": "garage-booking",
+        "topics": ["parking"], "consequences": ["towing"],
         "section": "Parking",
         "prompt": "You're coming by car. What's true about the garage?",
         "options": [
@@ -223,6 +231,7 @@
       {
         "id": "pool",
         "ruleId": "pool-access",
+        "topics": [], "consequences": [],
         "section": "Pool",
         "prompt": "What's true about the pool?",
         "options": [
@@ -251,6 +260,7 @@
       {
         "id": "late-check-out",
         "ruleId": "late-check-out",
+        "topics": [], "consequences": ["money"],
         "section": "Money",
         "prompt": "You'd like to stay until 1:00 PM on your last day. When is that possible?",
         "options": [
@@ -278,6 +288,7 @@
       {
         "id": "deposit",
         "ruleId": "damage-policy",
+        "topics": ["deposits"], "consequences": ["money"],
         "section": "Money",
         "prompt": "What's true about deposits and damage?",
         "options": [
@@ -306,6 +317,7 @@
       {
         "id": "quiet",
         "ruleId": "quiet-hours",
+        "topics": ["noise"], "consequences": ["money", "losing-stay"],
         "section": "Quiet",
         "prompt": "What's true about noise in the evening?",
         "options": [
@@ -334,6 +346,7 @@
       {
         "id": "smoking",
         "ruleId": "smoking-area",
+        "topics": [], "consequences": [],
         "section": "Smoking",
         "prompt": "Where can you smoke?",
         "options": [
@@ -361,6 +374,7 @@
       {
         "id": "dogs",
         "ruleId": "dog-policy",
+        "topics": [], "consequences": ["money"],
         "section": "Pets",
         "prompt": "You're bringing a dog. What applies?",
         "options": [
@@ -387,6 +401,7 @@
       {
         "id": "second-car",
         "ruleId": "second-car-permit",
+        "topics": ["parking"], "consequences": ["towing"],
         "section": "Cars",
         "prompt": "You're coming with two cars. What applies to the second one?",
         "options": [
@@ -414,6 +429,7 @@
       {
         "id": "arrival",
         "ruleId": "no-self-check-in",
+        "topics": ["check-in"], "consequences": ["lockout"],
         "section": "Arrival",
         "prompt": "How do you get into your unit when you arrive?",
         "options": [

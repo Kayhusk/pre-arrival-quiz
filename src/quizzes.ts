@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { chooseCandidates } from './selection.ts';
 import { config, quizSettings } from './config.ts';
 import type { Quiz, Question } from './model.ts';
 
 export const normalizeQuote = (text: string) => text.replace(/\*\*/g, '').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
 export const sourceHash = (text: string) => createHash('sha256').update(text).digest('hex');
 type RecordedQuestion = Omit<Question, 'options' | 'correctOptionIds'> & { options: string[]; correct: number[]; optionQuotes: string[] };
-const recorded = JSON.parse(readFileSync(new URL('../fixtures/recorded.json', import.meta.url), 'utf8')) as { recordedAt: string; provenance: string; quizzes: Record<string, RecordedQuestion[]> };
+const recorded = JSON.parse(readFileSync('fixtures/recorded.json', 'utf8')) as { recordedAt: string; provenance: string; quizzes: Record<string, RecordedQuestion[]> };
 
 export function validateQuiz(quiz: Quiz): void {
   if (quiz.questions.length < config.minQuestions || quiz.questions.length > config.maxQuestions) throw new Error('A quiz needs 5 to 8 questions.');
@@ -25,12 +26,13 @@ export function validateQuiz(quiz: Quiz): void {
 
 export function recordedQuizzes(): Quiz[] {
   return config.buildings.filter(building => recorded.quizzes[building.id]).map(building => {
-    const rulesText = readFileSync(new URL(`../rules/${building.rulesFile}`, import.meta.url), 'utf8');
+    const rulesText = readFileSync(`rules/${building.rulesFile}`, 'utf8');
     const rulesHash = sourceHash(rulesText);
-    const questions = recorded.quizzes[building.id].map(({ options, correct, optionQuotes, ...q }) => {
+    const candidates = recorded.quizzes[building.id].map(({ options, correct, optionQuotes, ...q }) => {
       if (optionQuotes?.length !== 4) throw new Error(`Four option quotes required: ${q.id}`);
       return { ...q, options: options.map((text, i) => ({ id: String.fromCharCode(97 + i), text, quote: optionQuotes[i] })), correctOptionIds: correct.map(i => String.fromCharCode(97 + i)) };
     });
+    const questions = chooseCandidates(candidates);
     const weights = questions.map((_, i) => config.weightRatio ** i);
     const settingsSnapshot = quizSettings();
     const definitionHash = sourceHash(JSON.stringify({ rulesHash, questions, weights, settings:settingsSnapshot }));

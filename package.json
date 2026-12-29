@@ -8,15 +8,22 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.ts",
+    "build": "npm run check",
+    "build:hosted": "npm run build && npm run migrate",
     "test": "node --test --test-concurrency=1 tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
+    "test:postgres": "node --env-file-if-exists=.env scripts/test-postgres.ts"
   },
   "dependencies": {
-    "@electric-sql/pglite": "0.6.4"
+    "@electric-sql/pglite": "0.6.4",
+    "@vercel/functions": "4.0.8",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
     "typescript": "7.1.2"
   }
 }

@@ -11,8 +11,7 @@ import type { Store } from './store.ts';
 const rule = (text: string) => `<blockquote class="says">&ldquo;${h(normalizeQuote(text))}&rdquo;</blockquote>`;
 const hidden = (name: string, value: unknown) => `<input type="hidden" name="${h(name)}" value="${h(value)}">`;
 const unique = (items: string[]) => [...new Set(items)];
-
-/** The sentences that correct this guest: one per wrong pick and per missed right option. */
+/** Shared source evidence, including the context needed to act before arrival. */
 const corrections = ({ question, result }: Issue) => ruleEvidence(question, result);
 
 /** A rule to act on: when it applies, then its sentences. The same as in the ready text and on the guest's result. */

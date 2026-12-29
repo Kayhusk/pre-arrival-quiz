@@ -5,5 +5,5 @@
     "verbatimModuleSyntax": true, "erasableSyntaxOnly": true,
     "skipLibCheck": true, "types": ["node"], "lib": ["ES2023", "DOM"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"]
+  "include": ["api/**/*.ts", "src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"]
 }

@@ -1,5 +1,5 @@
 export type Option = { id: string; text: string; quote: string };
-export type Question = { id: string; ruleId: string; prompt: string; options: Option[]; correctOptionIds: string[]; quotes: string[]; contextQuotes?: string[]; beforeArrival: boolean; condition: string; section: string };
+export type Question = { id: string; ruleId: string; prompt: string; options: Option[]; correctOptionIds: string[]; quotes: string[]; contextQuotes?: string[]; beforeArrival: boolean; condition: string; section: string; topics?: string[]; consequences?: string[] };
 export type Quiz = { id: string; buildingId: string; rulesHash: string; rulesText: string; recordedAt: string; provenance: string; questions: Question[]; weights: number[]; settingsSnapshot?: Record<string, unknown>; recordedRevision?: number };
 export type Answer = { optionIds: string[]; unsure: boolean; leftOpen: boolean };
 export type Answers = Record<string, Answer>;

@@ -46,10 +46,10 @@ export function handler(store: Store, origin: string) {
     try {
       if (method !== 'GET' && req.headers.origin && req.headers.origin !== origin) throw new AppError(403, 'origin_rejected', 'Use this app to send your answers.');
       if (method === 'GET' && ['/style.css', '/staff.css', '/app.js', '/icon.svg', '/subjects.svg', '/harbor.svg', '/street.svg', '/fonts/dm-sans.woff2', '/fonts/source-serif-4-normal.woff2', '/fonts/source-serif-4-italic.woff2'].includes(path)) {
-        const contents = await readFile(new URL(`../public${path}`, import.meta.url));
+        const contents = await readFile(`public${path}`);
         res.writeHead(200, { 'Content-Type': path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.js') ? 'text/javascript; charset=utf-8' : path.endsWith('.woff2') ? 'font/woff2' : 'image/svg+xml' }); res.end(contents); return;
       }
-      if (method === 'GET' && path === '/api/health') { await store.db.query('SELECT 1'); json(res, { status: 'ok', mode: 'recorded-poc', database: 'embedded-postgresql' }); return; }
+      if (method === 'GET' && path === '/api/health') { await store.db.query('SELECT 1'); json(res, { status: 'ok', mode: 'recorded-poc', database: 'postgresql' }); return; }
       if (method === 'GET' && path === '/api/buildings') { json(res, { buildings: config.buildings.map(({ id,name,desk }) => ({ id,name,desk })) }); return; }
       if (method === 'POST' && path === '/api/arrivals') {
         const data = await objectBody(req);
@@ -84,7 +84,7 @@ export function handler(store: Store, origin: string) {
       match = /^\/buildings\/([^/]+)$/.exec(path);
       if (method === 'GET' && match) { html(res, views.registration(match[1])); return; }
       match = /^\/rules\/([^/]+)$/.exec(path);
-      if (method === 'GET' && match) { const b = getBuilding(match[1]); res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(await readFile(new URL(`../rules/${b.rulesFile}`, import.meta.url), 'utf8')); return; }
+      if (method === 'GET' && match) { const b = getBuilding(match[1]); res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(await readFile(`rules/${b.rulesFile}`, 'utf8')); return; }
       if (method === 'POST' && path === '/arrivals') {
         const data = await formBody(req);
         const arrival = await store.createArrival({ buildingId: data.get('buildingId') ?? '', guestName: data.get('guestName') ?? '', arrivalDate: data.get('arrivalDate') ?? '' });

@@ -5,16 +5,33 @@ import { once } from 'node:events';
 import { Store } from '../src/store.ts';
 import { handler } from '../src/http.ts';
 import { recordedQuizzes } from '../src/quizzes.ts';
+import { hostedHandler } from '../src/hosted.ts';
 
-async function app() {
+async function app(accessCode?: string) {
   const store = new Store(); await store.init();
-  const server = createServer(handler(store, 'http://127.0.0.1:0'));
+  const server = createServer(accessCode === undefined ? handler(store, 'http://127.0.0.1:0') : hostedHandler(store,'http://127.0.0.1:0',accessCode));
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const address = server.address(); assert(address && typeof address !== 'string');
   return { store, base: `http://127.0.0.1:${address.port}`, async close() { server.closeAllConnections(); await new Promise<void>(resolve=>server.close(()=>resolve())); await store.close(); } };
 }
 const json = (value: unknown, method = 'POST') => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
 const form = (data: URLSearchParams) => ({ method: 'POST', redirect: 'manual' as const, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: data });
+
+test('hosted demo password protects pages, files and APIs, including writes; empty code stays closed', async () => {
+  const instance = await app('test-code');
+  try {
+    for (const path of ['/','/style.css','/api/health','/api/manager','/api/desk','/rules/pine-court']) {
+      const refused = await fetch(instance.base+path); assert.equal(refused.status,401); assert(refused.headers.has('www-authenticate'));
+      const allowed = await fetch(instance.base+path,{headers:{authorization:'Basic '+Buffer.from('demo:test-code').toString('base64')}});
+      assert.equal(allowed.status,200,path);
+    }
+    assert.equal((await fetch(instance.base+'/api/arrivals',json({buildingId:'pine-court',guestName:'Unauthenticated',arrivalDate:'2026-12-30'}))).status,401);
+    assert.equal((await instance.store.manager('pine-court')).totalArrivals,0);
+  } finally { await instance.close(); }
+  const closed = await app('');
+  try { assert.equal((await fetch(closed.base+'/')).status,401); }
+  finally { await closed.close(); }
+});
 
 test('REST journeys for both buildings: hidden key, submission, repeated send, score and staff report', async () => {
   const instance = await app();
