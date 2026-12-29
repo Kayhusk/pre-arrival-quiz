@@ -46,8 +46,8 @@ async function setup() {
     const saved=await store.save(a.token,s.id,0,answers);await store.submit(a.token,s.id,saved.revision);
   }};
   const make=async()=>{time+=60_000;const result=await store.generation!.make(house);time+=60_000;return result;};
-  const view=async()=>{const server=createServer(handler(store,'http://127.0.0.1:0'));server.listen(0,'127.0.0.1');await once(server,'listening');const at=server.address();assert(at&&typeof at!=='string');
-    try {return (await (await fetch(`http://127.0.0.1:${at.port}/manager?building=${house}`)).text()).replaceAll('&#39;',"'");} finally {server.closeAllConnections();server.close();}};
+  const view=async(path='/manager')=>{const server=createServer(handler(store,'http://127.0.0.1:0'));server.listen(0,'127.0.0.1');await once(server,'listening');const at=server.address();assert(at&&typeof at!=='string');
+    try {return (await (await fetch(`http://127.0.0.1:${at.port}${path}?building=${house}`)).text()).replaceAll('&#39;',"'");} finally {server.closeAllConnections();server.close();}};
   return Object.assign(x,{store,guests,make,view,later:(seconds:number)=>{time+=seconds*1000;},setPage:(text:string)=>{page=text;}});
 }
 const wrongTexts=parking.options.filter(o=>!parking.correctOptionIds.includes(o.id)).map(o=>o.text).sort((a,b)=>a.localeCompare(b));
@@ -55,7 +55,7 @@ const wrongTexts=parking.options.filter(o=>!parking.correctOptionIds.includes(o.
 test('what most guests got wrong is asked again from another side, and the page compares before and since',async()=>{
   const x=await setup();
   try {
-    await x.guests(11,12);assert.match(await x.view(),/A new quiz will ask again[\s\S]+Parking: 11 of 12 guests didn't get it right\. Their most common wrong choice/);
+    await x.guests(11,12);assert.match(await x.view('/manager/quizzes'),/another way of asking about what most guests missed:[\s\S]+Parking: 11 of 12 guests missed it\. Their most common wrong answer was/);
     const result=await x.make();assert.equal(result.status,'active');
     const [item]=x.asked[0].again;assert.equal(x.asked.length,1);assert.equal(x.asked[0].again.length,1);
     assert.equal(item.rule,parking.ruleId+'-again');assert.deepEqual(item.shared_wrong_answer,{text:wrongTexts[0],picked_by:11});assert.deepEqual([item.guests_asked,item.guests_who_missed_it],[12,11]);assert.deepEqual(item.earlier_questions,[parking.prompt]);
@@ -67,11 +67,11 @@ test('what most guests got wrong is asked again from another side, and the page 
     assert.deepEqual(question.options.filter(o=>question.correctOptionIds.includes(o.id)).map(o=>o.text).sort(),parking.options.filter(o=>parking.correctOptionIds.includes(o.id)).map(o=>o.text).sort());
     assert.equal(quiz.generation!.strategy,'by risk and past mistakes');
     assert.deepEqual(quiz.generation!.learned,[{ruleId:parking.ruleId,subject:'Parking',shown:12,didntKnow:11,wrongPick:wrongTexts[0],pickedBy:11,asked:true,contradicts:1}]);
-    let page1=await x.view();assert.match(page1,/This quiz asks again about parking, from another side\. Before, 11 of 12 guests didn't get it right[\s\S]+Nobody has answered the new question yet/);assert.match(page1,/Wait until 10 guests/);
+    let page1=await x.view();assert.match(page1,/There's a new question about parking\. 11 of 12 guests missed the old one\.[\s\S]+Nobody has answered the new one yet/);assert.match(await x.view('/manager/quizzes'),/Wait until 10 guests have answered these/);
     await x.guests(1,3);page1=await x.view();
-    assert.match(page1,/With the new question it's 1 of 3\./);assert.match(page1,/Asked from another side since: 1 of 3\. Before: 11 of 12\./);assert(!page1.includes('Fewer guests miss it'));
+    assert.match(page1,/So far, 1 of 3 missed the new one\./);assert.match(page1,/1 of 3 missed the new question\. With the old one it was 11 of 12\./);assert(!page1.includes('Fewer guests miss the new question'));
     await x.guests(0,9);page1=await x.view();
-    assert.match(page1,/With the new question it's 1 of 12\./);assert.match(page1,/Fewer guests miss it with the new question/);
+    assert.match(page1,/So far, 1 of 12 missed the new one\./);assert.match(page1,/Fewer guests miss the new question/);
     // It got better, so the next quiz has nothing to ask again, although 12 of 24 is what the whole history says.
     await x.make();assert.deepEqual(x.asked.at(-1)!.again,[]);assert.equal((await x.store.currentQuiz(house)).generation!.strategy,'by risk');
   } finally {await x.store.close();}
@@ -81,7 +81,7 @@ test('a rule guests still miss after the new question is said to be unclear on t
   const x=await setup();
   try {
     await x.guests(10,10);await x.make();await x.guests(9,10,1);
-    assert.match(await x.view(),/Guests miss this rule however we ask/);
+    assert.match(await x.view(),/Guests miss this however we ask/);
     x.write=()=>written().map(q=>q.rule===parking.ruleId?{...q,question:'A third side of parking?'}:q);await x.make();
     const [item]=x.asked.at(-1)!.again;assert.equal(item.shared_wrong_answer?.text,wrongTexts[1]);assert.equal(item.earlier_questions.length,2);
     const {shown,didntKnow}=(await x.store.currentQuiz(house)).generation!.learned![0];assert.deepEqual([didntKnow,shown],[9,10]);
@@ -91,8 +91,8 @@ test('a rule guests still miss after the new question is said to be unclear on t
 test('below the limits nothing is learned and the writer gets the same request as ever',async()=>{
   const x=await setup();
   try {
-    await x.guests(6,9);assert.match(await x.view(),/Too few guests to learn from: 9 so far under today's rules, 10 are needed/);
-    await x.guests(0,3);assert.match(await x.view(),/No rule is missed by 70% of the guests or more/);
+    await x.guests(6,9);assert(!(await x.view('/manager/quizzes')).includes('what most guests missed'));
+    await x.guests(0,3);assert(!(await x.view('/manager/quizzes')).includes('what most guests missed'));
     await x.make();assert.deepEqual(x.asked.map(a=>a.again),[[]]);assert.deepEqual((await x.store.currentQuiz(house)).generation!.learned,[]);
     assert.equal(writerTask('page',10,[],[],[],[]),writerTask('page',10));
     const again=[{rule:'parking',sentences:['Book a spot.'],guests_asked:12,guests_who_missed_it:11,shared_wrong_answer:{text:'It is free',picked_by:11},earlier_questions:['Where?']}];
@@ -129,7 +129,7 @@ test('a rule that cannot be asked again gets one more try, and then the manager 
     const result=await x.make();assert.equal(result.status,'active');
     assert.equal(x.asked.length,2);assert.equal(x.asked[1].again[0].rule,parking.ruleId+'-again-2');
     assert(!(await x.store.currentQuiz(house)).questions.some(q=>q.prompt===x.refuse));
-    assert.match(await x.view(),/Parking couldn't be asked from another side this time/);
+    assert.match(await x.view(),/There's no new question about parking this time/);
     // The old question once more is still a fair question, but nothing new.
     x.write=written;await x.make();const quiz=await x.store.currentQuiz(house);
     assert(quiz.questions.some(q=>q.prompt===parking.prompt));assert.equal(quiz.generation!.learned![0].asked,false);
@@ -151,7 +151,7 @@ test('answers under an older rules page teach nothing',async()=>{
   const x=await setup();
   try {
     await x.guests(12,12);x.setPage(readRules(house)+'\nThe lobby has a new sofa.');x.later(config.rulesMemorySeconds);
-    assert.match(await x.view(),/Too few guests to learn from: 0 so far/);
+    const page=await x.view('/manager/quizzes');assert.match(page,/The house rules have changed since these questions were written/);assert(!page.includes('what most guests missed'));
     await x.make();assert.deepEqual(x.asked[0].again,[]);
   } finally {await x.store.close();}
 });

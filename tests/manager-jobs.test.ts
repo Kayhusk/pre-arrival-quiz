@@ -35,7 +35,7 @@ test('manager starts a job, leaves, returns and chooses the held draft by run id
     const response=await post(start,a);
     assert.equal(response.status,303);
     const read=async()=>await (await fetch(base+response.headers.get('location'))).text();
-    assert.match(await read(),/Checking the questions/);
+    const running=await read();assert.match(running,/<li class="past">Writing the questions<\/li><li aria-current="step">Checking the questions<\/li>/);assert(!running.includes('Write new questions'));
     status='pending';assert.match(await read(),/Use them anyway/);
     assert.equal((await post(use,b)).status,303);
     assert.match(await read(),/The new questions are ready/);

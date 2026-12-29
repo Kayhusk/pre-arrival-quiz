@@ -44,12 +44,23 @@ if (fresh) {
   fresh.querySelector('button').addEventListener('click', () => location.reload());
 }
 
-// A manager returning to this tab gets the latest job, unless a removal is being edited.
-const progress=document.querySelector('[data-progress]');
+// While the AI writes, the page follows along by itself.
+const progress = document.querySelector('[data-progress]');
 if (progress) {
-  document.addEventListener('visibilitychange',()=>{
-    if (!document.hidden && !document.querySelector('.remove[open]')) location.reload();
-  });
+  let asking = false;
+  const ask = async () => {
+    if (document.hidden || asking) return;
+    asking = true;
+    try {
+      const answer = await fetch(location.href), next = answer.ok && new DOMParser().parseFromString(await answer.text(), 'text/html').querySelector('[data-progress]');
+      if (next && next.innerHTML !== progress.innerHTML) progress.replaceChildren(...next.childNodes);
+      // The run is over. Whoever is just taking a question out keeps the page until that is done.
+      if (next === null && !document.querySelector('.remove[open]')) { const to = new URL(location.href); to.searchParams.set('made', '1'); to.hash = ''; location.replace(to); }
+    } catch { /* No connection: it asks again. */ }
+    asking = false;
+  };
+  setInterval(ask, 4000);
+  document.addEventListener('visibilitychange', ask);
 }
 document.querySelectorAll('#quiz-making form').forEach(form=>form.addEventListener('submit',()=>{
   form.querySelector('button').disabled=true;
@@ -63,8 +74,9 @@ document.querySelectorAll('[data-copy]').forEach(button => {
   button.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(message.value);
-      button.textContent = status.textContent = status.dataset.copied;
-      setTimeout(() => { button.textContent = label; status.textContent = ''; }, 2500);
+      button.textContent = status.dataset.copied;
+      status.textContent = status.dataset.next ?? status.dataset.copied;
+      setTimeout(() => { button.textContent = label; status.textContent = ''; }, 4000);
     } catch {
       message.closest('details').open = true;
       message.focus();

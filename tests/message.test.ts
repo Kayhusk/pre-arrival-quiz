@@ -18,13 +18,13 @@ import type { GenerationRun } from '../src/generation-store.ts';
 
 const quizzes = [...JSON.parse(readFileSync('fixtures/checked-live.json', 'utf8')) as Quiz[], ...recordedQuizzes()];
 const told = (question: Question, more: Partial<Told> = {}): Told => ({ question, risk: riskOf(question, 'maybe'), arrange: question.beforeArrival, works: false, result: { questionId: question.id, ruleId: question.ruleId, score: 0, missedOptionIds: question.correctOptionIds, wrongOptionIds: [], unsure: true, leftOpen: false }, ...more });
-const write = (missed: Told[], page: string, more: Partial<MessageFacts> = {}) => guestMessage({ hello: 'Hi Ana, this is the front desk.', arriving: 'tomorrow, Wed, Dec 30', past: false, rules: '/rules/x', missed, help: [], blank: false, page, stands: () => true, ...more });
+const write = (missed: Told[], page: string, more: Partial<MessageFacts> = {}) => guestMessage({ hello: 'Hi Ana, this is the front desk.', arriving: 'tomorrow, Wed, Dec 30', past: false, rules: '/rules/x', missed, help: [], tell: false, blank: false, page, stands: () => true, ...more } as MessageFacts);
 const lines = (message: string) => message.split('\n').filter(line => line.startsWith('- '));
 
 test('the message carries everything the guest missed, the costliest first, one line per heading, no sentence twice', () => {
   for (const quiz of quizzes) {
     const message = write(quiz.questions.map(q => told(q)), quiz.rulesText), list = lines(message), headings = quiz.questions.map(q => q.condition);
-    assert.equal(list.length, new Set(headings).size); assert(message.includes('All the house rules: /rules/x'));
+    assert.equal(list.length, new Set(headings).size); assert(message.includes('Here are all the house rules: /rules/x') && message.includes('Does this work for you? Just reply here.'));
     const sentences = list.map(line => line.slice(line.indexOf(': ') + 2)); assert.equal(new Set(sentences).size, sentences.length);
     const risks = list.map(line => Math.max(...quiz.questions.filter(q => line.startsWith(`- ${q.condition}:`)).map(q => riskOf(q, 'maybe')))); assert.deepEqual(risks, risks.toSorted((x, y) => y - x));
   }
@@ -32,20 +32,24 @@ test('the message carries everything the guest missed, the costliest first, one 
   const [harbor] = quizzes, message = write(harbor.questions.map(q => told(q)), harbor.rulesText);
   for (const words of ['A spot must be booked in advance', 'The cleaning fee for smoking is $300.', 'Your door code arrives by SMS']) assert(message.includes(words), words);
   assert.equal(write([told(harbor.questions[0])], harbor.rulesText, { stands: () => false }), '');
+  // Where nothing depends on the answer, nothing is asked.
+  const tell = write([told(harbor.questions[0])], harbor.rulesText, { tell: true }); assert(tell.includes('This is good to know for your stay.') && tell.includes('If you have a question, just reply here.') && !tell.includes('?'));
 });
 
 test('who asked for help is asked what they need; who has read the rule only hears what is still to do', () => {
   const [harbor] = quizzes, parking = harbor.questions.find(q => q.beforeArrival)!;
-  assert(write([], harbor.rulesText, { help: ['Coming by car'] }).includes('Coming by car: you asked for help. What do you need?'));
+  assert(write([], harbor.rulesText, { help: ['parking', 'visitors'] }).endsWith('You asked for help with parking and visitors. What can we do for you? Just reply here.'));
   assert(write([], harbor.rulesText, { help: [''] }).includes('You asked us to write to you.'));
+  // One question in the whole message, also when there is more to read.
+  const both = write([told(parking)], harbor.rulesText, { help: ['visitors'] }); assert(both.includes(`Please also read this before you come.\n- ${parking.condition}:`)); assert.equal(both.split('?').length, 2);
   const works = write([told(parking, { works: true })], harbor.rulesText);
-  assert(works.includes(`Before you arrive tomorrow, Wed, Dec 30:\n\n- ${parking.condition}: you said this works for you.`) && !works.includes('$18'));
+  assert(works.includes(`You arrive tomorrow, Wed, Dec 30.\n\n- ${parking.condition}: you told us this works for you, but it isn't arranged yet.\n\nPlease reply here, so we can arrange it.`) && !works.includes('$18'));
 });
 
 test('a guest who answered nothing gets a short message: read the rules, and what we have to know', () => {
   for (const quiz of quizzes.slice(0, 2)) {
     const settle = quiz.questions.filter(q => q.beforeArrival), message = write(settle.map(q => told(q)), quiz.rulesText, { blank: true });
-    assert(message.startsWith('Hi Ana, this is the front desk. You sent the questions without answers, so please read the house rules before you arrive tomorrow, Wed, Dec 30: /rules/x'));
+    assert(message.startsWith('Hi Ana, this is the front desk. The questions came back without answers, so please read the house rules before you come: /rules/x'));
     for (const q of settle.filter(q => !q.everyone)) assert(message.includes(`- ${q.condition.replace(/^If y/, 'Y')}`));
     assert.equal(message.includes('There is no self check-in'), settle.some(q => q.everyone));
     assert(!/before you/.test(write(settle.map(q => told(q)), quiz.rulesText, { blank: true, past: true })));

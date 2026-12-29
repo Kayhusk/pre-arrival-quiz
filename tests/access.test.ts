@@ -71,7 +71,7 @@ test('hosted deep links use an empty one-field door, then resume by GET, with no
     assert.equal(wrong.headers.get('location'),path+'&access=wrong');
     assert(!wrong.headers.has('set-cookie'));
     const retry = await app.get(wrong.headers.get('location')!);
-    assert.match(await retry.text(),/That access code did not match/);
+    assert.match(await retry.text(),/That isn&#39;t the code for the front desk/);
     const pass = await app.get(path+'&access=wrong',post({code:'  '+sample+'  '}));
     assert.equal(pass.status,303);
     assert.equal(pass.headers.get('location'),path);

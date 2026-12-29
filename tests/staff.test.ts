@@ -31,9 +31,9 @@ test('the desk goes by day: only who has to be contacted stands open, everybody 
     await guest(store, 'Tomorrow None', 1, null); await guest(store, 'Today None', 0, null); await guest(store, 'Later Contact', 6, ['parking']);
     await guest(store, 'Tomorrow Noise', 1, ['noise']); await guest(store, 'Tomorrow Fine', 1, []);
     const page = deskPage('harbor-lofts', await store.desk('harbor-lofts'), at);
-    const order = ['<h2>Today', '<h3>Today None', '<h2>Tomorrow', '<h3>Tomorrow Contact', 'Without the quiz (1)', '<h3>Tomorrow None', 'Good to tell them (1)', '<h3>Tomorrow Noise', 'Nothing to do (1)', '<h3>Tomorrow Fine', '<h3>Later Contact'].map(text => page.indexOf(text, text.startsWith('Without') ? page.indexOf('<h2>Tomorrow') : 0));
+    const order = ['<h2>Today', '<h3>Today None', '<h2>Tomorrow', '<h3>Tomorrow Contact', 'Not answered yet (1)', '<h3>Tomorrow None', 'Good to tell them (1)', '<h3>Tomorrow Noise', 'Nothing to do (1)', '<h3>Tomorrow Fine', '<h3>Later Contact'].map(text => page.indexOf(text, text.startsWith('Not answered') ? page.indexOf('<h2>Tomorrow') : 0));
     assert(order.every(i => i > 0), JSON.stringify(order)); assert.deepEqual(order, order.toSorted((a, b) => a - b));
-    assert(page.includes('1 to contact, 2 without the quiz, 1 later'));
+    assert(page.includes('1 to contact, 2 not answered yet') && page.includes('Arriving later (1)'));
     // What the guest believed, and right below it what the house says. The gym costs nothing and stays in the fold.
     const card = cardOf(page, 'Tomorrow Contact'), open = card.slice(0, card.indexOf('<details>'));
     assert(/Picked “A spot is included in your reservation”<\/p><blockquote class="says">&ldquo;A spot must be booked in advance/.test(open));
@@ -49,10 +49,10 @@ test('no car, no word about parking; a clear yes and "I need help" bring a guest
     await guest(store, 'No car', 1, ['parking'], [], { parking: 'no', pets: 'no', 'check-in': 'no' }); assert.deepEqual(await state('No car'), ['ok', false]);
     await guest(store, 'Car', 1, ['parking'], [], { parking: 'yes' }); assert.deepEqual(await state('Car'), ['contact', true]);
     const van = await guest(store, 'Tall van', 1, [], [], { parking: 'yes' }); assert.deepEqual(await state('Tall van'), ['quiet', false]);
-    assert(deskPage('harbor-lofts', await store.desk('harbor-lofts'), at).includes('Coming by car. Knows the rule, hasn&#39;t said whether it works.'));
+    assert(deskPage('harbor-lofts', await store.desk('harbor-lofts'), at).includes('Coming by car. Knows the rule, but hasn&#39;t said if it works for them.'));
     const attempt = (await store.latest(van.id))!; await store.reply(van.token, attempt.id, 'parking', 'help');
     const page = deskPage('harbor-lofts', await store.desk('harbor-lofts'), at), card = cardOf(page, 'Tall van');
-    assert(card.includes('Asks for help: Coming by car') && card.includes('Knew the rule') && card.includes('Coming by car: you asked for help.') && page.indexOf('<h3>Tall van') < page.indexOf('<h3>Car'));
+    assert(card.includes('Asked for help with parking') && card.includes('Knew the rule') && card.includes('You asked for help with parking.') && page.indexOf('<h3>Tall van') < page.indexOf('<h3>Car'));
   } finally { await store.close(); }
 });
 
@@ -66,7 +66,7 @@ test('asking for help opens a closed line again and beats a button pressed at th
     await store.reply(van.token, attempt.id, 'parking', 'help'); assert.equal((await row()).actions.revision, first.actions.revision);
     await assert.rejects(() => store.mark(van.id, attempt.id, 'not_about', '', 1), /has changed/);
     await store.reply(van.token, attempt.id, 'parking', 'works'); const works = await row();
-    assert(works.state === 'contact' && works.issues[0].works && deskPage('harbor-lofts', [works], at).includes('says it works. Still to be arranged.'), 'saying it works is no booking');
+    assert(works.state === 'contact' && works.issues[0].works && deskPage('harbor-lofts', [works], at).includes('Says it works for them, but it isn&#39;t arranged yet.'), 'saying it works is no booking');
     assert.deepEqual(await store.attempt(van.token, attempt.id), attempt);
     for (const [topic, said] of [['pets', 'help'], ['', 'works'], ['parking', 'yes'], [null, 'help']]) await assert.rejects(() => store.reply(van.token, attempt.id, topic, said), /Use a topic/);
     const draft = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'Draft', arrivalDate: addDays(today, 1) }), open = await store.start(draft.token);
@@ -81,7 +81,7 @@ test('nobody jumps away: a marked guest stays in place with the message, and the
   try {
     const arrival = await guest(store, 'Marked Guest', 1, ['parking', 'animals', 'gym']); await guest(store, 'Second', 1, ['parking']);
     const row = async () => (await store.desk('harbor-lofts')).find(r => r.arrival.id === arrival.id)!, render = async (did = '') => deskPage('harbor-lofts', await store.desk('harbor-lofts'), at, new Date(), { guest: did && arrival.id, did });
-    for (const [action, words, revision] of [['sent', 'Marked as sent.', 0], ['arranged', 'Marked as arranged.', 1], ['undo', 'Undone.', 2], ['not_about', 'Marked as doesn&#39;t apply.', 3]] as const) {
+    for (const [action, words, revision] of [['sent', 'Marked as sent.', 0], ['arranged', 'Marked as arranged.', 1], ['undo', 'Undone.', 2], ['not_about', 'Marked as not about this guest.', 3]] as const) {
       await store.mark(arrival.id, (await row()).attempt!.id, action, '', revision);
       // The same press again on a bad connection finds it done.
       await store.mark(arrival.id, (await row()).attempt!.id, action, '', revision); assert.equal((await row()).actions.revision, revision + 1);
@@ -98,7 +98,7 @@ test('marks on a sample guest count on the day they were made', async () => {
     const arrival = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'Sample', arrivalDate: '2026-12-30' }), attempt = await store.start(arrival.token);
     await store.submit(arrival.token, attempt.id, 0, true); await store.db.query('UPDATE arrivals SET is_demo=true WHERE id=$1', [arrival.id]);
     await store.db.query(`INSERT INTO desk_actions(arrival_id,context,settled_at,outcome,revision) VALUES ($1,$2,'2026-12-29T17:00:00Z','arranged',1)`, [arrival.id, attempt.id]);
-    const row = async () => (await store.desk('harbor-lofts'))[0]; assert((await row()).actions.settledAt && deskPage('harbor-lofts', [await row()], at, now).includes('Sample guest'));
+    const row = async () => (await store.desk('harbor-lofts'))[0]; assert((await row()).actions.settledAt && deskPage('harbor-lofts', [await row()], at, now).includes('<small>Sample</small>'));
     now = new Date('2026-12-30T17:00:00Z'); assert.equal((await row()).actions.settledAt, null); assert.equal((await row()).actions.revision, 1);
   } finally { await store.close(); }
 });
@@ -110,11 +110,11 @@ test('one changed word elsewhere on the rules page takes nothing from the desk',
     const before = await store.desk('harbor-lofts');
     store.source = id => readRules(id).replace('never in the chute.', 'and never in the chute.');
     const after = await store.desk('harbor-lofts'), page = deskPage('harbor-lofts', after, at);
-    assert.equal(after[0].message, before[0].message); assert(page.includes('1 to contact, 1 without the quiz') && page.includes('Copy message'));
-    assert.equal(page.split('The house rules have changed.').length - 1, 1); assert(page.includes('Everything these guests were told is still true.') && !page.includes('No longer on the rules page'));
+    assert.equal(after[0].message, before[0].message); assert(page.includes('1 to contact, 1 not answered yet') && page.includes('Copy message'));
+    assert.equal(page.split('The house rules have changed.').length - 1, 1); assert(page.includes('What these guests were told still applies.') && !page.includes('no longer in the house rules'));
     // The quiz is paused for whoever hasn't started, so the desk offers the rules and not a link that leads nowhere.
-    assert(page.includes('New guests get the house rules instead of the quiz') && page.includes('Copy house rules') && !page.includes('Copy quiz link'));
-    assert(after.find(r => r.arrival.guestName === 'Two')!.message.endsWith('/rules/harbor-lofts'));
+    assert(page.includes('New guests get the house rules until there are new questions.'));
+    const two = after.find(r => r.arrival.guestName === 'Two')!.message; assert(two.includes('/rules/harbor-lofts\n') && !two.includes('/guest/'));
   } finally { await store.close(); }
 });
 
@@ -126,12 +126,12 @@ test('a changed sentence is marked with what the guest was told, and never goes 
     const rows = await store.desk('harbor-lofts'), row = (name: string) => rows.find(r => r.arrival.guestName === name)!, page = deskPage('harbor-lofts', rows, at);
     // One of two sentences still stands: it goes into the message, the other doesn't.
     assert(row('Van').message.includes('A spot must be booked in advance') && !row('Van').message.includes('2.0 m'));
-    assert(cardOf(page, 'Van').includes('No longer on the rules page:') && cardOf(page, 'Van').includes('Vehicles taller than 2.0 m') && cardOf(page, 'Van').includes('leaves out what has changed'));
+    assert(cardOf(page, 'Van').includes('it&#39;s no longer in the house rules:') && cardOf(page, 'Van').includes('Vehicles taller than 2.0 m') && cardOf(page, 'Van').includes('leaves out what has changed'));
     // Nothing left: no message, but the buttons and a next step.
     assert.equal(row('Early').message, ''); const early = cardOf(page, 'Early');
     assert(!early.includes('data-copy') && early.includes('value="sent"') && early.includes('value="arranged"') && early.includes('write to the guest yourself'));
     // Somebody who answered right was told the old sentence too.
-    assert.equal(row('Knew it').state, 'contact'); assert(cardOf(page, 'Knew it').includes('Was told something that has changed') && cardOf(page, 'Knew it').includes('Knew the rule'));
+    assert.equal(row('Knew it').state, 'contact'); assert(cardOf(page, 'Knew it').includes('A rule we told them about has changed') && cardOf(page, 'Knew it').includes('Knew the rule'));
   } finally { await store.close(); }
 });
 
@@ -146,12 +146,12 @@ test('a rules page that cannot be read keeps the desk, says since when, and is n
     now = new Date('2026-12-29T14:05:00Z'); await store.desk('harbor-lofts'); now = new Date('2026-12-29T15:00:00Z');
     const rows = await store.desk('harbor-lofts'), page = deskPage('harbor-lofts', rows, 'http://127.0.0.1:8813', now);
     assert.equal(rows[0].message, before[0].message); assert(page.includes('1 to contact') && page.includes('Copy message'));
-    assert(page.includes('read since Tue, Dec 29, 9:05 AM. Everything here stands as on the page from Tue, Dec 29, 9:00 AM.')); assert(!page.includes('has changed'));
+    assert(page.includes('load the house rules since Tue, Dec 29, 9:05 AM. Until we can, this page uses the ones from Tue, Dec 29, 9:00 AM.')); assert(!/rules have changed|told them about has changed/.test(page));
     const guest = resultPage(arrival, (await store.attempt(arrival.token, attempt.id)), rows[0].quiz!, { rulesText: (await store.rules('harbor-lofts')).text }, false, now);
-    assert(!guest.includes('has changed') && guest.includes('Before you arrive'));
+    assert(!/ha(s|ve) changed/.test(guest) && guest.includes('Before you arrive'));
     // The questions still fit the page we last read, so a new guest can start.
     const next = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'New', arrivalDate: '2026-12-30' }); assert(await store.start(next.token));
-    store.source = readRules; assert(!deskPage('harbor-lofts', await store.desk('harbor-lofts'), 'http://127.0.0.1:8813', now).includes('be read since'));
+    store.source = readRules; assert(!deskPage('harbor-lofts', await store.desk('harbor-lofts'), 'http://127.0.0.1:8813', now).includes('load the house rules since'));
   } finally { await store.close(); }
 });
 
@@ -169,8 +169,8 @@ test('half past midnight in the house: yesterday stays on the page, open guests 
     now = new Date('2026-12-30T05:30:00Z'); const page = await render();
     const at = ['<h2>Today', '>Due Today<', '<h2>Yesterday', '>Late Van<', '>Late No Quiz<'].map(text => page.indexOf(text));
     assert(at.every(i => i > 0)); assert.deepEqual(at, at.toSorted((a, b) => a - b));
-    assert(page.includes('1 to contact, 1 still open from yesterday') && !page.includes('Arrived in the last'));
-    assert((await store.desk('harbor-lofts')).find(r => r.arrival.guestName === 'Late Van')!.message.includes('A few things that are different here:'));
+    assert(page.includes('1 to contact, 1 left from yesterday') && !page.includes('Arrived in the last'));
+    assert((await store.desk('harbor-lofts')).find(r => r.arrival.guestName === 'Late Van')!.message.includes("We'd like to sort this out with you."));
     now = new Date('2027-01-02T17:00:00Z'); const later = await render();
     assert(later.includes('<details class="later"><summary>Arrived in the last 7 days (3)</summary>') && later.includes('>Late Van<'));
     now = new Date('2027-01-20T17:00:00Z'); assert(!(await render()).includes('Late Van'));
@@ -184,8 +184,7 @@ test('equal numbers on the manager page: the wrong belief comes before the gap',
     const report = await store.manager('harbor-lofts');
     assert.deepEqual(report.rules.slice(0, 2).map(r => [r.didntKnow, r.wrong]), [[1, 1], [1, 0]]);
     const page = managerPage('harbor-lofts', report);
-    assert(page.includes('1 guest so far, too few to go by. Wait for 10 before you rewrite a rule.'));
-    assert(page.includes('Counted: every arrival on'));
+    assert(page.includes('1 of 1 guest answered the questions') && page.includes('Wait until 10 guests have answered before you change a house rule.'));
   } finally { await store.close(); }
 });
 

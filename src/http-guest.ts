@@ -47,7 +47,7 @@ export async function guestRoutes(req: IncomingMessage, res: ServerResponse, url
     try {
       const rules = await store.rules(arrival.buildingId);
       html(res, start(arrival, attempt ? await store.quiz(attempt.quizId) : await store.availableQuiz(arrival.buildingId, rules), attempt, store.now(), rules.text));
-    } catch (error) { if (!notNow(error)) throw error; html(res, waitingPage(arrival, (error as AppError).code, store.now())); }
+    } catch (error) { if (!notNow(error)) throw error; html(res, waitingPage(arrival, store.now())); }
     return true;
   }
   match = /^\/guest\/([^/]+)\/attempts\/([^/]+)(?:\/(stay|answer|check|submit|reply))?$/.exec(path);

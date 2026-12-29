@@ -18,7 +18,6 @@ export function clock(timeZone: string, now: Date) {
     day: (day: string) => day === today ? t('desk.day.today') : day === tomorrow ? t('desk.day.tomorrow') : day === yesterday ? t('desk.day.yesterday') : short(day),
     time: (value: string) => new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(value)),
     full: (value: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(value)),
-    zone: new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(now).find(p => p.type === 'timeZoneName')!.value,
   };
 }
 
@@ -26,8 +25,8 @@ export function staffPage(buildingId: string, page: 'desk' | 'manager' | 'quizze
   const link = (href: string, label: string, here = false) => here ? `<span aria-current="page">${h(label)}</span>` : `<a href="${h(href)}">${h(label)}</a>`;
   const front=page==='desk'||page==='booking', id=encodeURIComponent(buildingId);
   const pages=link('/',t('nav.home'))+(front?
-    link('/desk?building='+id,t('nav.desk'),page==='desk')+link('/buildings/'+id,t('nav.book'),page==='booking'):
-    link('/manager?building='+id,t('nav.manager'),page==='manager')+link('/manager/quizzes?building='+id,t('nav.ai'),page==='quizzes'));
+    link('/desk?building='+id,t('nav.arrivals'),page==='desk')+link('/buildings/'+id,t('nav.book'),page==='booking'):
+    link('/manager?building='+id,t('nav.missed'),page==='manager')+link('/manager/quizzes?building='+id,t('nav.ai'),page==='quizzes'));
   const buildings=config.buildings.map(b=>{
     const key=encodeURIComponent(b.id);
     return link(page==='booking'?'/buildings/'+key:'/'+(page==='quizzes'?'manager/quizzes':page)+'?building='+key,b.name,b.id===buildingId);

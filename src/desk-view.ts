@@ -1,7 +1,7 @@
 import { config, getBuilding } from './config.ts';
-import { t } from './text.ts';
+import { listed, t } from './text.ts';
 import { h } from './view-common.ts';
-import { subjectImage, subjectName } from './subjects.ts';
+import { subjectImage, subjectName, topicInSentence } from './subjects.ts';
 import { dayInZone, readAt } from './dates.ts';
 import { clock, hidden, rule, staffPage, unique } from './staff-common.ts';
 import { requestId } from './idempotency.ts';
@@ -57,7 +57,7 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string,
   const line = (row: DeskRow, kind: string, state: string, does = '', cases = '', extra = '') => `<li class="arrival ${kind}" id="arrival-${h(row.arrival.id)}">${did(row)}<div class="who"><h3>${h(row.arrival.guestName)}${row.arrival.isDemo ? ` <small>${h(t('desk.sample'))}</small>` : ''}</h3><p>${state}</p></div>${does ? `<div class="do">${does}</div>` : ''}${cases ? `<ul class="cases">${cases}</ul>` : ''}${extra ? `<div class="extra">${extra}</div>` : ''}</li>`;
 
   const why = (row: DeskRow) => {
-    const topics = row.help.filter(Boolean).map(id => row.attempt!.stay![id].says).join(', '), reasons = contacts(row).map(i => i.place.place === 'contact' ? i.place.reason : '');
+    const topics = listed(row.help.filter(Boolean).map(topicInSentence)), reasons = contacts(row).map(i => i.place.place === 'contact' ? i.place.reason : '');
     if (row.help.length) return topics ? t('desk.why.help', { topics }) : t('desk.why.help.any');
     return row.blank ? t('desk.why.blank') : t(reasons.includes('changed') ? 'desk.why.changed' : reasons.includes('arrange') ? 'desk.why.arrange' : 'desk.why.costly');
   };
@@ -71,8 +71,7 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string,
         row.blank ? '' : topicCards(contacts(row)), message(row) + (row.blank ? '' : fold(rest)));
     }
     if (row.state === 'none') {
-      const rulesOnly = row.arrival.arrivalDate <= when.today || (row.quizPaused && !row.attempt);
-      return line(row, 'line', h(sent ? t('desk.sentby.none', { time: time(sent) }) : t(row.attempt ? 'desk.started' : 'desk.state.none')), copy(row, t(rulesOnly ? 'desk.copy.rules' : 'desk.copy.link')) + form(row, sent ? undo : button(row, 'sent', t('desk.sent'))), '', message(row));
+      return line(row, 'line', h(sent ? t('desk.sentby.none', { time: time(sent) }) : t(row.attempt ? 'desk.started' : 'desk.state.none')), copy(row, t('desk.copy')) + form(row, sent ? undo : button(row, 'sent', t('desk.sent'))), '', message(row));
     }
     if (row.state === 'tell') return line(row, 'line', '', copy(row, t('desk.copy')), topicCards(row.issues.filter(i => i.place.place === 'tell')), message(row));
     return line(row, 'line', h(row.state === 'quiet' ? t('desk.quiet', { says: row.stay.join(', ') }) : ''));
@@ -89,8 +88,8 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string,
   const pastDates = unique(recent.filter(isPast).map(r => r.arrival.arrivalDate)).sort().reverse(), earlier = pastDates.filter(d => d !== when.yesterday), gone = recent.filter(r => earlier.includes(r.arrival.arrivalDate));
   const near = rows.filter(r => r.arrival.arrivalDate <= when.soon), far = rows.filter(r => r.arrival.arrivalDate > when.soon);
   const isContact = (r: DeskRow) => r.state === 'contact' && !closed(r), needs = (r: DeskRow) => (isContact(r) || r.state === 'none') && !r.actions.messageSentAt;
-  const count = { a: near.filter(r => isContact(r) && needs(r)).length, w: near.filter(r => isContact(r) && !needs(r)).length, y: recent.filter(r => r.arrival.arrivalDate === when.yesterday && isContact(r)).length, n: near.filter(r => r.state === 'none' && needs(r)).length, l: far.filter(needs).length };
-  const summary = [count.a && t('desk.sum.contact', count), count.w && t('desk.sum.waiting', count), count.y && t('desk.sum.past', count), count.n && t('desk.sum.none', count), count.l && t('desk.sum.later', count)].filter(Boolean).join(', ') || t('desk.sum.clear');
+  const count = { a: near.filter(r => isContact(r) && needs(r)).length, w: near.filter(r => isContact(r) && !needs(r)).length, y: recent.filter(r => r.arrival.arrivalDate === when.yesterday && isContact(r)).length, n: near.filter(r => r.state === 'none' && needs(r)).length };
+  const summary = [count.a && t('desk.sum.contact', count), count.w && t('desk.sum.waiting', count), count.y && t('desk.sum.past', count), count.n && t('desk.sum.none', count)].filter(Boolean).join(', ') || t('desk.sum.clear');
 
   const told = recent.filter(r => r.issues.some(i => i.gone.length)).length, unread = recent.find(r => r.rules.unreadSince)?.rules, changed = recent.some(r => r.rules.changed), paused = recent.some(r => r.quizPaused && r.quiz), none = recent.some(r => r.quizPaused && !r.quiz);
   const notices = [
@@ -99,5 +98,5 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string,
     none && t('desk.noquiz'),
   ].filter(Boolean).map((text, i, all) => `<p class="notice">${h(text)}${i === all.length - 1 ? ` <a href="/rules/${h(b.id)}?from=desk">${h(t('desk.rules'))}</a>` : ''}</p>`).join('');
   return staffPage(b.id, 'desk', t('desk.title', { building: b.name }), rows.length || count.y ? summary : t('desk.empty'),
-    `${notices}${rows.length && !soon.length ? `<p class="calm">${h(t('desk.soon.none', { d: config.soonDays }))}</p>` : ''}${soon.filter(d => d === when.today).map(day).join('')}${pastDates.includes(when.yesterday) ? day(when.yesterday) : ''}${soon.filter(d => d > when.today).map(day).join('')}${later.length ? `<details class="later"${holds(far)}><summary>${h(t('desk.later', { l: far.length }))}</summary>${later.map(day).join('')}</details>` : ''}${earlier.length ? `<details class="later"${holds(gone)}><summary>${h(t('desk.earlier', { d: config.pastDays, n: gone.length }))}</summary>${earlier.map(day).join('')}</details>` : ''}<p id="copy-status" role="status" data-copied="${h(t('desk.copied'))}" data-failed="${h(t('desk.copy.failed'))}"></p><p class="quiet small">${h(t('desk.zone', { building: b.name, zone: when.zone }))}</p>`);
+    `${notices}${rows.length && !soon.length ? `<p class="calm">${h(t('desk.soon.none', { d: config.soonDays }))}</p>` : ''}${soon.filter(d => d === when.today).map(day).join('')}${pastDates.includes(when.yesterday) ? day(when.yesterday) : ''}${soon.filter(d => d > when.today).map(day).join('')}${later.length ? `<details class="later"${holds(far)}><summary>${h(t('desk.later', { l: far.length }))}</summary>${later.map(day).join('')}</details>` : ''}${earlier.length ? `<details class="later"${holds(gone)}><summary>${h(t('desk.earlier', { d: config.pastDays, n: gone.length }))}</summary>${earlier.map(day).join('')}</details>` : ''}<p id="copy-status" role="status" data-copied="${h(t('desk.copied'))}" data-next="${h(t('desk.copy.next'))}" data-failed="${h(t('desk.copy.failed'))}"></p>`);
 }

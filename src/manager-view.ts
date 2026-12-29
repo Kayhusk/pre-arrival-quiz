@@ -37,8 +37,8 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
   };
   const row = (r: Row) => {
     const before = r.before ? `<p class="quiet small prior">${h(t('mgr.before', { n: r.before.didntKnow, s: r.before.shown }))}</p>` : '';
-    const again = r.again ? `<p class="quiet small prior">${h(t('learn.compare', { b: r.again.before.didntKnow, bs: r.again.before.shown, n: r.again.since.didntKnow, s: r.again.since.shown }))}</p>` : '';
-    const flag = r.again && enough(r.again.since) ? t(oftenMissed(r.again.since) ? 'learn.still' : 'learn.better') : !r.few && r.didntKnow / r.shown >= config.flagShare ? t('mgr.flag') : '';
+    const again = r.again ? `<p class="quiet small prior">${h(t('mgr.again', { b: r.again.before.didntKnow, bs: r.again.before.shown, n: r.again.since.didntKnow, s: r.again.since.shown }))}</p>` : '';
+    const flag = r.again && enough(r.again.since) ? t(oftenMissed(r.again.since) ? 'mgr.again.still' : 'mgr.again.better') : !r.few && r.didntKnow / r.shown >= config.flagShare ? t('mgr.flag') : '';
     // Said once above the list if nobody can go by any number yet, and at the rule only if it is this one.
     const small = r.few && !few && !(r.again && enough(r.again.since)) ? `<p class="tag">${h(t('mgr.small'))}</p>` : '';
     const says = (quotes: string[]) => wholeRules(current?.rulesText ?? '', quotes).map(rule).join('');
@@ -48,7 +48,7 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
     const rounded=Math.round(100*r.didntKnow/r.shown);
     const percent=rounded===0&&r.didntKnow?'<1%':rounded===100&&r.didntKnow<r.shown?'>99%':rounded+'%';
     const figures = r.didntKnow
-      ? `<p class="count"><strong>${h(percent)}</strong> <span class="each">${h(t('mgr.each',{n:r.didntKnow,s:r.shown}))}</span></p>${bar(r)}${small}<ul class="split">${split(r)}</ul>`
+      ? `<p class="count"><strong>${h(percent)}</strong> <span class="each">${h(t(r.shown===1?'mgr.each.one':'mgr.each',{n:r.didntKnow,s:r.shown}))}</span></p>${bar(r)}${small}<ul class="split">${split(r)}</ul>`
       : `<p>${h(r.shown === 1 ? t('mgr.known.one') : t('mgr.known.count', { s: r.shown }))}</p>`;
     return `<li>${subjectImage(r, 48)}
       <h2 class="prompt">${h(r.prompt)}</h2>
@@ -57,28 +57,24 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
       ${choices(r)}
     </li>`;
   };
-  const guests = t(report.firstAttempts===1?'mgr.person':'mgr.people',{n:report.firstAttempts});
-  const advice = few ? `<p class="notice">${h(t('mgr.few', { g: guests, n: config.smallSampleSize }))}</p>`
-    : `<section class="todo"><h2>${h(t('mgr.todo'))}</h2><ol><li>${h(t('mgr.todo.1'))}</li><li>${h(t('mgr.todo.2'))}</li><li>${h(t('mgr.todo.3'))}</li></ol></section>`;
+  const advice = few ? `<p class="notice">${h(t('mgr.few', { n: config.smallSampleSize }))}</p>` : '';
   /** What the quiz in use asks again because guests got it wrong, and how it is going since. */
   const learned = report.rulesAvailable && current?.rulesHash === report.rulesHash ? current.generation?.learned ?? [] : [];
   const learnedLines = learned.map(l => {
     const since = report.rules.find(r => r.ruleId === l.ruleId)?.again?.since, about = l.subject[0].toLowerCase() + l.subject.slice(1);
-    const before = [t(l.asked ? 'learn.before' : 'learn.missed', { n: l.didntKnow, s: l.shown }), l.wrongPick && t('learn.pick', { option: l.wrongPick })].filter(Boolean).join(' ');
-    return `<p>${h(t(l.asked ? 'learn.asked' : 'learn.notasked', { about, subject: l.subject }))} ${h(before)}${l.asked ? ` <strong>${h(since?.shown ? t('learn.since', { n: since.didntKnow, s: since.shown }) : t('learn.since.none'))}</strong>` : ''}</p>`;
+    const before = [t(l.asked ? 'questions.again.before' : 'questions.again.missed', { n: l.didntKnow, s: l.shown }), l.wrongPick && t('questions.pick', { option: l.wrongPick })].filter(Boolean).join(' ');
+    return `<p>${h(t(l.asked ? 'questions.again.yes' : 'questions.again.no', { about }))} ${h(before)}${l.asked ? ` <strong>${h(since?.shown ? t('questions.again.since', { n: since.didntKnow, s: since.shown }) : t('questions.again.since.none'))}</strong>` : ''}</p>`;
   }).join('');
-  const learnedPart = learnedLines && `<section class="todo"><h2>${h(t('learn.title'))}</h2>${learnedLines}</section>`;
-  const from = report.firstDay ? when.date(report.firstDay) : '', to = report.lastDay ? when.date(report.lastDay) : '';
+  const learnedPart = learnedLines && `<section class="todo"><h2>${h(t('questions.again'))}</h2>${learnedLines}</section>`;
   const taken = report.firstAttempts + report.earlierAttempts;
   const summary = !report.rulesAvailable ? t('mgr.unavailable') : !taken ? t('mgr.empty')
-    : !report.firstAttempts ? t('mgr.changed') : t('mgr.taken', { t: taken, a: report.totalArrivals });
-  const scope = report.earlierAttempts ? t('mgr.current.count', { n: report.firstAttempts }) : t('mgr.current');
+    : !report.firstAttempts ? t('mgr.changed') : t(report.totalArrivals === 1 ? 'mgr.taken.one' : 'mgr.taken', { t: taken, a: report.totalArrivals });
   return staffPage(b.id, 'manager', t('mgr.title', { building: b.name }), summary,
     `${report.demoCount?`<p class="quiet hint">${h(t(report.demoCount===1?'mgr.sample':'mgr.samples',{n:report.demoCount}))}</p>`:''}
-    ${report.earlierAttempts && report.firstAttempts?`<p class="hint">${h(scope)}</p>`:''}
-    ${report.firstAttempts && few?advice:''}
-    ${rules.length ? `<section class="missed"><div class="heads"><span>${h(t('mgr.head.rule'))}</span><span>${h(t('mgr.head.count'))}</span></div><ul>${rules.map(row).join('')}</ul></section>` : ''}
+    ${report.earlierAttempts && report.firstAttempts?`<p class="hint">${h(t('mgr.current.count',{n:report.firstAttempts}))}</p>`:''}
+    ${report.firstAttempts?advice:''}
+    <p class="hint"><a href="/manager/quizzes?building=${encodeURIComponent(b.id)}">${h(t('mgr.write'))}</a></p>
+    ${rules.length ? `<section class="missed"><ul>${rules.map(row).join('')}</ul></section>` : ''}
     ${known.length ? `<section class="missed"><h2 class="heads">${h(t('mgr.known', { x: known.length }))}</h2><ul>${known.map(row).join('')}</ul></section>` : ''}
-    ${report.firstAttempts && !few?advice:''}${learnedPart}
-    ${report.totalArrivals && report.rulesAvailable && !report.earlierAttempts ? `<p class="quiet hint">${h(from === to ? t('mgr.counted.one', { from }) : t('mgr.counted', { from, to }))}</p>` : ''}`);
+    ${learnedPart}`);
 }

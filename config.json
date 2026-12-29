@@ -169,7 +169,7 @@
         "\\b(?:campers?)\\b"
       ],
       "stay": {
-        "ask": "Are you, or is a visitor of yours, coming by car?",
+        "ask": "Are you or your visitors coming by car?",
         "says": "Coming by car",
         "more": {
           "one": "One car",
@@ -202,7 +202,7 @@
         "\\b(?:arrival)\\b"
       ],
       "stay": {
-        "ask": "Will you arrive before check-in opens, or late in the evening?",
+        "ask": "Will you arrive outside check-in hours?",
         "says": "Arriving early or late",
         "onlyAdds": true
       }
@@ -227,7 +227,7 @@
         "\\b(?:occupancy)\\b"
       ],
       "stay": {
-        "ask": "Do you expect visitors?",
+        "ask": "Are you expecting visitors?",
         "says": "Expecting visitors"
       }
     },

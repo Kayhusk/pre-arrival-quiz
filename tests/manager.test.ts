@@ -40,7 +40,7 @@ test('only current rules rank, even before a new quiz exists, and earlier misses
     const empty = await store.manager(building);
     assert.equal(empty.firstAttempts, 0);
     assert.deepEqual(empty.rules, []);
-    assert.match(managerPage(building, empty), /No guest has answered under the new rules yet/);
+    assert.match(managerPage(building, empty), /The house rules have changed, and nobody has answered since/);
     await changeQuiz(store, quiz => { quiz.rulesText = rules; quiz.rulesHash = sourceHash(rules); });
     await guest(store, {deposit: ['a']});
     const report = await store.manager(building);
@@ -51,12 +51,12 @@ test('only current rules rank, even before a new quiz exists, and earlier misses
     assert.deepEqual([pool.didntKnow, pool.shown], [0,1]);
     assert.deepEqual(pool.before, {didntKnow: 2, shown: 2});
     const page = managerPage(building, report);
-    assert.match(page, /Before the rules changed, 2 of 2/);
+    assert.match(page, /Before the house rules changed, 2 of 2/);
     assert.match(page, /Everyone got these right[\s\S]+open until 10:00 PM/);
     rules = '';
     const unavailable = await store.manager(building);
     assert.deepEqual(unavailable.rules, []);
-    assert.match(managerPage(building, unavailable), /can’t check the current rules/);
+    assert.match(managerPage(building, unavailable), /can&#39;t load the house rules right now/);
   } finally { await store.close(); }
 });
 
@@ -115,9 +115,10 @@ test('manager API counts identical questions across quiz IDs but keeps different
     assert.match(page, /No &lt;deposit&gt;/);
     assert(!page.includes('<deposit>'));
     assert.match(page, /1 of 3/);
-    assert.match(page, /%<\/strong>.*missed it \(\d+ of 5 asked\)/);
-    assert.match(page,/Few asked/);
-    assert(page.indexOf('class="missed"')<page.indexOf('before you rewrite a rule'));
+    assert.match(page, /%<\/strong>.*missed it \(\d+ of 5 guests\)/);
+    // While there are few guests in all, that is said once above the list, and not at every rule.
+    const few=page.indexOf('Wait until 10 guests have answered before you change a house rule.');
+    assert(few>0&&few<page.indexOf('class="missed"')&&!page.includes('Few guests so far'));
     assert(page.includes('/manager/quizzes?building=')&&!page.includes('id="quiz-making"')&&!page.includes('href="/desk'));
   } finally { server.closeAllConnections(); server.close(); await store.close(); }
 });

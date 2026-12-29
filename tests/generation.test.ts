@@ -119,7 +119,7 @@ test('unreachable source makes no AI call; guests keep checked text and staff se
     assert((await x.store.start(arrival.token)).quizId.includes('recorded'));
     assert((await x.store.desk('harbor-lofts'))[0].rules.unreadSince);
     const page=generationPanel('harbor-lofts',true,await x.store.currentQuiz('harbor-lofts'),await x.jobs.latest('harbor-lofts'));
-    assert(page.includes('No AI call was made'));
+    assert(page.includes('We couldn&#39;t load the house rules, so no questions were written.'));
   } finally {await x.store.close();}
 });
 
@@ -288,13 +288,13 @@ test('manager form and API use the same checked generation path; raw rules stay 
   const x=await setup(),server=createServer(handler(x.store,'http://127.0.0.1:0'));
   server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');const base=`http://127.0.0.1:${address.port}`;
   try {
-    const raw=await fetch(base+config.buildings[0].rulesUrl);assert(raw.headers.get('content-type')!.startsWith('text/markdown'));assert.equal(await raw.text(),readRules('harbor-lofts'));
+    const raw=await fetch(base+new URL(config.buildings[0].rulesUrl).pathname);assert(raw.headers.get('content-type')!.startsWith('text/markdown'));assert.equal(await raw.text(),readRules('harbor-lofts'));
     const readable=await fetch(base+'/rules/harbor-lofts');assert(readable.headers.get('content-type')!.startsWith('text/html'));
-    const manager=await (await fetch(base+'/manager?building=harbor-lofts')).text();assert(manager.includes('Make a new quiz'));assert(!manager.includes("can't make new ones"));
+    const manager=await (await fetch(base+'/manager/quizzes?building=harbor-lofts')).text();assert(manager.includes('Write new questions</button>'));assert(!manager.includes('The AI isn&#39;t connected here'));
     const result=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(result.status,201);const posted=await result.text();assert.equal(JSON.parse(posted).status,'active');
     const latest=await fetch(base+'/api/buildings/harbor-lofts/quizzes');const listed=await latest.text();assert.equal(JSON.parse(listed).run.status,'active');
     for(const receipt of [posted,listed]) for(const secret of ['correctOptionIds','"checked"','"candidate"','"right":true']) assert(!receipt.includes(secret),secret);
-    const page=await (await fetch(base+'/manager?building=harbor-lofts')).text();assert(page.includes('The AI wrote 8 questions, 8 passed the check, 8 are in the quiz.'));assert(!page.includes('Your new quiz is ready.'));
+    const page=await (await fetch(base+'/manager/quizzes?building=harbor-lofts')).text();assert(page.includes('The AI wrote 8 questions, 8 passed the check, and 8 are in use.'));assert(!page.includes('The new questions are ready.'));
     x.clients.ready=()=>false;
     const disabled=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(disabled.status,503);
   } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await x.store.close();}
@@ -312,7 +312,7 @@ test('a page that changed and then went down: the desk keeps both facts, and com
     const [row]=await x.store.desk('harbor-lofts'),html=deskPage('harbor-lofts',[row],'http://127.0.0.1:8813',x.store.now());
     assert(row.rules.changed&&row.rules.unreadSince&&row.quizPaused);
     assert(row.message.includes('A spot must be booked')&&!row.message.includes('2.0 m')&&!row.message.includes('1.8 m'));
-    assert(html.includes("The house rules page can&#39;t be read since")&&html.includes('The house rules page has changed.')&&html.includes('Vehicles taller than 2.0 m')&&html.includes('Mark settled'));
+    assert(html.includes('been able to load the house rules since')&&html.includes('The house rules have changed. One guest was told something that no longer applies.')&&html.includes('Vehicles taller than 2.0 m')&&html.includes('Arranged</button>'));
     const next=await x.store.createArrival({buildingId:'harbor-lofts',guestName:'New',arrivalDate:'2026-12-30'});
     await assert.rejects(()=>x.store.start(next.token),/paused/);
     // A guest's page asks the address once, not once per question about it.

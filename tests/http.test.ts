@@ -22,7 +22,7 @@ async function app(accessCode?: string, now = '2026-12-29T17:00:00Z') {
   const address = server.address(); assert(address && typeof address !== 'string');
   return { store, base: `http://127.0.0.1:${address.port}`, async close() { server.closeAllConnections(); await new Promise<void>(resolve=>server.close(()=>resolve())); await store.close(); } };
 }
-const json = (value: unknown, method = 'POST') => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
+const json = (value: unknown, method = 'POST') => ({ method, headers: { 'content-type': 'application/json','idempotency-key':randomUUID() }, body: JSON.stringify(value) });
 const form = (data: URLSearchParams) => ({ method: 'POST', redirect: 'manual' as const, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: data });
 
 test('an unauthenticated staff request never initializes the database',async()=>{
@@ -99,18 +99,18 @@ test('malformed paths cannot kill the server; stale forms stay linked to their o
     const same=await fetch(instance.base+path+'/answer',form(data)); assert.equal(same.status,303);
     const changed=new URLSearchParams(data);changed.set('optionIds','c');
     const stale=await fetch(instance.base+path+'/answer',form(changed)); assert.equal(stale.status,303); assert.equal(stale.headers.get('location'),path+'?q=0&note=elsewhere');
-    const savedQuestion=await (await fetch(instance.base+stale.headers.get('location'))).text(); assert(savedQuestion.includes('This was changed on another page. Check it and go on.')); assert(savedQuestion.includes('Question 1 of 8'));
+    const savedQuestion=await (await fetch(instance.base+stale.headers.get('location'))).text(); assert(savedQuestion.includes('You changed this in another window. What you see here is what&#39;s saved.')); assert(savedQuestion.includes('Question 1 of 8'));
     const saved=await instance.store.attempt(arrival.token,attempt.id);
     const oldCheck=await fetch(instance.base+path+'/submit',form(new URLSearchParams({revision:'0',confirmUnanswered:'1'})));
     assert.equal(oldCheck.status,303);assert.equal(oldCheck.headers.get('location'),path+'/check?note=elsewhere');
     assert.equal((await instance.store.attempt(arrival.token,attempt.id)).submittedAt,null);
     const refreshedCheck=await (await fetch(instance.base+oldCheck.headers.get('location'))).text();
-    assert(refreshedCheck.includes('This was changed on another page. Check it and go on.'));
+    assert(refreshedCheck.includes('You changed your answers in another window, and those are saved. Check them before you send.'));
     assert(refreshedCheck.includes(`name="revision" value="${saved.revision}"`));
     await instance.store.submit(arrival.token,attempt.id,saved.revision,true);
     const locked=await fetch(instance.base+path+'/answer',form(data));
     assert.equal(locked.status,303); assert.equal(locked.headers.get('location'),path+'?note=late');
-    const explanation=await (await fetch(instance.base+path+'?note=late')).text(); assert(explanation.includes('These answers were already sent. What you changed on the older page was not saved.'));
+    const explanation=await (await fetch(instance.base+path+'?note=late')).text(); assert(explanation.includes('Your answers were already sent, so your last change wasn&#39;t saved. This is what the front desk has.'));
     assert(!(await (await fetch(instance.base+path)).text()).includes('already sent'));
     const rules=await (await fetch(instance.base+'/rules/harbor-lofts?guest='+arrival.token)).text();
     assert(rules.includes('<strong>4:00 PM</strong>')); assert(rules.includes(`href="/guest/${arrival.token}"`));
@@ -137,18 +137,18 @@ test('REST journeys for both buildings: hidden key, submission, repeated send, s
       assert.equal(duplicate.attempt.submittedAt,result.attempt.submittedAt);
       const page = await (await fetch(instance.base+`/guest/${arrival.token}/attempts/${started.attempt.id}`)).text();
       assert(page.includes('Demo &lt;guest&gt;')); assert(!page.includes('Demo <guest>'));
-      assert(page.includes('Right, your pick') && page.includes('Your points: 4.0 of 4.'));
+      assert(page.includes('Right, you picked this') && page.includes('Your score is 4.0 out of 4.'));
       // Afterwards the right answers go out, and still nothing of how the quiz was made.
       const after = await (await fetch(instance.base+`/api/guest/${arrival.token}`)).text(); assert(after.includes('correctOptionIds'));
       const staffApi = await (await fetch(instance.base+`/api/desk?buildingId=${quiz.buildingId}`)).text();
       for (const word of ['generation','rulesText','settingsSnapshot','provenanceNote','weights','costUsd']) assert(!after.includes(word) && !staffApi.includes(word), word);
       const manager = await (await fetch(instance.base+`/api/manager?buildingId=${quiz.buildingId}`)).json() as {firstAttempts:number}; assert.equal(manager.firstAttempts,1);
-      const staff = await (await fetch(instance.base+`/desk?building=${quiz.buildingId}`)).text(); assert(staff.includes('Nothing to do (1)'));
+      const staff = await (await fetch(instance.base+`/desk?building=${quiz.buildingId}`)).text(); assert(staff.includes('Nothing to do (1)') && !/score/i.test(staff));
     }
   } finally { await instance.close(); }
 });
 
-test('plain HTML forms work without JavaScript, preserve unsure and confirm unanswered once', async () => {
+test('plain HTML forms work without JavaScript: the stay may stay empty, a pick beats "not sure", open questions are confirmed once', async () => {
   const instance = await app();
   try {
     const arrival = await instance.store.createArrival({buildingId:'harbor-lofts',guestName:'No script',arrivalDate:'2026-12-30'});
@@ -166,7 +166,7 @@ test('plain HTML forms work without JavaScript, preserve unsure and confirm unan
     assert.equal(attempt.answers.gym.unsure,false); assert.deepEqual(attempt.answers.gym.optionIds,['a']); assert.equal(attempt.stay!.parking.answer,'no');
     const last = await fetch(instance.base+path+'/answer', form(new URLSearchParams({questionId:'parking',index:'7',revision:'2',go:'next'})));
     assert.equal(last.status,303); assert.equal(last.headers.get('location'),path+'/check');
-    page = await (await fetch(instance.base+path+'/check')).text(); assert(page.includes('questions are still open'));
+    page = await (await fetch(instance.base+path+'/check')).text(); assert(page.includes('You left 7 questions open'));
     assert(page.includes('Answer them') && page.includes('Send without them')); assert(!page.includes('correctOptionIds'));
     const confirmed = await fetch(instance.base+path+'/submit',form(new URLSearchParams({revision:'3',confirmUnanswered:'1'})));
     assert.equal(confirmed.status,303);
@@ -202,7 +202,7 @@ test('going on leads to the first new question, then only to the open ones, then
     assert.equal(await answer(4,'a',{open:'1'}), path+'/check');
     assert.equal(await goOn(), path+'/check');
     const check = await (await fetch(instance.base+path+'/check')).text();
-    assert(check.includes('Ready to send') && !check.includes('still open'));
+    assert(check.includes('You answered every question') && !check.includes('You left'));
   } finally { await instance.close(); }
 });
 
@@ -252,16 +252,17 @@ test('every page reads the same clock, and a wrong booking goes back to the form
     const book = async (guestName: string, arrivalDate: string) => (await fetch(instance.base+'/arrivals',form(new URLSearchParams({buildingId:'pine-court',guestName,arrivalDate,requestId:randomUUID()})))).headers.get('location')!;
     assert((await page('/buildings/pine-court')).includes('min="2027-03-01" max="2027-03-15"'));
     for (const day of ['2027-02-28','2027-03-16','']) assert.equal(await book('Ana',day),'/buildings/pine-court?problem=date');
-    assert((await page('/buildings/pine-court?problem=date')).includes('Choose a day from today to Mon, Mar 15.'));
+    assert((await page('/buildings/pine-court?problem=date')).includes('That day doesn&#39;t work. Pick one from today to Mon, Mar 15.'));
     assert.equal(await book(' ','2027-03-02'),'/buildings/pine-court?problem=name');
     assert.equal((await instance.store.manager('pine-court')).totalArrivals,0);
     const receipt = await book('Ana','2027-03-02');
     assert.match(receipt,/^\/desk\/links\//);
     const link=receipt.replace('/desk/links/','/guest/');
     assert((await page(receipt)).includes(link));
+    assert((await page(link)).includes('Ana, you arrive tomorrow, Tue, Mar 2.'));
     const token = link.split('/').at(-1)!, attempt = await instance.store.start(token);
-    const desk = await page('/desk?building=pine-court'); assert(desk.includes('<h2>Tomorrow') && desk.includes('before you arrive tomorrow, Tue, Mar 2'));
-    assert((await page('/manager?building=pine-court')).includes('every arrival on Tue, Mar 2.'));
+    const desk = await page('/desk?building=pine-court'); assert(desk.includes('<h2>Tomorrow') && desk.includes('You arrive tomorrow, Tue, Mar 2.'));
+    assert.equal((await (await fetch(instance.base+'/api/manager?buildingId=pine-court')).json() as {firstDay:string}).firstDay,'2027-03-02');
     await instance.store.submit(token,attempt.id,0,true);
     assert((await page(`${link}/attempts/${attempt.id}`)).includes('The concierge has your answers.'));
     assert.equal((await fetch(instance.base+'/arrivals',form(new URLSearchParams({buildingId:'nowhere',guestName:'Ana',arrivalDate:'2027-03-02'})))).status,404);
@@ -275,12 +276,12 @@ test('somebody with a link but no quiz to start gets a true sentence and a way o
     const read = instance.store.source; instance.store.source = id => read(id)+'\nA new line.';
     const pressed = await fetch(instance.base+link+'/start',form(new URLSearchParams())); assert.equal(pressed.status,303); assert.equal(pressed.headers.get('location'),link);
     const waiting = await fetch(instance.base+link), page = await waiting.text(); assert.equal(waiting.status,200);
-    assert(page.includes('Not started, you arrive tomorrow') && page.includes('so our questions are on hold') && page.includes(`href="/rules/pine-court?guest=${arrival.token}"`));
-    assert(!page.includes('did not finish') && !page.includes('<form'));
+    assert(page.includes('Not started, you arrive tomorrow') && page.includes('There&#39;s nothing to answer right now, so please read the house rules.') && page.includes(`href="/rules/pine-court?guest=${arrival.token}"`));
+    assert(!page.includes('That didn&#39;t go through') && !page.includes('<form'));
     instance.store.source = read; assert((await (await fetch(instance.base+link)).text()).includes('<form'));
     await instance.store.db.query("DELETE FROM current_quizzes WHERE building_id='pine-court'");
-    assert((await (await fetch(instance.base+link)).text()).includes('There are no questions for this house yet.'));
-    const desk = await (await fetch(instance.base+'/desk?building=pine-court')).text(); assert(desk.includes('Not started') && desk.includes('Copy house rules') && !desk.includes('has changed'));
+    assert((await (await fetch(instance.base+link)).text()).includes('There&#39;s nothing to answer right now, so please read the house rules.'));
+    const desk = await (await fetch(instance.base+'/desk?building=pine-court')).text(); assert(desk.includes('<h3>Not started') && desk.includes('There are no questions for this building yet, so guests get the house rules.') && !desk.includes('/guest/') && !/rules have changed|told them about has changed/.test(desk));
   } finally { await instance.close(); }
 });
 
@@ -301,8 +302,8 @@ test('a broken link never leads back to itself and never speaks of routes; a los
   const instance = await app();
   try {
     const open = async (path: string, status: number) => { const response = await fetch(instance.base+path), page = await response.text(); assert.equal(response.status,status); assert(!/API|route/i.test(page),path); return page; };
-    const link = await open('/guest/nope',404); assert(link.includes('This link doesn&#39;t open anything') && !link.includes('href="/guest') && !link.includes('<a '));
-    assert((await open('/what/ever',404)).includes('There is no such page'));
+    const link = await open('/guest/nope',404); assert(link.includes('This link doesn&#39;t work') && !link.includes('href="/guest') && !link.includes('<a '));
+    assert((await open('/what/ever',404)).includes('This page doesn&#39;t exist'));
     const arrival = await instance.store.createArrival({buildingId:'pine-court',guestName:'Lost',arrivalDate:'2026-12-30'}), home = `/guest/${arrival.token}`;
     for (const path of ['/attempts/other','/nowhere']) assert((await open(home+path,404)).includes(`href="${home}"`));
     const attempt = await instance.store.start(arrival.token); assert((await open(`${home}/attempts/${attempt.id}?q=99`,400)).includes(`href="${home}"`));
@@ -315,7 +316,7 @@ test('bad inputs stay clear failures and foreign origins cannot post forms', asy
     const home = await fetch(instance.base+'/');
     const head=await fetch(instance.base+'/',{method:'HEAD'});assert.equal(head.status,home.status);assert.equal(head.headers.get('content-type'),home.headers.get('content-type'));assert.equal(await head.text(),'');
     assert.equal(home.headers.get('referrer-policy'), 'same-origin', 'plain form POSTs need an origin while capability paths stay private outside this app');
-    assert.equal((await fetch(instance.base+'/api/arrivals',{...json({buildingId:'harbor-lofts',guestName:'Same origin',arrivalDate:'2026-12-30'}),headers:{'content-type':'application/json',origin:'http://127.0.0.1:0'}})).status,201);
+    assert.equal((await fetch(instance.base+'/api/arrivals',{...json({buildingId:'harbor-lofts',guestName:'Same origin',arrivalDate:'2026-12-30'}),headers:{'content-type':'application/json','idempotency-key':randomUUID(),origin:'http://127.0.0.1:0'}})).status,201);
     assert.equal((await fetch(instance.base+'/api/arrivals',json({buildingId:'harbor-lofts',guestName:'Demo',arrivalDate:'2026-99-99'}))).status,400);
     assert.equal((await fetch(instance.base+'/api/arrivals',{method:'POST',headers:{'content-type':'application/json'},body:'{'})).status,400);
     assert.equal((await fetch(instance.base+'/arrivals',{...form(new URLSearchParams()),headers:{'content-type':'application/x-www-form-urlencoded',origin:'https://another.example'}})).status,403);

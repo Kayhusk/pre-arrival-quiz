@@ -4,13 +4,13 @@ import { t } from './text.ts';
 import { h } from './view-common.ts';
 // The entry page loads before the app. It takes no code, path or guest data.
 export function doorPage(wrong = false, role:StaffRole = 'desk', closed = false, expired = false, switching?:StaffRole): string {
-  const title=h(t(role==='desk'?'door.desk':'door.manager'));
+  const title=h(t(role==='desk'?'door.desk':'door.manager')), name=t(role==='desk'?'door.role.desk':'door.role.manager');
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${wrong ? h(t('door.retry'))+' · ' : ''}${title}</title>
+  <title>${title}</title>
   <link rel="stylesheet" href="/door.css">
 </head>
 <body>
@@ -21,13 +21,12 @@ export function doorPage(wrong = false, role:StaffRole = 'desk', closed = false,
       ${closed ? `<p>${h(t('door.closed'))}</p>` : `
       ${expired?`<p role="alert">${h(sessionText.expired)}</p>`:''}
       ${switching?`<p role="status">${h(sessionText[switching])}</p>`:''}
-      <p id="hint">${h(t(role==='desk'?'door.desk.hint':'door.manager.hint'))}</p>
       <form method="post">
-        <label for="code">${h(t('door.code'))}</label>
+        <label for="code">${h(t('door.code',{role:name}))}</label>
         <input id="code" name="code" type="password" autocomplete="current-password"
           autocapitalize="none" spellcheck="false" required
-          ${wrong ? 'aria-invalid="true" aria-describedby="problem hint" autofocus' : 'aria-describedby="hint"'}>
-        ${wrong ? `<p id="problem" role="alert">${h(t('door.error'))}</p>` : ''}
+          ${wrong ? 'aria-invalid="true" aria-describedby="problem" autofocus' : 'aria-describedby="hint"'}>
+        ${wrong ? `<p id="problem" role="alert">${h(t('door.error',{role:name}))}</p>` : `<p id="hint">${h(t('door.hint'))}</p>`}
         <button type="submit">${h(t('door.button'))}</button>
       </form>`}
       <a href="/">${h(t('nav.back'))}</a>

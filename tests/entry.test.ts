@@ -12,8 +12,8 @@ test('a guest gets only a fresh sample, staff have separate doors',()=>{
     assert(page.includes(`name="buildingId" value="${b.id}"`));
   }
   for(const role of ['desk','manager']) assert(page.includes(`href="/${role}"`));
-  assert(!page.includes('without access codes'));
-  assert(home(true).includes('without access codes'));
+  assert(!page.includes('without a code'));
+  assert(home(true).includes('without a code'));
   assert(home(false,true).includes('role="alert"'));
 });
 for(const b of config.buildings) {

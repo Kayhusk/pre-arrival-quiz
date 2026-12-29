@@ -9,7 +9,7 @@ import {staffPage} from './staff-common.ts';
 const arrow='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 10h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export function home(open=false, full=false) {
-  return layout(t('home.title'),`
+  return layout(t('home.tab'),`
     <header>
       <h1>${h(t('home.title'))}</h1>
       <p>${h(t('home.text'))}</p>
@@ -34,11 +34,10 @@ export function home(open=false, full=false) {
 
 export function registration(buildingId:string, now=new Date(), problem='') {
   const b=getBuilding(buildingId), today=dayInZone(b.timeZone,now), last=addDays(today,config.arrivalWindowDays);
-  const notice=problem==='date'?t('try.problem.date',{day:arrivalDay(last,today)}):problem==='name'?t('try.problem.name'):'';
+  const notice=problem==='date'?t('try.problem.date',{day:arrivalDay(last,today)}):problem==='name'?t('try.problem.name',{max:config.guestNameLimit}):'';
   return staffPage(b.id,'booking',t('try.title',{building:b.name}),'',`
     <section class="booking"><div class="place">${houseArt(b)}
       <div class="booking-body">
-        <p>${h(t('try.text'))}</p>
         <form method="post" action="/arrivals">
           ${hidden('buildingId',b.id)}${hidden('requestId',requestId())}
           ${notice?`<p class="notice" role="alert" id="problem">${h(notice)}</p>`:''}
@@ -46,7 +45,7 @@ export function registration(buildingId:string, now=new Date(), problem='') {
           <input class="field" id="name" name="guestName" maxlength="${config.guestNameLimit}" required autocomplete="off"${problem==='name'?' aria-invalid="true" aria-describedby="problem" autofocus':''}>
           <label for="date">${h(t('try.date'))}</label>
           <input class="field" id="date" type="date" name="arrivalDate" min="${today}" max="${last}" required ${problem==='date'?'aria-invalid="true" aria-describedby="problem" autofocus':'aria-describedby="days"'}>
-          <p class="quiet small" id="days">${h(t('try.days',{day:arrivalDay(last,today)}))}</p>
+          ${problem==='date'?'':`<p class="quiet small" id="days">${h(t('try.days',{day:arrivalDay(last,today)}))}</p>`}
           <button class="main">${h(t('try.submit'))}${arrow}</button>
         </form>
       </div>

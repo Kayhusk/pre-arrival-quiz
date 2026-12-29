@@ -71,7 +71,7 @@ test('manager distinguishes missed right options; all three surfaces keep arriva
     assert.equal(rule.wrong,0);
     assert.equal(rule.incomplete,1);
     assert.equal(rule.didntKnow,1);
-    assert(managerPage('pine-court',report,testClock()).includes('1 missed part of it'));
+    assert(managerPage('pine-court',report,testClock()).includes('1 knew part of it'));
     const rows = await store.desk('pine-court','2026-12-29');
     assert(rows[0].message.includes('tomorrow, Wed, Dec 30'));
     assert(rows[0].message.includes('\n'));

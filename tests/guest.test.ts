@@ -26,11 +26,11 @@ const wrongIn = (quiz: Quiz, id: string) => { const q = quiz.questions.find(q =>
 const inOrder = (page: string, texts: string[]) => { const at = texts.map(text => { const i = page.indexOf(h(text)); assert(i > 0, text); return i; }); assert.deepEqual(at, at.toSorted((a, b) => a - b), texts.join(' < ')); };
 const parking = live.questions.find(q => q.section === 'Parking')!, smoking = live.questions.find(q => q.ruleId === 'no-smoking')!, doorCode = live.questions.find(q => q.ruleId === 'door-code')!;
 
-test('the first page says what the points are, who sees what, and links to the rules', () => {
+test('the first page says what the score is, who sees what, and links to the rules', () => {
   for (const quiz of recordedQuizzes()) {
     const page = start(dana(quiz), quiz, null, now), line = h(normalizeQuote(getBuilding(quiz.buildingId).intro));
     assert(!page.includes(quiz.provenance) && !/\{[a-z]+\}/.test(page) && page.includes(line) && page.includes('Dana &lt;test&gt;, you arrive tomorrow, Wed, Dec 30.'));
-    assert(page.includes('ticking everything earns nothing') && page.includes(`href="/rules/${quiz.buildingId}?guest=example"`) && page.includes('The manager only sees how many guests missed each rule.'));
+    assert(page.includes('ticking everything gets you nothing') && page.includes('The score doesn&#39;t affect your booking or check-in.') && page.includes(`href="/rules/${quiz.buildingId}?guest=example"`) && page.includes('The manager sees how many guests knew each rule, without names.'));
     // The check-in line goes when the rules page no longer has it.
     assert(!start(dana(quiz), quiz, null, now, quiz.rulesText.replace(/\*\*[34]:00 PM\*\*/, '**5:00 PM**')).includes(line));
   }
@@ -50,8 +50,8 @@ test('what the guest got wrong stands before what we did not ask, each with the 
     const pick = wrongIn(live, q.id), at = page.indexOf(h(`You picked “${pick.text}”`)), rule = h(wholeRule(live.rulesText, pick.quote));
     assert(at > 0 && page.indexOf('<blockquote', at) === page.indexOf(`<blockquote class="rule">&ldquo;${rule}`, at), q.id);
   }
-  assert(!/all set|Incorrect answer/.test(page) && page.includes('Your points:'));
-  assert(result(live).includes('You knew everything we asked about.') && !result(live).includes('Before you arrive</h2>'));
+  assert(!/all set|Incorrect answer/.test(page) && page.includes('You knew 6 of 8 rules. Your score is '));
+  assert(result(live).includes('You knew every rule we asked about.') && !result(live).includes('Before you arrive</h2>'));
 });
 
 test('no sentence hangs in the air: it comes with the one before if it needs it', () => {
@@ -70,26 +70,26 @@ test('what the guest told us about comes first, with a question whether it works
   inOrder(car, ['Before you arrive', 'Coming by car', 'Does this work for you?', 'What we didn']);
   assert(car.includes('id="topic-parking"') && car.includes('name="reply" value="works"') && car.includes('name="reply" value="help"') && !car.includes('id="topic-pets"'));
   // A yes the quiz has no question for says so, and leads to the right heading.
-  assert(car.includes('id="topic-visitors"') && car.includes(`We didn&#39;t ask about this.</p>`) === false && car.includes(`#${partAbout(live.rulesText, ['visitors?'])}">Read what the house rules say</a>`));
+  assert(car.includes('id="topic-visitors"') && car.includes('We didn&#39;t ask you about this. <a ') && car.includes(`#${partAbout(live.rulesText, ['visitors?'])}">Read the house rules</a>`));
   const without = result(live, picks, { stay: say({ parking: 'no' }) }), shown = without.slice(0, without.indexOf('<details class="all">'));
-  assert(!shown.includes(h(parking.condition)) && without.includes('You told us this is not about you.'));
+  assert(!shown.includes(h(parking.condition)) && without.includes('You told us this isn&#39;t about you.'));
   assert(!result(live, picks).includes('Does this work for you?'), 'nobody is asked who was never asked about the stay');
 });
 
 test('"works for me" says what is still to arrange, "I need help" that the desk sees it, both can be changed', () => {
   const stay = say({ parking: 'yes' }), picks = { [parking.id]: [wrongIn(live, parking.id).id] };
   const works = result(live, picks, { stay, replies: { parking: 'works' } });
-  assert(works.includes('The front desk still has to arrange it with you.') && !works.includes('value="works"') && works.includes('>Change</button>'));
-  assert(!result(live, {}, { stay, replies: { parking: 'works' } }).includes('still has to arrange'));
+  assert(works.includes('It isn&#39;t arranged yet, so please reply to the message with your link.') && !works.includes('value="works"') && works.includes('>Change this</button>'));
+  assert(!result(live, {}, { stay, replies: { parking: 'works' } }).includes('arranged yet'));
   assert(result(live, {}, { stay, replies: { parking: 'help' } }).includes('The front desk can see that you need help with this.'));
-  assert(result(live).includes('Please write to me') && result(live, {}, { replies: { '': 'help' } }).includes('you want to hear from them'));
+  assert(result(live).includes('Please write to me') && result(live, {}, { replies: { '': 'help' } }).includes('you&#39;d like to hear from them'));
 });
 
 test('after the rules page changed: what still stands stays, an old sentence is never shown as a rule', () => {
   const picks = { [parking.id]: [wrongIn(live, parking.id).id] }, more = result(live, picks, { rulesText: live.rulesText + '\nOne more line.' });
-  assert(more.includes('What you read here is still on it') && more.includes(h(parking.condition)) && !more.includes('This rule reads differently now.'));
+  assert(more.includes('The rules on this page are still the same.') && more.includes(h(parking.condition)) && !more.includes('This rule has changed.'));
   const other = result(live, picks, { rulesText: 'Other rules' }), outside = other.replace(/<details>[^]*?<\/details>/g, '');
-  assert(other.includes('Rules that read differently now are marked.') && outside.includes('This rule reads differently now.') && !outside.includes('&ldquo;') && other.includes('What it said when you answered'));
+  assert(other.includes('We marked what&#39;s different below.') && outside.includes('This rule has changed.') && !outside.includes('&ldquo;') && other.includes('What it said before'));
 });
 
 test('the result names every part of the rules it did not ask about, and links to it', () => {
@@ -101,7 +101,7 @@ test('the result names every part of the rules it did not ask about, and links t
   assert(partsNotTold(live.rulesText.replace('## Parking', '- No drums at any hour.\n## Parking'), told).some(p => p.title === 'Noise' && p.some));
   assert.deepEqual(partsNotTold('no headings here\nonly lines', []), []);
   assert.deepEqual(partsNotTold('# A\nHello.\n## B\n| x | y |\n|---|---|\n| No dogs | ever |\n## C\nQuiet at ten. No drums.\n## D\n', ['Quiet at ten.']).map(p => [p.title, p.some]), [['B', false], ['C', true]]);
-  assert(result(live, {}, { rulesText: live.rulesText + Array.from({ length: 12 }, (_, i) => `\n## Extra ${i}\nSomething.`).join('') }).includes('Not at all: 16 headings</summary>'));
+  assert(result(live, {}, { rulesText: live.rulesText + Array.from({ length: 12 }, (_, i) => `\n## Extra ${i}\nSomething.`).join('') }).includes('Please read these in the house rules: 16 parts</summary>'));
   assert.equal(partAbout('# Pets\nHi.\n## Rooms\nNo dogs.\n## Dogs\nNone.', ['dogs?']), 'part-3'); assert.equal(partAbout('# A\n## Rooms\nNo dogs.', ['dogs?']), 'part-2'); assert.equal(partAbout('# A', ['dogs?']), '');
 });
 
@@ -111,7 +111,7 @@ test('no words are quoted twice, and a partly right answer says at once what was
     quotes.forEach((q, i) => assert(!quotes.some((other, j) => i !== j && other.includes(q)), q));
   }
   const [first, second] = parking.correctOptionIds;
-  assert(result(live, { [parking.id]: [first] }).includes(`<p class="half">${h(`Right, and also “${parking.options.find(o => o.id === second)!.text}”`)}</p>`));
+  assert(result(live, { [parking.id]: [first] }).includes(`<p class="half">${h(`You knew this, and there's one more: “${parking.options.find(o => o.id === second)!.text}”`)}</p>`));
 });
 
 test('what cannot come at all stands before what has to be booked under the same heading', () => {

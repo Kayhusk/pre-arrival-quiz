@@ -55,6 +55,12 @@ function stepKey(step:unknown) {
     default: return 'questions.step.check';
   }
 }
+/** Where the run is: what is done, what happens now, what comes. app.js keeps it up to date, without a script there is a link. */
+function stepList(now:ReturnType<typeof stepKey>,href:string) {
+  const all=['questions.step.rules','questions.step.write','questions.step.check','questions.step.done'] as const,at=all.indexOf(now);
+  return `<ol class="steps" data-progress>${all.map((key,i)=>`<li${i<at?' class="past"':i===at?' aria-current="step"':''}>${h(t(key))}</li>`).join('')}</ol>
+    <noscript><p><a href="${href}&amp;made=1">${h(t('desk.refresh'))}</a></p></noscript>`;
+}
 export function generationPanel(buildingId:string,ready:boolean,current:Quiz|null,run:GenerationRun|null,_reason?:string|null,counts?:Report,justMade=false,notice:Notice={}) {
   const b=getBuilding(buildingId), report=run?.report;
   const date=(value:string)=>new Intl.DateTimeFormat('en-US',{timeZone:b.timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
@@ -77,7 +83,7 @@ export function generationPanel(buildingId:string,ready:boolean,current:Quiz|nul
     held?t('questions.held',{topics,keep}):
     justMade&&same?t('questions.ready'):'';
   const write=ready&&!running?`<form method="post" action="/manager/quizzes">${fields(b.id)}<button class="main">${h(t(held||problem?'questions.held.again':'questions.write'))}</button></form>`:'';
-  const use=held&&run?`<form method="post" action="/manager/use">${fields(b.id)}${hidden('runId',run.id)}<button class="main">${h(t('questions.held.use'))}</button></form>`:'';
+  const use=held&&run?`<form method="post" action="/manager/use">${fields(b.id)}${hidden('runId',run.id)}<button>${h(t('questions.held.use'))}</button></form>`:'';
   const last=run&&report&&!running?`<details>
     <summary>${h(t(same?'questions.run':'questions.run.last'))}</summary>
     <p>${h(t('questions.run.time',{time:date(run.startedAt),s:Math.round(Number(report.durationMs??0)/1000),address:String(report.sourceUrl??b.rulesUrl)}))}</p>
@@ -87,10 +93,10 @@ export function generationPanel(buildingId:string,ready:boolean,current:Quiz|nul
     </details>`:'';
   return `<section class="todo" id="quiz-making">
     ${feedback?`<p class="progress" role="${problem?'alert':'status'}">${h(feedback)}</p>`:''}
-    ${running?`<p data-progress><a href="${self(b.id)}&amp;made=1">${h(t(stepKey(step??'rules')))}</a></p>`:''}
+    ${running?stepList(stepKey(step??'rules'),self(b.id)):''}
     ${counts?.rulesAvailable&&ready&&!running&&!held?nextPanel(current,counts):''}
     ${write}${use}
-    ${!running&&!held?`<p>${h(t(ready?'questions.how':'questions.problem.ai'))}</p>`:''}
+    ${!running&&!held&&(!feedback||!ready)?`<p>${h(t(ready?'questions.how':'questions.problem.ai'))}</p>`:''}
     ${!current||stale?`<p>${h(t(stale?'questions.old':'questions.none'))}</p>`:`
     <p>${h(t('questions.now',{n:current.questions.length,date:date(current.recordedAt)}))}</p>
     ${same&&topics?`<p class="notice">${h(t('questions.gap',{topics}))}</p>`:''}

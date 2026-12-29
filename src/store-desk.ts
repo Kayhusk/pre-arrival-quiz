@@ -6,6 +6,7 @@ import { appliesTo, isYes, topicsOf } from './stay.ts';
 import { isHalf, isMissed, placeOf, riskOf } from './triage.ts';
 import { arrivalDay, dayInZone } from './dates.ts';
 import { demoArrival } from './demo-date.ts';
+import { topicInSentence } from './subjects.ts';
 import { t } from './text.ts';
 import type { DeskRow, Issue, Quiz } from './model.ts';
 import type { Store } from './store.ts';
@@ -46,10 +47,10 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
     let message = '';
     if (state === 'none') {
       const rulesOnly = arrival.arrivalDate === date || !quiz || (quizPaused && !attempt);
-      message = past || rulesOnly ? `${hello} ${t(past ? 'message.rules.past' : 'message.rules')} ${rules}` : `${hello} ${t('message.quiz', { n: quiz.questions.length, arriving })} /guest/${arrival.token}`;
+      message = past || rulesOnly ? `${hello} ${t(past ? 'message.rules.past' : 'message.rules')} ${rules}\n\n${t('message.reply')}` : `${hello} ${t('message.quiz', { n: quiz.questions.length, arriving })} /guest/${arrival.token}`;
     } else if (state === 'contact' || state === 'tell') {
       const missed = issues.filter(i => !i.knew && i.applies !== 'no').map(i => ({ question: i.question, result: i.result, works: i.works, arrange: i.question.beforeArrival ?? true, risk: riskOf(i.question, i.applies) }));
-      message = guestMessage({ hello, arriving, past, rules, missed, help: help.map(id => stay?.[id]?.says ?? ''), blank, page: currentRules.text, stands });
+      message = guestMessage({ hello, arriving, past, rules, missed, help: help.map(id => id && topicInSentence(id)), tell: state === 'tell', blank, page: currentRules.text, stands });
     }
     return {
       arrival, attempt, quiz, state, issues, help, blank, message, quizPaused, stay: Object.values(stay ?? {}).filter(s => isYes(s.answer)).map(s => s.says),
