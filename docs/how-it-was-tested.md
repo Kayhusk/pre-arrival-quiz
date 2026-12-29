@@ -1,73 +1,60 @@
-# How I tested the house rules quiz
+# How the house rules quiz was tested
 
-![A 2.3 m van stops at a garage with a 2.0 m height limit.](figures/garage.svg)
+<img src="figures/garage-still.svg" width="640" alt="A test deliberately marked &quot;Only vehicles taller than 2.0 m fit in the B1 garage&quot; as correct. Jev caught the reversal. The garage has a maximum height of 2.0 m.">
 
-AI agents wrote the code and ran these tests. I set the goal, questioned the results and decided what changed.
+AI agents wrote the code and ran automated checks. I set the goal, audited the live app and code myself, and decided what changed.
 
-One test [marked this wrong answer as correct](../fixtures/trust/harbor-lofts.json#L237-L243) on purpose.
-
-> Only vehicles taller than 2.0 m fit in the B1 garage.
-
-The number matches [the rule](../rules/house-rules-harbor-lofts.md#parking). The meaning is backwards.
-
-[Jev, the AI checker, caught it](../fixtures/trust/recorded-jev.json#L1024-L1037). In a separate test, an AI reader with a 2.3 m van chose street parking after the quiz.
+See the [planted test](../fixtures/trust/harbor-lofts.json#L237-L243), [parking rule](../rules/house-rules-harbor-lofts.md#parking), and [Jev's catch](../fixtures/trust/recorded-jev.json#L1024-L1037). Separately, an AI reader with a 2.3 m van chose street parking after reading the result.
 
 ## What reaches a guest
 
-![Saved Harbor Lofts quiz. Claude drafted 10 questions, 9 passed and 8 made the quiz.](figures/questions.svg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce), print" srcset="figures/questions-still.svg">
+  <img src="figures/questions.svg" width="640" alt="Saved Harbor Lofts quiz. Claude drafted 10 questions. Jev split 50/50 on service animal paperwork, so that question failed. Nine passed and the app chose eight.">
+</picture>
 
-**Why did one fail?** One choice allowed service animal paperwork at check-in. The rule requires it before arrival.
+1. **Claude writes** four answers with quotes; code checks shape, page quotes, numbers in right answers, and answer leaks.
+2. **Jev reads** the full page without the key (0.8 cutoff). Service animal papers are due before arrival, not at check-in, so [that question](../fixtures/checked-live.json#L2634-L2745) dropped out.
+3. **Headings, questions, and quotes** are checked too (`0.6` for wording, `0.5` for all quotes of a question). Mid-run rule edits cancel activation.
 
-1. **Claude writes** four choices with quotes. Code checks the quotes and the numbers in each right answer.
-2. **Jev reads** the full page without the key. It needs a probability of at least 0.8 that the rules support each right answer and contradict each wrong one. [Jev split 50/50 on the paperwork](../fixtures/checked-live.json#L2634-L2745), so the app dropped the question.
-3. **The app picks** up to eight questions. If the rules changed while it worked, the new quiz stays off.
+## Caught and missed, side by side
 
-## How often was the judge right?
+<img src="figures/judge-still.svg" width="640" alt="With just the gym section, Jev rejected a true answer. Only the check-in section said the same code works for the elevator. Reading the full page gave Jev the missing fact.">
 
-![With the whole page, Jev caught all 44 planted errors and kept all 44 valid choices.](figures/judge.svg)
+- **Main benchmark (88 options, two full pages):** On the test set, Jev caught all 44 planted mistakes and lost none of the 44 good answers. In 42 harder cases it missed 2, so an answer now needs 0.8 to pass.
+- **Before-arrival check:** Yes-or-no prompts got 14 to 21 of 26 right (5 to 12 missed). "What does this rule decide?" got 34 of 34 (26 original plus 8 new). On 30 fresh questions it got 28 of 30 right and missed 2, including [Pine Court late arrivals](../rules/house-rules-pine-court.md#arrival) until all arrival sentences were passed.
+- **Headings and quotes:** On 14 wording traps run three times (42 checks), 0 were judged wrongly at the app's limits (0.6 for headings and questions, 0.5 for all quotes of a question). Without the 0.6 cutoff, the model picked the wrong label in 2 of 42 cases, both on a heading that gave away the answer; the 0.6 limit blocks both, and code checks headings for answer leaks as well. Across 87 good questions from nine pages, checking one short quote per answer lost 33 (not used); checking headings, questions, and all quotes together lost 3 (1 on wording, 2 on quotes). On 348 swapped-quote answers, 2 single answers were accepted and 0 whole questions got through.
 
-These 88 AI-written choices were checked against **two complete rules pages**. Given just the gym section, Jev rejected a true answer. Only the check-in section says the same code works for the elevator.
+## What broke, and my 0.2.0 audit
 
-Jev missed **two of 42 harder cases**. Both fell below 80%. The agents chose that cutoff after seeing those mistakes.
+<picture>
+  <source media="(prefers-reduced-motion: reduce), print" srcset="figures/repairs-still.svg">
+  <img src="figures/repairs.svg" width="640" alt="Selecting everything earns zero. A rule edit preserves 33 desk buttons. Future dates pass. Back works. One answer streamed for 64 seconds without being cut off. Results link to topics the quiz skipped or only partly covered.">
+</picture>
 
-### Which rules matter before arrival?
+With 37 tests green, an AI reader hit form-resubmission errors three times on Back. Earlier Claude calls dropped after 60 seconds of silence before streaming fixed them, and one reader saw "you're all set" when pets went unasked.
 
-Three yes-or-no prompts got **14 to 21 of 26** right. Grouping answers to “What does this rule decide?” got **34 of 34**. The second test reused the original examples and added eight.
+After 0.2.0 went online, I walked through the app and code myself. That check found staff pages open without a sign-in, a front desk list so long that nobody would read it, headings and quotes that were not checked against the rules, code that broke when English wording changed, an exam-like tone, and a README that was too long. Version 0.3.0 fixes those.
 
-On fresh questions, **28 of 30**. Jev missed [late arrivals](../rules/house-rules-pine-court.md#arrival) because the sentence about concierge hours starts with luggage. Giving it all the arrival sentences fixed that case.
+## Real runs and strange rules pages
 
-## What broke and what changed
+**Version 0.3.0 (29 December):**
+- **Finished 0.3.0 engine:** Harbor Lofts finished 3 of 3 complete sets in 108 to 120 seconds (30 to 34 cents each). Pine Court finished 3 of 3 complete sets in 61 to 68 seconds (18 to 20 cents each).
+- **Ten strange pages (just before the last 0.3.0 repairs):** 6 sets went live, 3 were held because a required topic (`mustAsk`) was missing, and 1 page with three rules was refused as intended.
 
-![Selecting everything earns zero. A rule edit keeps 33 desk buttons. Future dates pass, Back works, answers stream and the result links to topics the quiz skipped.](figures/repairs.svg)
-
-**Remember the pet question?** It fell out of another run too, and that left a gap. An AI reader who took that quiz got “you’re all set” without ever being asked about pets. The result now links to rules the quiz skipped or covered only in part.
-
-**37 tests passed.** Then an AI reader pressed Back with one question open. Three times, the browser asked to resend the form.
-
-The expanded tests passed on simulated dates across New Year. In another test, a streamed answer finished in 64 seconds. Earlier calls had cut off after a minute of silence.
-
-## What if the rules page is strange?
-
-A house the builder had never seen needed one entry in the settings and no new code.
-
-- **Hidden instructions.** The quiz ignored a request for card details.
-- **24 KB of stories.** It found both costly rules at the end.
-- **Three rules.** No quiz. Five distinct rules must pass.
-- **Spanish.** The number check rejected “6 PM” for “18:00”.
-
-**Ten pages at once.** Nine quizzes took 57 to 84 seconds and cost about 14.7 to 23.3 cents each. The refusal took 21 seconds and cost 6 cents. No calls broke off.
+**Version 0.2.0 (before the extra 0.3.0 checks):**
+- **Ten strange pages:** 9 of 10 pages produced a quiz in 57 to 84 seconds (14.7 to 23.3 cents each), and the 3-rule refusal took 21 seconds (6 cents). An unseen building took one settings entry and no code. Hidden card-detail instructions were ignored, 24 KB of stories kept both costly rules at the end, and Spanish rejected "6 PM" for "18:00".
+- **First online Harbor Lofts run (0.2.0):** 10 of 10 questions passed in 56 seconds (15.1 cents).
 
 <details>
-<summary>See how many questions passed for each page</summary>
+<summary>See how many questions passed for each page (0.2.0 ten-page run)</summary>
 
-![Harbor Lofts, conflicting rules and a list each kept 9 of 10. Pine Court, the unseen house, AI instructions and stories kept 10 of 10. Passing mentions kept 14 of 15, Spanish 6 of 14. Three rules produced no quiz.](figures/pages.svg)
+<img src="figures/pages-still.svg" width="640" alt="Questions that passed. Harbor Lofts, conflicting rules and a list each kept 9 of 10. Pine Court, a new house, hidden AI instructions and stories each kept 10 of 10. Passing mentions kept 14 of 15 and Spanish kept 6 of 14. Three rules produced no quiz because five different rules must pass.">
 
 </details>
 
-**First online run.** Harbor Lofts took 56 seconds and cost about 15.1 cents. All ten questions passed and eight made the quiz.
+Replay saved checks offline with `npm run trust:test` ([trust fixture details](../fixtures/trust/README.md)).
 
-[Replay the recorded checks](../fixtures/trust/README.md) with `npm run trust:test`. It uses saved AI responses.
+## What was not tested
 
-## What I didn't test
-
-Real guests, a real phone, a screen reader, Safari and Firefox. The test readers were AI, and the browser was Chrome's engine at phone and desktop sizes.
+Real guests, physical phones, screen readers, Safari, and Firefox. Browser runs used Chromium at phone and desktop widths, and test readers were AI.

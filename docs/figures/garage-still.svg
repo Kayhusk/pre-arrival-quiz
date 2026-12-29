@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="545" viewBox="0 0 640 545" role="img" aria-labelledby="garage-title garage-desc">
+<title id="garage-title">Right number, wrong meaning</title>
+<desc id="garage-desc">A test deliberately marked “Only vehicles taller than 2.0 m fit in the B1 garage” as correct. Jev caught the reversal. The garage has a maximum height of 2.0 m.</desc>
+<rect x="0" y="0" width="640" height="545" rx="0" fill="#fffaf0"/>
+<text x="32" y="49" font-size="22" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#105c57" font-weight="700" letter-spacing="2">A PLANTED ERROR</text>
+<text x="30" y="116" font-size="38" font-family="Georgia, Times New Roman, serif" fill="#143938" font-weight="400" >Right number, wrong meaning</text>
+<rect x="0" y="154" width="640" height="180" rx="0" fill="#e6f2ef"/>
+<rect x="64" y="180" width="24" height="134" rx="0" fill="#24696a"/>
+<rect x="86" y="183" width="476" height="20" rx="0" fill="#143938"/>
+<path d="M98 183h22l-11 20h-22Z" fill="#ffdda8" />
+<path d="M144 183h22l-11 20h-22Z" fill="#ffdda8" />
+<path d="M190 183h22l-11 20h-22Z" fill="#ffdda8" />
+<path d="M236 183h22l-11 20h-22Z" fill="#ffdda8" />
+<path d="M282 183h22l-11 20h-22Z" fill="#ffdda8" />
+<path d="M328 183h22l-11 20h-22Z" fill="#ffdda8" />
+<path d="M374 183h22l-11 20h-22Z" fill="#ffdda8" />
+<path d="M420 183h22l-11 20h-22Z" fill="#ffdda8" />
+<path d="M466 183h22l-11 20h-22Z" fill="#ffdda8" />
+<path d="M512 183h22l-11 20h-22Z" fill="#ffdda8" />
+<rect x="74" y="314" width="500" height="6" rx="0" fill="#105c57"/>
+<g transform="translate(100 200) scale(1) rotate(0)">
+<rect x="12" y="55" width="206" height="40" rx="12" fill="#24696a"/>
+<path d="M23 59L72 10H152L197 59Z" fill="#24696a" />
+<path d="M53 47L79 19H104V47M113 19H147L170 47H113Z" fill="#e6f2ef" />
+<circle cx="54" cy="92" r="22" fill="#143938"/>
+<circle cx="175" cy="92" r="22" fill="#143938"/>
+<circle cx="54" cy="92" r="9" fill="#fffaf0"/>
+<circle cx="175" cy="92" r="9" fill="#fffaf0"/>
+</g>
+<g id="comparison">
+<text x="463" y="248" font-size="24" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" text-anchor="middle" >B1 GARAGE</text>
+<text x="463" y="289" font-size="30" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#105c57" font-weight="700" id="edit-limit" text-anchor="middle" >2.0 m max</text>
+<path d="M593 205V312M583 218L593 205L603 218M583 299L593 312L603 299" fill="none" stroke="#ab4024" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text id="edit-error" x="37" y="388" font-size="28" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >“Only vehicles taller than 2.0 m fit in</text>
+<text x="37" y="425" font-size="28" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >the B1 garage.”</text>
+<path d="M37 455L56 474M37 474L56 455" fill="none" stroke="#ab4024" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" />
+<text x="77" y="475" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#ab4024" font-weight="700" >Jev caught the reversed rule.</text>
+</svg>

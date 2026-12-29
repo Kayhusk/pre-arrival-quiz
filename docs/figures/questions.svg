@@ -1,61 +1,271 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="432" height="339" viewBox="0 0 432 339" role="img">
-  <title>How a draft became a quiz</title>
-  <desc>Harbor Lofts, recorded quiz. Ten questions written. Nine passed. One of those nine was left out to fit the eight-question limit.</desc>
-  <style>
-    text{font:21px Arial,sans-serif;fill:#103b43}
-    .head{font:bold 26px Georgia,serif}
-    .label{font-weight:bold}.number{font:bold 32px Arial,sans-serif}
-    .paper{fill:#faf5e7}.line{stroke:#abcac1}
-    .ink{stroke:#103b43}.sea{fill:#15655e}.rust{fill:#9b3523}
-    .return{stroke:#9b3523}.route{stroke:#15655e}
-    .mist{fill:#cce9e4}.sand{fill:#ffde9f}
-    @media (prefers-color-scheme:dark){
-      text{fill:#fff4d8}.paper{fill:#123544}.line{stroke:#406571}
-      .ink{stroke:#fff4d8}.sea{fill:#8fe3ce}.rust{fill:#ffaf8e}
-      .return{stroke:#ffaf8e}.route{stroke:#8fe3ce}
-      .mist{fill:#26555d}.sand{fill:#724630}
-    }
-  </style>
-  <rect width="432" height="339" rx="14" class="paper"/>
-  <text x="21" y="41" class="head">Harbor Lofts, saved quiz</text>
-  <path class="line" d="M21 59H411"/>
-  <text x="21" y="95" class="label">10 drafted by Claude</text>
-    <rect class="sea" x="21" y="112" width="30" height="16" rx="3"/>
-    <rect class="sea" x="61" y="112" width="30" height="16" rx="3"/>
-    <rect class="sea" x="101" y="112" width="30" height="16" rx="3"/>
-    <rect class="sea" x="141" y="112" width="30" height="16" rx="3"/>
-    <rect class="sea" x="181" y="112" width="30" height="16" rx="3"/>
-    <rect class="sea" x="221" y="112" width="30" height="16" rx="3"/>
-    <rect class="sea" x="261" y="112" width="30" height="16" rx="3"/>
-    <rect class="sea" x="301" y="112" width="30" height="16" rx="3"/>
-    <rect class="sea" x="341" y="112" width="30" height="16" rx="3"/>
-    <rect class="sea" x="381" y="112" width="30" height="16" rx="3"/>
-  <text x="21" y="169" class="label">9 passed the checks</text>
-    <rect class="sea" x="21" y="186" width="30" height="16" rx="3"/>
-    <rect class="sea" x="61" y="186" width="30" height="16" rx="3"/>
-    <rect class="sea" x="101" y="186" width="30" height="16" rx="3"/>
-    <rect class="sea" x="141" y="186" width="30" height="16" rx="3"/>
-    <rect class="sea" x="181" y="186" width="30" height="16" rx="3"/>
-    <rect class="sea" x="221" y="186" width="30" height="16" rx="3"/>
-    <rect class="sea" x="261" y="186" width="30" height="16" rx="3"/>
-    <rect class="sea" x="301" y="186" width="30" height="16" rx="3"/>
-    <rect class="sea" x="341" y="186" width="30" height="16" rx="3"/>
-<path class="return" stroke-width="3.5" d="M385 186l22 16m0-16-22 16"/>
-  <text x="21" y="243" class="label">8 made the quiz</text>
-    <rect class="sea" x="21" y="260" width="30" height="16" rx="3"/>
-    <rect class="sea" x="61" y="260" width="30" height="16" rx="3"/>
-    <rect class="sea" x="101" y="260" width="30" height="16" rx="3"/>
-    <rect class="sea" x="141" y="260" width="30" height="16" rx="3"/>
-    <rect class="sea" x="181" y="260" width="30" height="16" rx="3"/>
-    <rect class="sea" x="221" y="260" width="30" height="16" rx="3"/>
-    <rect class="sea" x="261" y="260" width="30" height="16" rx="3"/>
-    <rect class="sea" x="301" y="260" width="30" height="16" rx="3"/>
-<rect class="route" stroke-width="2.5" x="341" y="260" width="30" height="16" rx="3" fill="none"/>
-<path class="return" stroke-width="3.5" d="M385 260l22 16m0-16-22 16"/>
-  <g fill="none" stroke-width="3">
-    <path class="return" d="M24 302l17 13m0-13-17 13"/>
-    <rect class="route" x="192" y="302" width="24" height="14" rx="2"/>
-  </g>
-  <text x="52" y="316" class="rust">Rejected</text>
-  <text x="228" y="316" class="sea">Passed, left out</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="697" viewBox="0 0 640 697" role="img" aria-labelledby="questions-title questions-desc">
+<title id="questions-title">Which questions made the quiz?</title>
+<desc id="questions-desc">Saved Harbor Lofts quiz. Claude drafted 10 questions. Jev split 50/50 on service animal paperwork, so that question failed. Nine passed and the app chose eight.</desc>
+<style>
+@media screen and (prefers-reduced-motion: no-preference){
+@keyframes questionsBeat1{0%,7%,100%{transform:translateY(0)}14%{transform:translateY(9px)}21%{transform:translateY(0)}}
+@keyframes questionsBeat2{0%,20%,100%{transform:translateY(0)}27%{transform:translateY(9px)}34%{transform:translateY(0)}}
+#passed-9{animation:questionsBeat1 9s ease-in-out infinite}
+#chosen-8{animation:questionsBeat2 9s ease-in-out infinite}
+
+}
+</style>
+<rect x="0" y="0" width="640" height="697" rx="0" fill="#fffaf0"/>
+<text x="32" y="49" font-size="22" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#105c57" font-weight="700" letter-spacing="2">HARBOR LOFTS</text>
+<text x="30" y="116" font-size="43" font-family="Georgia, Times New Roman, serif" fill="#143938" font-weight="400" >What reached the guest?</text>
+<g id="drafted">
+<text x="36" y="185" font-size="35" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" id="edit-drafted" >10</text>
+<text x="103" y="185" font-size="28" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >drafted by Claude</text>
+<g transform="translate(37 205) scale(1) rotate(0)">
+<g id="drafted-0">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(94 205) scale(1) rotate(0)">
+<g id="drafted-1">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(151 205) scale(1) rotate(0)">
+<g id="drafted-2">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(208 205) scale(1) rotate(0)">
+<g id="drafted-3">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(265 205) scale(1) rotate(0)">
+<g id="drafted-4">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(322 205) scale(1) rotate(0)">
+<g id="drafted-5">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(379 205) scale(1) rotate(0)">
+<g id="drafted-6">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(436 205) scale(1) rotate(0)">
+<g id="drafted-7">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(493 205) scale(1) rotate(0)">
+<g id="drafted-8">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(550 205) scale(1) rotate(0)">
+<g id="drafted-9">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#24696a"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<text x="24" y="49" font-size="35" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#fffaf0" font-weight="700" text-anchor="middle" >?</text>
+</g>
+</g>
+</g>
+<g id="passed">
+<text x="36" y="334" font-size="35" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" id="edit-passed" >9</text>
+<text x="103" y="334" font-size="28" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >passed the checks</text>
+<g transform="translate(37 354) scale(1) rotate(0)">
+<g id="passed-0">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#105c57"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(94 354) scale(1) rotate(0)">
+<g id="passed-1">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#105c57"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(151 354) scale(1) rotate(0)">
+<g id="passed-2">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#105c57"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(208 354) scale(1) rotate(0)">
+<g id="passed-3">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#105c57"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(265 354) scale(1) rotate(0)">
+<g id="passed-4">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#105c57"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(322 354) scale(1) rotate(0)">
+<g id="passed-5">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#105c57"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(379 354) scale(1) rotate(0)">
+<g id="passed-6">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#105c57"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(436 354) scale(1) rotate(0)">
+<g id="passed-7">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#105c57"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(493 354) scale(1) rotate(0)">
+<g id="passed-8">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#105c57"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(550 354) scale(1) rotate(0)">
+<g id="passed-9">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#e5dfd1"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#ccc4af" />
+<path d="M16 29L33 46M33 29L16 46" fill="none" stroke="#ab4024" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+</g>
+<g id="chosen">
+<text x="36" y="483" font-size="35" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" id="edit-chosen" >8</text>
+<text x="103" y="483" font-size="28" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >went into the quiz</text>
+<g transform="translate(37 503) scale(1) rotate(0)">
+<g id="chosen-0">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#143938"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(94 503) scale(1) rotate(0)">
+<g id="chosen-1">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#143938"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(151 503) scale(1) rotate(0)">
+<g id="chosen-2">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#143938"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(208 503) scale(1) rotate(0)">
+<g id="chosen-3">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#143938"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(265 503) scale(1) rotate(0)">
+<g id="chosen-4">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#143938"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(322 503) scale(1) rotate(0)">
+<g id="chosen-5">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#143938"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(379 503) scale(1) rotate(0)">
+<g id="chosen-6">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#143938"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(436 503) scale(1) rotate(0)">
+<g id="chosen-7">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#143938"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#96c6bb" />
+<path d="M12 27H35M12 39H32M12 51H24" fill="none" stroke="#fff4d7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(493 503) scale(1) rotate(0)">
+<g id="chosen-8">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#e5dfd1"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#ccc4af" />
+<path d="M15 37H34" fill="none" stroke="#105c57" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g transform="translate(550 503) scale(1) rotate(0)">
+<g id="chosen-9">
+<rect x="0" y="0" width="49" height="64" rx="6" fill="#e5dfd1"/>
+<path d="M33 0H49V16Z" fill="#fffaf0" />
+<path d="M33 0V16H49Z" fill="#ccc4af" />
+<path d="M16 29L33 46M33 29L16 46" fill="none" stroke="#ab4024" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+</g>
+<rect x="0" y="598" width="640" height="99" rx="0" fill="#e6f2ef"/>
+<text id="edit-split" x="31" y="638" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Jev split 50/50 on when to bring service</text>
+<text x="31" y="670" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >animal papers. The question dropped out.</text>
 </svg>

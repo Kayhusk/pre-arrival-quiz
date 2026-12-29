@@ -1,0 +1,490 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="1506" viewBox="0 0 640 1506" role="img" aria-labelledby="route-title route-desc">
+<title id="route-title">House rules quiz</title>
+<desc id="route-desc">In this example, the fictional Harbor Lofts has a 2.0 m garage limit. Claude drafts about a dozen questions with quotes from the rules. Code checks quotes and numbers in right answers. Jev, the AI checker, checks each option against the full page without seeing the key. If a topic the building wants is missing, the app tries again. It keeps a set of 5 to 8 questions that passed. An AI test guest with a 2.3 m van chose street parking after the quiz. The desk can copy a message for guests who need help. Managers see which rules guests miss most and can rewrite them before the next quiz.</desc>
+<style>
+.sky{fill:#fbe5c9}
+.disc{fill:#f79553}
+.wall{fill:#ffd691}
+.roof{fill:#b84b2e}
+.roof-line{stroke:#b84b2e}
+.sea{fill:#67aeab}
+.shade{fill:#226869}
+.shade-line{stroke:#226869}
+.dark{fill:#123e41}
+.cream{fill:#fff6da}
+.cream-line{stroke:#fff6da}
+.van{fill:#f79553}
+.green{fill:#408477}
+.ochre{fill:#e49862}
+.paving{fill:#387778}
+.tyre{fill:#092d34}
+.hill{fill:#d7bba0}
+.sill{fill:#d65632}
+.stop{fill:#a52720}
+</style>
+<rect x="0" y="0" width="640" height="1506" rx="0" fill="#fffaf0"/>
+<g transform="translate(0 0) scale(0.3333333333333333) rotate(0)">
+<g id="sky">
+<rect x="0" y="0" width="1920" height="1080" rx="0" class="sky"/>
+</g>
+<g id="disc">
+<circle cx="870" cy="418" r="86" class="disc"/>
+</g>
+<g id="water">
+<path d="M0 400Q165 393 258 462T550 534L791 572L0 640M732 570Q863 538 986 477T1370 356V640H732" class="hill" />
+<path d="M0 496L232 520L510 588H0M743 595Q849 550 977 532T1320 416V629H743" class="green" />
+<rect x="0" y="577" width="1330" height="330" rx="0" class="sea"/>
+<path d="M0 549L402 599L136 623L228 645H0M1300 550L780 588L1048 602L993 616H1300" class="shade" />
+<path d="M68 461Q80 446 117 448Q140 414 188 444Q234 430 266 461M341 420Q367 396 432 392Q478 347 517 390Q563 388 608 420" class="cream" />
+<g transform="translate(619 396) scale(0.78) rotate(0)">
+<path d="M-28 -10Q-10 -11 0 6Q7 -11 28 -10" fill="none" class="shade-line" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(695 369) scale(0.55) rotate(0)">
+<path d="M-28 -10Q-10 -11 0 6Q7 -11 28 -10" fill="none" class="shade-line" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(689 433) scale(0.46) rotate(0)">
+<path d="M-28 -10Q-10 -11 0 6Q7 -11 28 -10" fill="none" class="shade-line" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<path d="M74 678H210M282 623H405M120 719H310M56 787H133M314 660H382M700 600H784M101 600H134M234 632H271M52 743H196M854 659H974M986 589H1131M873 617H926" fill="none" class="cream-line" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M171 657L313 657L294 675H202" class="dark" />
+<path d="M259 497V645H187Z" class="cream" />
+<path d="M270 536V645H311Z" class="roof" />
+<rect x="258" y="494" width="6" height="168" rx="0" class="dark"/>
+<g transform="translate(47 861) scale(1.477124183006536) rotate(0)">
+<rect x="-6" y="-70" width="12" height="70" rx="0" class="dark"/>
+<path d="M0 -306Q26 -297 30 -64Q27 -22 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="dark" />
+<path d="M0 -306Q-9 -155 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="shade" />
+</g>
+<g transform="translate(119 871) scale(0.9836601307189542) rotate(0)">
+<rect x="-6" y="-70" width="12" height="70" rx="0" class="dark"/>
+<path d="M0 -306Q26 -297 30 -64Q27 -22 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="dark" />
+<path d="M0 -306Q-9 -155 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="shade" />
+</g>
+</g>
+<g id="house">
+<path d="M860 770Q966 639 1144 642Q1220 489 1470 598V900H860" class="green" />
+<g transform="translate(1045 838) scale(1.6339869281045751) rotate(0)">
+<rect x="-6" y="-70" width="12" height="70" rx="0" class="dark"/>
+<path d="M0 -306Q26 -297 30 -64Q27 -22 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="dark" />
+<path d="M0 -306Q-9 -155 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="shade" />
+</g>
+<g transform="translate(1125 844) scale(1.2843137254901962) rotate(0)">
+<rect x="-6" y="-70" width="12" height="70" rx="0" class="dark"/>
+<path d="M0 -306Q26 -297 30 -64Q27 -22 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="dark" />
+<path d="M0 -306Q-9 -155 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="shade" />
+</g>
+<g transform="translate(1222 820) scale(2.1176470588235294) rotate(0)">
+<rect x="-6" y="-70" width="12" height="70" rx="0" class="dark"/>
+<path d="M0 -306Q26 -297 30 -64Q27 -22 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="dark" />
+<path d="M0 -306Q-9 -155 0 -23Q-36 -22 -29 -111Q-19 -303 0 -306" class="shade" />
+</g>
+<rect x="1300" y="172" width="620" height="400" rx="0" class="wall"/>
+<rect x="1333" y="41" width="69" height="119" rx="0" class="dark"/>
+<rect x="1321" y="36" width="94" height="22" rx="0" class="shade"/>
+<rect x="1832" y="64" width="46" height="88" rx="0" class="shade"/>
+<path d="M1218 183L1363 85H1920V183Z" class="roof" />
+<path d="M1218 183H1920V202H1300Z" class="dark" />
+<path d="M1300 202H1920V242H1362Z" class="ochre" />
+<g id="window-tom">
+<g transform="translate(1360 238) scale(1) rotate(0)">
+<rect x="0" y="0" width="108" height="106" rx="0" class="dark"/>
+<rect x="9" y="10" width="90" height="96" rx="0" class="cream"/>
+<rect x="0" y="0" width="108" height="16" rx="0" class="shade"/>
+<rect x="50" y="0" width="8" height="106" rx="0" class="dark"/>
+<rect x="0" y="53" width="108" height="8" rx="0" class="dark"/>
+<rect x="-8" y="106" width="124" height="12" rx="0" class="roof"/>
+</g>
+</g>
+<g transform="translate(1547 238) scale(1) rotate(0)">
+<rect x="0" y="0" width="108" height="106" rx="0" class="dark"/>
+<rect x="9" y="10" width="90" height="96" rx="0" class="cream"/>
+<rect x="0" y="0" width="108" height="16" rx="0" class="shade"/>
+<rect x="50" y="0" width="8" height="106" rx="0" class="dark"/>
+<rect x="0" y="53" width="108" height="8" rx="0" class="dark"/>
+<rect x="-8" y="106" width="124" height="12" rx="0" class="roof"/>
+</g>
+<g transform="translate(1734 238) scale(1) rotate(0)">
+<rect x="0" y="0" width="108" height="106" rx="0" class="dark"/>
+<rect x="9" y="10" width="90" height="96" rx="0" class="cream"/>
+<rect x="0" y="0" width="108" height="16" rx="0" class="shade"/>
+<rect x="50" y="0" width="8" height="106" rx="0" class="dark"/>
+<rect x="0" y="53" width="108" height="8" rx="0" class="dark"/>
+<rect x="-8" y="106" width="124" height="12" rx="0" class="roof"/>
+</g>
+<rect x="1300" y="368" width="620" height="20" rx="0" class="ochre"/>
+<g id="window-desk">
+<g transform="translate(1616 413) scale(1) rotate(0)">
+<rect x="0" y="0" width="215" height="130" rx="0" class="dark"/>
+<rect x="9" y="10" width="197" height="120" rx="0" class="cream"/>
+<rect x="0" y="0" width="215" height="16" rx="0" class="shade"/>
+<rect x="103.5" y="0" width="8" height="130" rx="0" class="dark"/>
+<rect x="0" y="65" width="215" height="8" rx="0" class="dark"/>
+<rect x="-8" y="130" width="231" height="12" rx="0" class="roof"/>
+</g>
+</g>
+<g transform="translate(1360 411) scale(1) rotate(0)">
+<rect x="0" y="0" width="130" height="114" rx="0" class="dark"/>
+<rect x="9" y="10" width="112" height="104" rx="0" class="cream"/>
+<rect x="0" y="0" width="130" height="16" rx="0" class="shade"/>
+<rect x="61" y="0" width="8" height="114" rx="0" class="dark"/>
+<rect x="0" y="57" width="130" height="8" rx="0" class="dark"/>
+<rect x="-8" y="114" width="146" height="12" rx="0" class="roof"/>
+</g>
+<path d="M1575 394h33l-14 61h-33Z" class="roof" />
+<rect x="1561" y="451" width="33" height="15" rx="6" class="roof"/>
+<path d="M1608 394h33l-14 61h-33Z" class="cream" />
+<rect x="1594" y="451" width="33" height="15" rx="6" class="wall"/>
+<path d="M1641 394h33l-14 61h-33Z" class="roof" />
+<rect x="1627" y="451" width="33" height="15" rx="6" class="roof"/>
+<path d="M1674 394h33l-14 61h-33Z" class="cream" />
+<rect x="1660" y="451" width="33" height="15" rx="6" class="wall"/>
+<path d="M1707 394h33l-14 61h-33Z" class="roof" />
+<rect x="1693" y="451" width="33" height="15" rx="6" class="roof"/>
+<path d="M1740 394h33l-14 61h-33Z" class="cream" />
+<rect x="1726" y="451" width="33" height="15" rx="6" class="wall"/>
+<path d="M1773 394h33l-14 61h-33Z" class="roof" />
+<rect x="1759" y="451" width="33" height="15" rx="6" class="roof"/>
+<path d="M1806 394h33l-14 61h-33Z" class="cream" />
+<rect x="1792" y="451" width="33" height="15" rx="6" class="wall"/>
+<path d="M1839 394h33l-14 61h-33Z" class="roof" />
+<rect x="1825" y="451" width="33" height="15" rx="6" class="roof"/>
+</g>
+<g id="garage-back">
+<rect x="1300" y="599" width="620" height="301" rx="0" class="dark"/>
+<path d="M1300 600H1517L1745 900H1300" class="shade" />
+<rect x="1620" y="620" width="152" height="9" rx="4" class="cream"/>
+<g transform="translate(1406 682) scale(1) rotate(0)">
+<rect x="-1" y="114" width="439" height="74" rx="20" class="sea"/>
+<path d="M4 150L20 98L124 81L194 28Q203 21 222 21H319Q355 24 382 89L419 108L435 163H0Z" class="sea" />
+<path d="M150 84L210 36H258V84M270 36H314Q341 35 365 84H270Z" class="dark" />
+<rect x="11" y="118" width="54" height="18" rx="7" class="cream"/>
+<rect x="399" y="108" width="31" height="19" rx="4" class="roof"/>
+<rect x="201" y="99" width="37" height="7" rx="3" class="dark"/>
+<circle cx="102" cy="176" r="42" class="tyre"/>
+<circle cx="102" cy="176" r="21" class="cream"/>
+<circle cx="102" cy="176" r="11" class="shade"/>
+<circle cx="333" cy="176" r="42" class="tyre"/>
+<circle cx="333" cy="176" r="21" class="cream"/>
+<circle cx="333" cy="176" r="11" class="shade"/>
+</g>
+</g>
+<g id="street">
+<rect x="0" y="844" width="1300" height="56" rx="0" class="cream"/>
+<rect x="0" y="844" width="1300" height="11" rx="0" class="shade"/>
+<rect x="0" y="900" width="1920" height="180" rx="0" class="paving"/>
+<rect x="0" y="900" width="1920" height="20" rx="0" class="dark"/>
+<rect x="-50" y="974" width="178" height="12" rx="0" class="cream"/>
+<rect x="294" y="974" width="178" height="12" rx="0" class="cream"/>
+<rect x="638" y="974" width="178" height="12" rx="0" class="cream"/>
+<rect x="982" y="974" width="178" height="12" rx="0" class="cream"/>
+<rect x="1326" y="974" width="178" height="12" rx="0" class="cream"/>
+<rect x="1670" y="974" width="178" height="12" rx="0" class="cream"/>
+<rect x="0" y="1043" width="1920" height="37" rx="0" class="dark"/>
+<path d="M0 925Q132 950 163 1043Q224 950 329 1043H0M1920 900Q1754 884 1689 1043Q1674 1009 1553 1043H1920" class="dark" />
+</g>
+<g id="van">
+<g id="van-body">
+<rect x="385" y="779" width="754" height="54" rx="12" class="tyre"/>
+<path d="M373 798V599Q373 555 416 555H852Q935 555 974 606L1059 705L1142 728Q1173 736 1173 800V811H373Z" class="van" />
+<path d="M373 704H1059L1137 725H373" class="cream" />
+<path d="M373 758H1166L1173 811H373" class="sill" />
+<path d="M853 583H906Q927 583 958 620L1020 691H853Z" class="dark" />
+<path d="M871 594H906L978 678H949Z" class="shade" />
+<path d="M400 564H800L405 585Z" class="wall" />
+<path d="M837 574V764H927M421 598H795V753H421Z" fill="none" class="roof-line" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="862" y="699" width="42" height="12" rx="6" class="dark"/>
+<rect x="748" y="691" width="39" height="12" rx="6" class="dark"/>
+<rect x="359" y="782" width="80" height="39" rx="10" class="tyre"/>
+<rect x="1089" y="785" width="93" height="37" rx="10" class="tyre"/>
+<path d="M1054 724L1017 676H994V692H1014L1030 724" class="dark" />
+<rect x="989" y="650" width="32" height="53" rx="10" class="dark"/>
+<path d="M448 812a86 86 0 0 1 172 0Z" class="dark" />
+<path d="M934 812a86 86 0 0 1 172 0Z" class="dark" />
+</g>
+<g id="wheel-rear">
+<circle cx="534" cy="829" r="71" class="tyre"/>
+<circle cx="534" cy="829" r="43" class="cream"/>
+<circle cx="534" cy="829" r="32" class="shade"/>
+<circle cx="534.0" cy="806.0" r="6" class="dark"/>
+<circle cx="555.9" cy="821.9" r="6" class="dark"/>
+<circle cx="547.5" cy="847.6" r="6" class="dark"/>
+<circle cx="520.5" cy="847.6" r="6" class="dark"/>
+<circle cx="512.1" cy="821.9" r="6" class="dark"/>
+<circle cx="534" cy="829" r="12" class="cream"/>
+</g>
+<g id="wheel-front">
+<circle cx="1020" cy="829" r="71" class="tyre"/>
+<circle cx="1020" cy="829" r="43" class="cream"/>
+<circle cx="1020" cy="829" r="32" class="shade"/>
+<circle cx="1020.0" cy="806.0" r="6" class="dark"/>
+<circle cx="1041.9" cy="821.9" r="6" class="dark"/>
+<circle cx="1033.5" cy="847.6" r="6" class="dark"/>
+<circle cx="1006.5" cy="847.6" r="6" class="dark"/>
+<circle cx="998.1" cy="821.9" r="6" class="dark"/>
+<circle cx="1020" cy="829" r="12" class="cream"/>
+</g>
+<g id="light-front">
+<rect x="1120" y="741" width="52" height="30" rx="10" class="cream"/>
+</g>
+<g id="light-brake">
+<rect x="371" y="675" width="22" height="66" rx="6" class="stop"/>
+<rect x="371" y="710" width="22" height="13" rx="0" class="cream"/>
+</g>
+</g>
+<g id="garage-front">
+<rect x="1859" y="581" width="61" height="319" rx="0" class="wall"/>
+<rect x="1300" y="548" width="620" height="52" rx="0" class="dark"/>
+<rect x="1300" y="548" width="620" height="11" rx="0" class="cream"/>
+<rect x="1300" y="562" width="214" height="38" rx="0" class="dark"/>
+<path d="M1300 562h20l-17 38h-20Z" class="wall" />
+<path d="M1336 562h20l-17 38h-20Z" class="wall" />
+<path d="M1372 562h20l-17 38h-20Z" class="wall" />
+<path d="M1408 562h20l-17 38h-20Z" class="wall" />
+<path d="M1444 562h20l-17 38h-20Z" class="wall" />
+<path d="M1480 562h20l-17 38h-20Z" class="wall" />
+<rect x="1234" y="357" width="137" height="14" rx="0" class="dark"/>
+<rect x="1246" y="355" width="13" height="68" rx="0" class="dark"/>
+<rect x="1123" y="396" width="253" height="119" rx="16" class="cream"/>
+<path d="M1144 403H1355Q1369 403 1369 417V494Q1369 508 1355 508H1144Q1130 508 1130 494V417Q1130 403 1144 403Z" fill="none" class="roof-line" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1249" y="478" font-size="69" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" class="dark" font-weight="700" text-anchor="middle" id="edit-garage-height">2.0 m</text>
+</g>
+</g>
+<path d="M266 185H447" fill="none" stroke="#143938" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6"/>
+<path d="M447 185V200" fill="none" stroke="#ab4024" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<text x="24" y="79" font-size="42" font-family="Georgia, Times New Roman, serif" fill="#143938" font-weight="400" >House rules <tspan font-style="italic" fill="#105c57">quiz</tspan></text>
+<text x="27" y="110" font-size="22" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#105c57" font-weight="400" >A fictional building</text>
+<rect x="0" y="360" width="640" height="54" rx="0" fill="#143938"/>
+<text x="320" y="396" font-size="24" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#fffaf0" font-weight="700" text-anchor="middle" id="edit-limit">Harbor Lofts   /   Garage limit 2.0 m</text>
+<g id="drafts">
+<g transform="translate(43 430) scale(0.68) rotate(-7)">
+<rect x="11" y="7" width="74" height="88" rx="5" fill="#143938"/>
+<rect x="6" y="2" width="74" height="88" rx="5" fill="#f6d9a7"/>
+<path d="M58 2L80 23H58Z" fill="#fffaf0" />
+<path d="M18 27H43M18 40H66M18 53H56M18 66H48" fill="none" stroke="#105c57" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<path d="M121 470H159M150 462L159 470L150 478" fill="none" stroke="#105c57" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+<g transform="translate(180 448) scale(1) rotate(0)">
+<g transform="translate(0 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(35 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(70 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(105 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(140 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(175 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(210 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(245 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(280 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(315 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(350 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g transform="translate(385 0) scale(1) rotate(0)">
+<rect x="0" y="0" width="31" height="42" rx="4" fill="#105c57"/>
+<path d="M21 0L31 10H21Z" fill="#e6f2ef" />
+<path d="M6 18H23M6 25H18" fill="none" stroke="#fffaf0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<text id="edit-drafts" x="33" y="525" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Claude writes about a dozen questions</text>
+<text x="33" y="557" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >with quotes from the rules. Code checks</text>
+<text x="33" y="589" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >quotes and numbers in each right answer.</text>
+</g>
+<g id="verify">
+<rect x="0" y="610" width="640" height="175" rx="0" fill="#e6f2ef"/>
+<g transform="translate(30 643) scale(0.99) rotate(0)">
+<circle cx="48" cy="45" r="37" fill="#143938"/>
+<circle cx="48" cy="45" r="29" fill="#b9e2d9"/>
+<path d="M73 72L92 91" fill="none" stroke="#143938" stroke-width="13" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M32 46l11 11 21 -25" fill="none" stroke="#105c57" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M27 31Q31 24 38 23" fill="none" stroke="#fffaf0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="152" y="655" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Jev, the AI checker, reads every</text>
+<text x="152" y="690" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >option against the full page</text>
+<text x="152" y="725" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >without seeing the answer key.</text>
+</g>
+<g id="select">
+<g transform="translate(35 815) scale(0.85) rotate(-5)">
+<path d="M27 45V31a22 22 0 0 1 44 0V45" fill="none" stroke="#143938" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="14" y="40" width="70" height="55" rx="8" fill="#143938"/>
+<rect x="14" y="36" width="70" height="55" rx="8" fill="#ff9958"/>
+<circle cx="49" cy="59" r="9" fill="#143938"/>
+<path d="M46 61H52L55 77H43Z" fill="#143938" />
+</g>
+<text x="152" y="827" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >If a topic the building wants</text>
+<text x="152" y="860" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >is missing, the app tries again.</text>
+<text x="152" y="893" id="edit-final-count" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >It keeps a set of 5 to 8</text>
+<text x="152" y="926" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >questions that passed.</text>
+</g>
+<g id="street-parking">
+<rect x="0" y="954" width="640" height="154" rx="0" fill="#fbe5c9"/>
+<circle cx="62" cy="1023" r="44" fill="#ff9958"/>
+<path d="M0 1024Q98 972 180 1029Q318 955 432 1015L640 998V1070H0" fill="#88bdb0" />
+<rect x="0" y="1038" width="640" height="37" rx="0" fill="#5aaea9"/>
+<path d="M13 1046H60M75 1056H150M25 1058H51" fill="none" stroke="#fff4d7" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M442 996L486 964H640V1078H442Z" fill="#ffdda8" />
+<path d="M421 998L481 958H640V998Z" fill="#ab4024" />
+<rect x="429" y="998" width="211" height="6" rx="0" fill="#143938"/>
+<rect x="466" y="1018" width="30" height="49" rx="0" fill="#143938"/>
+<rect x="469" y="1022" width="24" height="40" rx="0" fill="#fff4d7"/>
+<rect x="480" y="1020" width="3" height="43" rx="0" fill="#143938"/>
+<rect x="467" y="1037" width="27" height="4" rx="0" fill="#143938"/>
+<rect x="513" y="1018" width="30" height="49" rx="0" fill="#143938"/>
+<rect x="516" y="1022" width="24" height="40" rx="0" fill="#fff4d7"/>
+<rect x="527" y="1020" width="3" height="43" rx="0" fill="#143938"/>
+<rect x="514" y="1037" width="27" height="4" rx="0" fill="#143938"/>
+<rect x="560" y="1018" width="30" height="49" rx="0" fill="#143938"/>
+<rect x="563" y="1022" width="24" height="40" rx="0" fill="#fff4d7"/>
+<rect x="574" y="1020" width="3" height="43" rx="0" fill="#143938"/>
+<rect x="561" y="1037" width="27" height="4" rx="0" fill="#143938"/>
+<rect x="607" y="1018" width="30" height="49" rx="0" fill="#143938"/>
+<rect x="610" y="1022" width="24" height="40" rx="0" fill="#fff4d7"/>
+<rect x="621" y="1020" width="3" height="43" rx="0" fill="#143938"/>
+<rect x="608" y="1037" width="27" height="4" rx="0" fill="#143938"/>
+<rect x="0" y="1074" width="640" height="34" rx="0" fill="#24696a"/>
+<rect x="0" y="1073" width="640" height="5" rx="0" fill="#143938"/>
+<g transform="translate(-13 824) scale(0.28) rotate(0)">
+<g id="parked-van">
+<g id="parked-van-body">
+<rect x="385" y="779" width="754" height="54" rx="12" class="tyre"/>
+<path d="M373 798V599Q373 555 416 555H852Q935 555 974 606L1059 705L1142 728Q1173 736 1173 800V811H373Z" class="van" />
+<path d="M373 704H1059L1137 725H373" class="cream" />
+<path d="M373 758H1166L1173 811H373" class="sill" />
+<path d="M853 583H906Q927 583 958 620L1020 691H853Z" class="dark" />
+<path d="M871 594H906L978 678H949Z" class="shade" />
+<path d="M400 564H800L405 585Z" class="wall" />
+<path d="M837 574V764H927M421 598H795V753H421Z" fill="none" class="roof-line" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="862" y="699" width="42" height="12" rx="6" class="dark"/>
+<rect x="748" y="691" width="39" height="12" rx="6" class="dark"/>
+<rect x="359" y="782" width="80" height="39" rx="10" class="tyre"/>
+<rect x="1089" y="785" width="93" height="37" rx="10" class="tyre"/>
+<path d="M1054 724L1017 676H994V692H1014L1030 724" class="dark" />
+<rect x="989" y="650" width="32" height="53" rx="10" class="dark"/>
+<path d="M448 812a86 86 0 0 1 172 0Z" class="dark" />
+<path d="M934 812a86 86 0 0 1 172 0Z" class="dark" />
+</g>
+<g id="parked-wheel-rear">
+<circle cx="534" cy="829" r="71" class="tyre"/>
+<circle cx="534" cy="829" r="43" class="cream"/>
+<circle cx="534" cy="829" r="32" class="shade"/>
+<circle cx="534.0" cy="806.0" r="6" class="dark"/>
+<circle cx="555.9" cy="821.9" r="6" class="dark"/>
+<circle cx="547.5" cy="847.6" r="6" class="dark"/>
+<circle cx="520.5" cy="847.6" r="6" class="dark"/>
+<circle cx="512.1" cy="821.9" r="6" class="dark"/>
+<circle cx="534" cy="829" r="12" class="cream"/>
+</g>
+<g id="parked-wheel-front">
+<circle cx="1020" cy="829" r="71" class="tyre"/>
+<circle cx="1020" cy="829" r="43" class="cream"/>
+<circle cx="1020" cy="829" r="32" class="shade"/>
+<circle cx="1020.0" cy="806.0" r="6" class="dark"/>
+<circle cx="1041.9" cy="821.9" r="6" class="dark"/>
+<circle cx="1033.5" cy="847.6" r="6" class="dark"/>
+<circle cx="1006.5" cy="847.6" r="6" class="dark"/>
+<circle cx="998.1" cy="821.9" r="6" class="dark"/>
+<circle cx="1020" cy="829" r="12" class="cream"/>
+</g>
+<g id="parked-light-front">
+<rect x="1120" y="741" width="52" height="30" rx="10" class="cream"/>
+</g>
+<g id="parked-light-brake">
+<rect x="371" y="675" width="22" height="66" rx="6" class="stop"/>
+<rect x="371" y="710" width="22" height="13" rx="0" class="cream"/>
+</g>
+</g>
+</g>
+<rect x="349" y="997" width="6" height="80" rx="0" fill="#143938"/>
+<rect x="327" y="966" width="50" height="54" rx="6" fill="#143938"/>
+<text x="352" y="1007" font-size="38" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#fffaf0" font-weight="700" text-anchor="middle" >P</text>
+<rect x="17" y="1098" width="59" height="3" rx="0" fill="#fff4d7"/>
+<rect x="134" y="1098" width="59" height="3" rx="0" fill="#fff4d7"/>
+<rect x="251" y="1098" width="59" height="3" rx="0" fill="#fff4d7"/>
+<rect x="368" y="1098" width="59" height="3" rx="0" fill="#fff4d7"/>
+<rect x="485" y="1098" width="59" height="3" rx="0" fill="#fff4d7"/>
+<rect x="602" y="1098" width="59" height="3" rx="0" fill="#fff4d7"/>
+</g>
+<g id="guest">
+<g transform="translate(38 1130) scale(0.88) rotate(5)">
+<rect x="19" y="1" width="61" height="99" rx="10" fill="#143938"/>
+<rect x="25" y="8" width="49" height="79" rx="6" fill="#cfece3"/>
+<rect x="39" y="6" width="21" height="6" rx="3" fill="#143938"/>
+<circle cx="50" cy="93" r="3" fill="#fff4d7"/>
+<rect x="32" y="21" width="34" height="27" rx="3" fill="#24696a"/>
+<path d="M32 44L44 32L53 40L65 27V48H32" fill="#5aaea9" />
+<circle cx="41" cy="29" r="5" fill="#ff9958"/>
+<path d="M39 65l7 7 14 -16" fill="none" stroke="#105c57" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="152" y="1150" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >After the quiz, an AI test guest</text>
+<text x="152" y="1184" id="edit-van" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >with a 2.3 m van chose to park</text>
+<text x="152" y="1218" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >on the street.</text>
+</g>
+<g id="desk">
+<g transform="translate(33 1248) scale(0.9) rotate(0)">
+<rect x="3" y="80" width="94" height="10" rx="5" fill="#143938"/>
+<rect x="10" y="71" width="80" height="8" rx="2" fill="#24696a"/>
+<rect x="46" y="15" width="8" height="18" rx="0" fill="#143938"/>
+<rect x="38" y="12" width="24" height="8" rx="4" fill="#143938"/>
+<path d="M10 69Q10 26 50 26Q90 26 90 69Z" fill="#ff9958" />
+<path d="M50 26Q78 39 72 69H90Q90 27 50 26" fill="#e36a40" />
+<path d="M24 53Q27 42 38 39" fill="none" stroke="#fff4d7" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M14 30L6 23M85 30L94 23" fill="none" stroke="#105c57" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="152" y="1285" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Front desk staff see who needs</text>
+<text x="152" y="1319" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >help and can copy a message.</text>
+</g>
+<g id="loop">
+<g transform="translate(35 1376) scale(0.88) rotate(0)">
+<rect x="8" y="9" width="84" height="68" rx="6" fill="#143938"/>
+<rect x="14" y="15" width="72" height="55" rx="2" fill="#e6f2ef"/>
+<rect x="22" y="47" width="12" height="16" rx="0" fill="#24696a"/>
+<rect x="42" y="25" width="12" height="38" rx="0" fill="#e36a40"/>
+<rect x="62" y="34" width="12" height="29" rx="0" fill="#105c57"/>
+<rect x="44" y="77" width="12" height="13" rx="0" fill="#143938"/>
+<rect x="27" y="87" width="46" height="6" rx="2" fill="#143938"/>
+</g>
+<path d="M30 1434Q13 1391 47 1366H87M82 1360L89 1366L82 1372" fill="none" stroke="#105c57" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<text x="152" y="1394" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >Managers see the most missed</text>
+<text x="152" y="1428" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >rules and can rewrite them</text>
+<text x="152" y="1462" font-size="26" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >before the next quiz.</text>
+</g>
+</svg>

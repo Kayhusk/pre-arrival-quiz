@@ -1,56 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="432" height="445" viewBox="0 0 432 445" role="img">
-  <title>How I work with AI</title>
-  <desc>I set the goal. The builder and designers make the app. A reviewer and an outside AI reader send findings back to the authors for repair and a fresh check. I decide what ships.</desc>
-  <style>
-    text{font:21px Arial,sans-serif;fill:#103b43}
-    .head{font:bold 26px Georgia,serif}
-    .label{font-weight:bold}.number{font:bold 32px Arial,sans-serif}
-    .paper{fill:#faf5e7}.line{stroke:#abcac1}
-    .ink{stroke:#103b43}.sea{fill:#15655e}.rust{fill:#9b3523}
-    .return{stroke:#9b3523}.route{stroke:#15655e}
-    .mist{fill:#cce9e4}.sand{fill:#ffde9f}
-    @media (prefers-color-scheme:dark){
-      text{fill:#fff4d8}.paper{fill:#123544}.line{stroke:#406571}
-      .ink{stroke:#fff4d8}.sea{fill:#8fe3ce}.rust{fill:#ffaf8e}
-      .return{stroke:#ffaf8e}.route{stroke:#8fe3ce}
-      .mist{fill:#26555d}.sand{fill:#724630}
-    }
-  </style>
-  <rect width="432" height="445" rx="14" class="paper"/>
-  <path class="mist" d="M14 0h404q14 0 14 14v62H0V14Q0 0 14 0Z"/>
-  <path class="mist" d="M0 368h432v63q0 14-14 14H14Q0 445 0 431Z"/>
-  <!-- The same person opens and closes the work. -->
-  <g fill="none" stroke="#103b43" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
-    <circle cx="42" cy="37" r="23" fill="#ffbe6b"/>
-    <path d="M32 48V24l21 6-21 7"/>
-    <circle cx="42" cy="406" r="23" fill="#ffbe6b"/>
-    <path d="M30 406l9 9 16-19" stroke-width="4"/>
-  </g>
-  <text x="82" y="47" class="head">I set the goal.</text>
-  <text x="82" y="415" class="head">I decide what ships.</text>
-  <g class="route" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M42 66v43m-7-8 7 8 7-8M42 170v82m-7-8 7 8 7-8M42 311v44m-7-8 7 8 7-8"/>
-  </g>
-  <!-- Pencil and magnifying glass. -->
-  <g stroke="#103b43" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5">
-    <circle cx="42" cy="140" r="24" fill="#8ed4c8"/>
-    <path fill="#fff4cf" d="M29 154l3-11 19-19 8 8-19 19z"/>
-    <path d="M32 143l8 8m6-22 8 8m-18 10 14-14"/>
-    <circle cx="42" cy="282" r="24" fill="#8ed4c8"/>
-    <circle cx="38" cy="278" r="11" fill="#fff4cf"/>
-    <path d="M46 286l10 10" stroke-width="5"/>
-  </g>
-  <text x="82" y="121" class="head">Build</text>
-  <text x="82" y="149">AI builder and</text>
-  <text x="82" y="176">two AI designers</text>
-  <text x="82" y="263" class="head">Check</text>
-  <text x="82" y="291">AI reviewer and</text>
-  <text x="82" y="318">outside AI reader</text>
-  <text class="sea label" x="61" y="222">Test again</text>
-  <g class="return" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M268 285h111q18 0 18-18V158q0-18-18-18H268m9-7-9 7 9 7"/>
-  </g>
-  <text x="377" y="196" class="rust label" text-anchor="end">Send bugs</text>
-  <text x="377" y="222" class="rust label" text-anchor="end">back to</text>
-  <text x="377" y="248" class="rust label" text-anchor="end">the author</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="852" viewBox="0 0 640 852" role="img" aria-labelledby="work-title work-desc">
+<title id="work-title">Who checks the work?</title>
+<desc id="work-desc">Edward Bowie sets the goal and decides what ships. An AI builder and two AI designers make the app. The designers check each other. A separate AI reviewer and an outside AI reader send issues back to the authors for fixes and another check.</desc>
+<style>
+@media screen and (prefers-reduced-motion: no-preference){
+@keyframes workBeat1{0%,3%,100%{transform:translateY(0)}10%{transform:translateY(10px)}17%{transform:translateY(0)}}
+@keyframes workBeat2{0%,19%,100%{transform:translateY(0)}28%{transform:translateY(-10px)}37%{transform:translateY(0)}}
+#handover path:first-child{animation:workBeat1 9s ease-in-out infinite}
+#handover path:last-of-type{animation:workBeat2 9s ease-in-out infinite}
+
+}
+</style>
+<rect x="0" y="0" width="640" height="852" rx="0" fill="#fffaf0"/>
+<text x="32" y="49" font-size="22" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#105c57" font-weight="700" letter-spacing="2">EDWARD BOWIE</text>
+<text x="30" y="116" font-size="43" font-family="Georgia, Times New Roman, serif" fill="#143938" font-weight="400" >How I work with AI</text>
+<rect x="0" y="155" width="640" height="105" rx="0" fill="#143938"/>
+<text x="318" y="221" font-size="38" font-family="Georgia, Times New Roman, serif" fill="#fffaf0" font-weight="400" text-anchor="middle" >I set the goal</text>
+<path d="M320 260V302" fill="none" stroke="#105c57" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M308 293H332L320 310Z" fill="#105c57" />
+<g id="authors">
+<g transform="translate(43 351) scale(0.88) rotate(-7)">
+<rect x="11" y="7" width="74" height="88" rx="5" fill="#143938"/>
+<rect x="6" y="2" width="74" height="88" rx="5" fill="#f6d9a7"/>
+<path d="M58 2L80 23H58Z" fill="#fffaf0" />
+<path d="M18 27H43M18 40H66M18 53H56M18 66H48" fill="none" stroke="#105c57" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="153" y="355" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" id="edit-makers" >One AI builder, two AI designers</text>
+<text x="153" y="397" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >The designers check each</text>
+<text x="153" y="429" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >other’s screens.</text>
+</g>
+<g id="handover">
+<path d="M88 451V537M77 524L88 537L99 524" fill="none" stroke="#105c57" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M46 554Q12 548 13 501Q13 454 45 444M31 442L46 444L40 460" fill="none" stroke="#ab4024" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+<text x="143" y="502" font-size="24" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#ab4024" font-weight="700" >Fix and check again</text>
+</g>
+<g id="review">
+<g transform="translate(36 561) scale(0.86) rotate(0)">
+<circle cx="48" cy="45" r="37" fill="#143938"/>
+<circle cx="48" cy="45" r="29" fill="#b9e2d9"/>
+<path d="M73 72L92 91" fill="none" stroke="#143938" stroke-width="13" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M32 46l11 11 21 -25" fill="none" stroke="#105c57" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M27 31Q31 24 38 23" fill="none" stroke="#fffaf0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="153" y="580" font-size="29" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="700" id="edit-readers" >Two independent checks</text>
+<text x="153" y="621" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >An AI reviewer and an outside</text>
+<text x="153" y="653" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >AI reader send problems back</text>
+<text x="153" y="685" font-size="25" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#143938" font-weight="400" >to the authors.</text>
+</g>
+<path d="M320 704V746" fill="none" stroke="#105c57" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M308 735H332L320 752Z" fill="#105c57" />
+<rect x="0" y="752" width="640" height="100" rx="0" fill="#143938"/>
+<text x="320" y="816" font-size="38" font-family="Georgia, Times New Roman, serif" fill="#fffaf0" font-weight="400" text-anchor="middle" >I decide what ships</text>
 </svg>
