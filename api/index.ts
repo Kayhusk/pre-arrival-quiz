@@ -5,11 +5,12 @@ import { Store } from '../src/store.ts';
 import { protectedHandler } from '../src/hosted.ts';
 import { hostedOrigins, requestOrigin } from '../src/origins.ts';
 import { retryingApplication } from '../src/retry.ts';
+import {config} from '../src/config.ts';
 
 const accessCode = process.env.DEMO_ACCESS_CODE;
 const connection = process.env.DATABASE_URL;
 const application = retryingApplication(async () => {
-  if (!accessCode || !connection) throw new Error('Hosted configuration is incomplete.');
+  if ((config.hostedAccess==='code'&&!accessCode) || !connection) throw new Error('Hosted configuration is incomplete.');
   const database = new PostgresDatabase(connection);
   attachDatabasePool(database.pool);
   const store = new Store(database);
@@ -17,6 +18,7 @@ const application = retryingApplication(async () => {
 });
 
 export default async function entry(req: IncomingMessage, res: ServerResponse) {
+  res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
   try {
     const origin = requestOrigin(req.headers.host,hostedOrigins(process.env));
     if (!origin) { res.writeHead(421,{'Cache-Control':'no-store'}); res.end('This host does not serve this demo.'); return; }

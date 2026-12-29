@@ -48,6 +48,7 @@ function goOn(quiz: Quiz, attempt: Attempt): string {
 export function handler(store: Store, origin: string) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
@@ -58,6 +59,7 @@ export function handler(store: Store, origin: string) {
       const url = new URL(path, origin);
       path = url.pathname;
       if (method !== 'GET' && req.headers.origin && req.headers.origin !== origin) throw new AppError(403, 'origin_rejected', 'Use this app to send your answers.');
+      if(method==='GET'&&path==='/robots.txt') {res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});res.end('User-agent: *\nDisallow: /\n');return;}
       if (method === 'GET' && ['/style.css', '/staff.css', '/app.js', '/icon.svg', '/subjects.svg', '/harbor.svg', '/street.svg', '/fonts/dm-sans.woff2', '/fonts/source-serif-4-normal.woff2', '/fonts/source-serif-4-italic.woff2'].includes(path)) {
         const contents = await readFile(`public${path}`);
         res.writeHead(200, { 'Content-Type': path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.js') ? 'text/javascript; charset=utf-8' : path.endsWith('.woff2') ? 'font/woff2' : 'image/svg+xml' }); res.end(contents); return;

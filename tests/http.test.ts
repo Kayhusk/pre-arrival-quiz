@@ -7,10 +7,11 @@ import { handler } from '../src/http.ts';
 import { recordedQuizzes } from '../src/quizzes.ts';
 import { hostedHandler,protectedHandler } from '../src/hosted.ts';
 import { seedDemo } from '../src/demo.ts';
+import {config,checkedSettings} from '../src/config.ts';
 
 async function app(accessCode?: string, now = '2026-12-29T17:00:00Z') {
   const store = new Store('memory://',undefined,()=>new Date(now)); await store.init();
-  const serve=accessCode === undefined ? handler(store, 'http://127.0.0.1:0') : hostedHandler(store,'http://127.0.0.1:0',accessCode);
+  const serve=accessCode === undefined ? handler(store, 'http://127.0.0.1:0') : hostedHandler(store,'http://127.0.0.1:0',accessCode,'code');
   const server = createServer((req,res)=>{
     // Vercel documents request.body as a lazy getter; native streams must work without accessing it.
     Object.defineProperty(req,'body',{get(){throw new Error('The optional helper was accessed.');}});
@@ -25,10 +26,25 @@ const form = (data: URLSearchParams) => ({ method: 'POST', redirect: 'manual' as
 
 test('an unauthenticated hosted request never initializes the database',async()=>{
   let loads=0;
-  const server=createServer(protectedHandler(async()=>{loads++;throw new Error('Database must stay asleep.');},'https://demo.example','unit-test-code'));
+  const server=createServer(protectedHandler(async()=>{loads++;throw new Error('Database must stay asleep.');},'https://demo.example','unit-test-code','code'));
   server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');
   try {for(const path of ['/','/api/health','/style.css']) assert.equal((await fetch(`http://127.0.0.1:${address.port}${path}`)).status,401);assert.equal(loads,0);}
   finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
+});
+
+test('only reviewed config opens hosting; open pages, files and API retain origin checks and noindex',async()=>{
+  assert(['code','open'].includes(config.hostedAccess));
+  for(const hostedAccess of [undefined,'OPEN','anything']) assert.throws(()=>checkedSettings({...config,hostedAccess}),/Hosted access/);
+  assert.throws(()=>checkedSettings({...config,hostedDailyQuizLimit:undefined}),/daily quiz limit/);
+  assert.throws(()=>checkedSettings({...config,hostedAccess:'open',hostedDailyQuizLimit:0}),/daily quiz limit/);
+  const store=new Store('memory://',undefined,()=>new Date('2026-12-29T17:00:00Z'));await store.init();
+  let loads=0;const server=createServer(protectedHandler(async()=>{loads++;return store;},'http://127.0.0.1:0','','open'));
+  server.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert(address&&typeof address!=='string');const base=`http://127.0.0.1:${address.port}`;
+  try {
+    for(const path of ['/','/style.css','/api/health','/robots.txt']) {const response=await fetch(base+path);assert.equal(response.status,200);assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow, noarchive');assert(!response.headers.has('www-authenticate'));}
+    assert.equal(loads,4);assert((await (await fetch(base+'/robots.txt')).text()).includes('Disallow: /'));
+    const foreign=await fetch(base+'/api/arrivals',{...json({buildingId:'pine-court',guestName:'Wrong origin',arrivalDate:'2026-12-30'}),headers:{'content-type':'application/json',origin:'https://outside.example'}});assert.equal(foreign.status,403);assert.equal((await store.manager('pine-court')).totalArrivals,0);
+  } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await store.close();}
 });
 
 test('a raw backslash path answers 400 and leaves the app serving',async()=>{

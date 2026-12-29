@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 export type Settings = {
   host: string; port: number; dataDir: string; maxPoints: number; weightRatio: number;
+  hostedAccess: 'code'|'open'; hostedDailyQuizLimit: number;
   minQuestions: number; maxQuestions: number; maxCorrectOptions: number;
   bodyLimitBytes: number; guestNameLimit: number; smallSampleSize: number; arrivalWindowDays: number;
   recordedRevision: number; flagShare: number; soonDays: number; messageLineLength: number; subjects: Record<string,string[]>; buildings: Building[];
@@ -12,6 +13,8 @@ export type Building = { id: string; name: string; desk: string; deskContact: st
 export function checkedSettings(input: unknown): Settings {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Settings must be an object.');
   const value = input as Settings;
+  if(!['code','open'].includes(value.hostedAccess)) throw new Error('Hosted access must be code or open, explicitly in config.json.');
+  if(!Number.isSafeInteger(value.hostedDailyQuizLimit)||value.hostedDailyQuizLimit<=0) throw new Error('A positive hosted daily quiz limit is required.');
   for (const key of ['port','maxPoints','weightRatio','minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','flagShare','soonDays','messageLineLength'] as const) if (!Number.isFinite(value[key]) || value[key] <= 0) throw new Error(`Invalid settings: ${key}`);
   if (value.minQuestions > value.maxQuestions || value.maxCorrectOptions >= 4 || value.port < 1024 || value.port > 65535 || !Number.isInteger(value.port) || value.flagShare > 1) throw new Error('Invalid settings bounds.');
   for (const key of ['minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','soonDays','messageLineLength'] as const) if (!Number.isSafeInteger(value[key])) throw new Error(`Invalid integer setting: ${key}`);
