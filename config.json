@@ -2,7 +2,7 @@
   "host": "127.0.0.1",
   "port": 8813,
   "dataDir": "./data/postgres",
-  "hostedAccess": "code",
+  "hostedAccess": "open",
   "hostedDailyQuizLimit": 10,
   "maxPoints": 4,
   "weightRatio": 1.1,
