@@ -4,7 +4,7 @@ Each version is one state of the app that was reviewed as a whole. The number ma
 
 ## 0.3.1, 29 December 2026
 
-AI agents checked the 34 points of my audit again on the version that was online. 25 were closed and 9 were not, one of them because a late change had brought it back. This version works on those nine.
+AI agents checked the 34 points of my audit again on the version that was online. 25 were closed and 9 were not, one of them because a late change had brought it back. This version closes five of those nine. The other four stand under **Still open**.
 
 **What guests notice**
 - The result page starts with **What you missed**. The rules on what they bring come after it, and no rule stands there twice. If everything they missed is about one thing they told us, such as the car, it stays together in that card.
@@ -13,16 +13,18 @@ AI agents checked the 34 points of my audit again on the version that was online
 **What front desk staff notice**
 - **Good to tell them** is one line per guest, with the rule, the message and the buttons one press away. Among 20 made-up guests, 3 stand as open cards instead of 14.
 - **Good to ask them** is new: guests who missed nothing, but skipped **Your stay** or aren't sure about something that would have to be arranged. Until now they stood under **Nothing to do**. A message with the question is ready.
+- Guests who left such a thing open and also missed a rule stay where they are, and until they arrive their message asks the same question. Only whoever pressed **I need help with this** or sent no answers gets a message without it.
 
 **What developers notice**
 - The storage code for the desk only reads and writes. `desk-rows.ts` decides what each guest needs, and `message.ts` writes the message.
-- Every request that fails writes one JSON line: which page, what the visitor got, the error code, and where in the code it broke. So does a rules page that can't be read. No guest link, name, answer or error text is in it.
+- Every request that fails writes one JSON line: which page and what the visitor got, plus the code when the app itself refused it, or the place in the code when something crashed. So does a rules page that can't be read. No guest link, name, answer or error text is in it.
 - `GET /api/desk` has a new state, `ask`, and a new field, `unsaid`.
 
 **Still open**
 - Whether a rule is about a second car or an arrival outside check-in hours is still read from its English words.
 - A correction can be one sentence that explains too little on its own.
 - **Your stay** asks if a guest arrives early or late, not at what time.
+- The README is still long: a first-time reader skimmed its second half.
 
 ## 0.3.0, 29 December 2026
 

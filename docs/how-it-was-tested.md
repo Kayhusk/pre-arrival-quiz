@@ -34,7 +34,7 @@ See the [planted test](../fixtures/trust/harbor-lofts.json#L237-L243), [parking 
 
 With 37 tests green, an AI reader hit form-resubmission errors three times on Back. Earlier Claude calls dropped after 60 seconds of silence before streaming fixed them, and one reader saw "you're all set" when pets went unasked.
 
-After 0.2.0 went online, I walked through the app and code myself. That check found staff pages open without a sign-in, a front desk list so long that nobody would read it, headings and quotes that were not checked against the rules, code that broke when English wording changed, an exam-like tone, and a README that was too long. Version 0.3.0 fixed most of it. AI agents then checked all 34 points again on the version that was online: 25 were closed and 9 were not, one of them because a late change had brought it back. Version 0.3.1 works on those nine, and [what is still open](../CHANGELOG.md) stands at its end.
+After 0.2.0 went online, I walked through the app and code myself. That check found staff pages open without a sign-in, a front desk list so long that nobody would read it, headings and quotes that were not checked against the rules, code that broke when English wording changed, an exam-like tone, and a README that was too long. Version 0.3.0 fixed most of it. AI agents then checked all 34 points again on the version that was online: 25 were closed and 9 were not, one of them because a late change had brought it back. Version 0.3.1 closes five of those nine; [the changelog](../CHANGELOG.md) names the other four.
 
 ## Real runs and strange rules pages
 

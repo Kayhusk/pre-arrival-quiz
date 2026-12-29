@@ -37,11 +37,9 @@ export async function watched(req: IncomingMessage, res: ServerResponse, answer:
       });
   }
 }
-/** Somebody who hasn't signed in yet and a scanner looking for pages we never had are no failures. A guest whose link no longer opens is one. */
+/** Somebody who hasn't signed in yet and a scanner looking for pages we never had are no failures. A guest whose link no longer opens is one, and so is a refusal that a friendly page explains. */
 const worthALine = (answered: number, error: unknown) =>
-  answered >= 400 &&
-  answered !== 401 &&
-  (answered !== 404 || (error instanceof AppError && error.code !== "not_found"));
+  error instanceof AppError ? error.code !== "not_found" : answered >= 400 && answered !== 401 && answered !== 404;
 
 /** Every word our own addresses are made of. Whatever else stands in a path may be a guest's private link, so it never reaches the line. */
 const ourWords = new Set(

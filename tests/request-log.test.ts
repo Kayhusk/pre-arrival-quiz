@@ -118,6 +118,25 @@ test("a guest link that no longer opens is a line; scanners and people who still
   assert.deepEqual((await asked(locked, (base) => fetch(`${base}/`))).lines, []);
 });
 
+test("a guest who can't start because the questions are paused gets a friendly page, and the log still says why", async () => {
+  const { status, lines, raw } = await asked(app, async (base, store) => {
+    const { token } = await store.createArrival({
+      buildingId: "harbor-lofts",
+      guestName: "Zebulon",
+      arrivalDate: "2026-12-30",
+    });
+    const page = store.source;
+    store.source = (id) => page(id) + "\n\nNo candles in any unit.\n";
+    return fetch(`${base}/guest/${token}`);
+  });
+  assert.equal(status, 200);
+  assert.deepEqual(
+    lines.map(({ route, answered, code }) => [route, answered, code]),
+    [["GET /guest/:id", 200, "rules_changed"]],
+  );
+  assert(!raw.includes("Zebulon"));
+});
+
 test("only words of our own addresses and files reach the log", () => {
   assert.equal(routeOf("POST", "/api/guest/abc/attempts/def/submit"), "POST /api/guest/:id/attempts/:id/submit");
   assert.equal(routeOf("GET", "/"), "GET /");
