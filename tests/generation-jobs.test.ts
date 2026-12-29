@@ -56,6 +56,17 @@ test('a held form cannot replace a changed current version, changed source or a 
   }
 });
 
+test('upgraded runs use their original start time before the sequence assigned during migration',async()=>{
+  const x=await setup();
+  try {
+    const id=await x.jobs.reserve(x.current.buildingId);await x.jobs.hold(id,{},x.draft);
+    await x.store.db.query("INSERT INTO generation_runs(id,building_id,started_at,status) VALUES ($1,$2,$3,'failed')",[randomUUID(),x.current.buildingId,'2026-12-28T17:00:00Z']);
+    assert.equal((await x.jobs.latest(x.current.buildingId))!.id,id);
+    await x.jobs.useDraft(id);
+    assert.equal((await x.store.currentQuiz(x.current.buildingId)).id,x.draft.quiz.id);
+  } finally {await x.store.close();}
+});
+
 test('concurrent starts return before work ends, spend once and keep one result after completion',async()=>{
   const x=await setup();let calls=0,release:()=>void=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});
   const kept:Promise<unknown>[]=[],identity={key:randomUUID(),role:'manager',path:'/manager/quizzes'};

@@ -30,7 +30,7 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
   return rows.map(({ arrival: stored, attempt, actions, replies }) => {
     const arrival = demoArrival(stored, this.now()), quiz = attempt ? quizzes.get(attempt.quizId)! : currentQuiz, stay = attempt?.submittedAt ? attempt.stay ?? null : null, said = replies ?? {};
     if (arrival.isDemo && !isToday(actions.messageSentAt)) actions = { ...actions, messageSentAt: null, sentBy: '' };
-    if (arrival.isDemo && !isToday(actions.settledAt)) actions = { ...actions, settledAt: null, settledBy: '', outcome: '' };
+    if (arrival.isDemo && actions.settledAt && !isToday(actions.settledAt)) actions = { ...actions, settledAt: null, settledBy: '', outcome: '' };
     const help = Object.keys(said).filter(topic => said[topic] === 'help');
     const issues: Issue[] = (attempt?.result?.questions ?? []).map(result => {
       const question = quiz!.questions.find(q => q.id === result.questionId)!, about = topicsOf(question, topics);
@@ -79,8 +79,8 @@ export async function mark(this: Store, arrivalId: string, attemptId: string | n
     if (current.revision === expectedRevision + 1 && current.last_action === action) return;
     if (current.revision !== expectedRevision) throw new AppError(409, 'desk_changed', 'This desk line has changed. Reload it before changing its state.');
     if (action === 'undo') await tx.query(`UPDATE desk_actions SET message_sent_at=CASE WHEN settled_at IS NOT NULL THEN message_sent_at ELSE NULL END,sent_by=CASE WHEN settled_at IS NOT NULL THEN sent_by ELSE '' END,settled_at=NULL,settled_by='',outcome='' WHERE arrival_id=$1 AND context=$2`, at);
-    if (action === 'sent') await tx.query('UPDATE desk_actions SET message_sent_at=CURRENT_TIMESTAMP,sent_by=$3 WHERE arrival_id=$1 AND context=$2', [...at, initials.trim()]);
-    if (closing.includes(action)) await tx.query('UPDATE desk_actions SET settled_at=CURRENT_TIMESTAMP,settled_by=$3,outcome=$4 WHERE arrival_id=$1 AND context=$2', [...at, initials.trim(), action]);
+    if (action === 'sent') await tx.query('UPDATE desk_actions SET message_sent_at=$4,sent_by=$3 WHERE arrival_id=$1 AND context=$2', [...at, initials.trim(), this.now().toISOString()]);
+    if (closing.includes(action)) await tx.query('UPDATE desk_actions SET settled_at=$5,settled_by=$3,outcome=$4 WHERE arrival_id=$1 AND context=$2', [...at, initials.trim(), action, this.now().toISOString()]);
     await tx.query('UPDATE desk_actions SET revision=revision+1,last_action=$3 WHERE arrival_id=$1 AND context=$2', [...at, action]);
   });
 }

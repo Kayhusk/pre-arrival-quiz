@@ -56,6 +56,20 @@ test('no car, no word about parking; a clear yes and "I need help" bring a guest
   } finally { await store.close(); }
 });
 
+test('a sample guest who asks for help comes back as new too, and marks from another day no longer count', async () => {
+  const store = new Store(); await store.init();
+  try {
+    const van = await guest(store, 'Sample van', 1, ['parking'], [], { parking: 'yes' }), attempt = (await store.latest(van.id))!, row = async () => (await store.desk('harbor-lofts'))[0];
+    await store.db.query('UPDATE arrivals SET is_demo=true WHERE id=$1', [van.id]);
+    await store.mark(van.id, attempt.id, 'arranged', '', 0);
+    await store.reply(van.token, attempt.id, 'parking', 'help'); const again = await row();
+    assert(again.actions.outcome === 'reopened' && deskPage('harbor-lofts', [again], at).includes('<mark>New</mark>'));
+    await store.mark(van.id, attempt.id, 'arranged', '', again.actions.revision);
+    await store.db.query("UPDATE desk_actions SET settled_at=settled_at-interval '3 days' WHERE arrival_id=$1", [van.id]);
+    const later = await row(); assert.deepEqual([later.actions.settledAt, later.actions.outcome], [null, '']);
+  } finally { await store.close(); }
+});
+
 test('asking for help opens a closed line again and beats a button pressed at the same time; twice is once; the answers stay', async () => {
   const store = new Store(); await store.init();
   try {

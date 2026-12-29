@@ -14,11 +14,14 @@ export function ruleNames(page:string,known:KnownRule[],learned:Learned[],again:
   return {
     retested:()=>[...retests.keys()],
     notAsked:()=>again.filter(a=>!retests.has(a.ruleId)),
+    /** A second try that found no place in the set gives the old number back, to the question that is really asked about that rule. */
+    release:(ids:string[])=>ids.forEach(id=>retests.delete(id)),
+    testsBelief:(question:Question)=>[...retests.values()].includes(question),
     /** Somebody who still holds the belief has to get the new question wrong. */
     async find(checked:CheckedCandidate[],signal:AbortSignal) {
       for(const [i,old] of again.entries()) for(const {question} of checked) {
         const pair=`${old.ruleId} ${question.id}`;
-        if(retests.has(old.ruleId)||tried.has(pair)||[...retests.values()].includes(question)||!old.tests(question)) continue;
+        if(retests.has(old.ruleId)||tried.has(pair)||this.testsBelief(question)||!old.tests(question)) continue;
         if(old.from===null) {retests.set(old.ruleId,question);continue;}
         tried.add(pair);
         const right=question.options.filter(o=>question.correctOptionIds.includes(o.id)).map(o=>o.text).join('. ');

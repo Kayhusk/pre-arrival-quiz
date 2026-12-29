@@ -21,18 +21,32 @@ export async function seedDemo(base: string, code = '', _now = new Date()) {
 }
 
 // Older releases created the entire dated set without a marker. Never infer a sample from a name alone.
-async function recogniseFixtureSet(store:Store) {
+export async function recogniseFixtureSet(store:Store) {
   const old=guests.map(g=>g.oldName??'Demo '+g.name);
-  const rows=(await store.db.query<{id:string;name:string;house:string;day:string;moving:number|null}>(
-    'SELECT id,guest_name AS name,building_id AS house,arrival_date AS day,demo_days AS moving FROM arrivals WHERE guest_name=ANY($1::text[])',
+  const rows=(await store.db.query<{id:string;name:string;house:string;day:string}>(
+    'SELECT id,guest_name AS name,building_id AS house,arrival_date AS day FROM arrivals WHERE NOT is_demo AND guest_name=ANY($1::text[])',
     [old])).rows;
-
-  const matches=guests.map((g,i)=>rows.filter(r=>r.house===g.buildingId&&r.name===old[i]));
-  if(!matches.every(list=>list.length===1)) return;
-  const firstDays=matches.map(([row],i)=>addDays(row.day,-guests[i].days));
-  if(new Set(firstDays).size!==1&&!matches.every(([r],i)=>r.moving===guests[i].days)) return;
+  if(!rows.length) return;
+  // A seed on a second day created a second set. Reconstruct each run by its start date.
+  const runs=new Map<string,Map<number,string>>();
+  for(const row of rows) {
+    const i=guests.findIndex((g,index)=>g.buildingId===row.house && old[index]===row.name);
+    if(i<0) continue;
+    const date=addDays(row.day,-guests[i].days);
+    const run=runs.get(date)??new Map<number,string>();
+    if(!run.has(i)) run.set(i,row.id);
+    runs.set(date,run);
+  }
+  const dates=[...runs.keys()].filter(date=>runs.get(date)!.size===guests.length).sort();
+  if(!dates.length) return;
   await store.db.transaction(async tx=>{
-    for(const [i,[row]] of matches.entries()) await tx.query('UPDATE arrivals SET is_demo=true,demo_days=$1,guest_name=$3 WHERE id=$2',[guests[i].days,row.id,guests[i].name]);
+    // Preserve older stays on their dates. Each fixture can have only one moving booking.
+    const moving=new Set((await tx.query<{guest_name:string}>('SELECT guest_name FROM arrivals WHERE demo_days IS NOT NULL')).rows.map(r=>r.guest_name));
+    for(const date of dates) for(const [i,id] of runs.get(date)!) {
+      const guest=guests[i];
+      const days=date===dates.at(-1)&&!moving.has(guest.name)?guest.days:null;
+      await tx.query('UPDATE arrivals SET is_demo=true,demo_days=$1,guest_name=$3 WHERE id=$2 AND NOT is_demo',[days,id,guest.name]);
+    }
   });
 }
 

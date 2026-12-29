@@ -1,15 +1,18 @@
-import {topicsIn} from '../src/topics.ts';
+import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Store} from './store-fixture.ts';
+import {Store,aboutKinds,asWritten,relationKinds,verdict,visitorsAndParties,wordingKinds} from './store-fixture.ts';
 import {GenerationStore} from '../src/generation-store.ts';
+import type {Draft} from '../src/generation-store.ts';
+import {checkCandidate,headingOf,provenTopics} from '../src/generation-validation.ts';
+import {publicGenerationRun} from '../src/generation-public.ts';
 import {QuizGeneration,candidateProblems,wantedProbability} from '../src/generation.ts';
 import {RuleSource,fetchMarkdown} from '../src/rule-source.ts';
-import {recordedQuizzes,guestQuiz} from '../src/quizzes.ts';
+import {recordedQuizzes,guestQuiz,normalizeQuote} from '../src/quizzes.ts';
 import {readRules} from '../src/rules.ts';
 import {config} from '../src/config.ts';
 import {sdkClients} from '../src/ai-clients.ts';
-import type {AiClients,ChoiceReply,Usage} from '../src/ai-clients.ts';
+import type {AiClients,Usage} from '../src/ai-clients.ts';
 import type {Candidate} from '../src/generation-request.ts';
 import {writerSystem,writerTask} from '../src/generation-request.ts';
 import {generationPanel} from '../src/generation-view.ts';
@@ -17,24 +20,29 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {handler} from '../src/http.ts';
 import {deskPage} from '../src/staff.ts';
+import {logTo} from '../src/run-log.ts';
+
+logTo(()=>{});
+// How long the pauses are is tested in provider-call.test.ts.
+Object.assign(config.generation,{retryBaseMs:2,retryMaxMs:4});
 
 const clock=()=>new Date('2026-12-29T17:00:00Z');
 const usage:Usage={inputTokens:12,outputTokens:6,costUsd:0.001,costKind:'reported'};
-function candidates(buildingId='harbor-lofts'):Candidate[] {
-  return recordedQuizzes().find(q=>q.buildingId===buildingId)!.questions.map(q=>({rule:q.ruleId,section:q.section,applies:q.condition,everyone:q.everyone??false,
-    topics:topicsIn(q.quotes.join(' ')).map(t=>t.id),consequences:(q.consequences??['none']) as Candidate['consequences'],sentences:q.quotes,question:q.prompt,
-    options:q.options.map(o=>({text:o.text,quote:o.quote,right:q.correctOptionIds.includes(o.id)}))}));
-}
-function answer(wanted:string):ChoiceReply {return {choice:wanted,confidence:0.4,probabilities:{supports:0,contradicts:0,says_nothing:0,[wanted]:1},model:config.generation.judgeModel,usage};}
+/** Ten written questions: the eight recorded ones and the two topics they lack. Eight have a place in a quiz. */
+const candidates=():Candidate[]=>[...asWritten(recordedQuizzes().find(q=>q.buildingId==='harbor-lofts')!.questions),...visitorsAndParties()];
+const answer=(wanted:string,sure=1)=>verdict(wanted,relationKinds,sure);
+type Written={count:number;covered:string[];missing:string[];page:string;recover:{rule:string;reasons:string[]}[];known:{rule:string;sentences:string[];still_on_page:boolean}[]};
 function fake(c=candidates()) {
-  const calls:{writes:{count:number;covered:string[];missing:string[];page:string}[];relations:number;about:number}={writes:[],relations:0,about:0};
+  const calls:{writes:Written[];relations:number;about:number;wording:string[];quoted:{quote:string;question:string;option:string}[]}={writes:[],relations:0,about:0,wording:[],quoted:[]};
   const right=new Set(c.flatMap(q=>q.options.filter(o=>o.right).map(o=>o.text)));
-  const clients:AiClients={ready:()=>true,
-    async write(page,count,covered,missing){calls.writes.push({count,covered,missing,page});return {output:{questions:c.filter(q=>!covered.includes(q.rule)).slice(0,count)},model:config.generation.writerModel,usage};},
+  const clients={ready:()=>true,
+    async write(page,count,covered,missing,_signal,recover=[],_again=[],known=[]){calls.writes.push({count,covered,missing,page,recover,known});return {output:{questions:c.filter(q=>!covered.includes(q.rule)).slice(0,count)},model:config.generation.writerModel,usage};},
     async relation(page,question,option){calls.relations++;assert.equal(page,readRules('harbor-lofts'));return answer(right.has(option)?'supports':'contradicts');},
-    async about(){calls.about++;return {choice:'arrange',confidence:0.1,probabilities:{bring:0,arrange:1,let_in:0,arrival_facts:0,behaviour:0,leaving:0,charges:0},model:config.generation.judgeModel,usage};},
-  };
-  return {calls,clients};
+    async about(){calls.about++;return verdict('arrange',aboutKinds);},
+    async wording(page,text){assert.equal(page,readRules('harbor-lofts'));calls.wording.push(text);return verdict('valid',wordingKinds);},
+    async quoted(quote,question,option){calls.quoted.push({quote,question,option});return answer(right.has(option)?'supports':'contradicts');},
+  } satisfies AiClients;
+  return {calls,clients:clients as Required<Pick<AiClients,'wording'|'quoted'>>&AiClients};
 }
 async function setup(options:{fetcher?:typeof fetch;clients?:AiClients;now?:()=>Date}={}) {
   const store=new Store('memory://',undefined,options.now??clock);await store.init();
@@ -51,7 +59,7 @@ test('checked live quiz activates once, freezes weights and verdicts, and leaves
   try {
     const before=await x.store.createArrival({buildingId:'harbor-lofts',guestName:'Before',arrivalDate:'2026-12-30'}),old=await x.store.start(before.token);
     const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');
-    assert.equal(result.report.written,8);assert.equal(result.report.selected,8);assert.equal(x.calls.writes.length,1);
+    assert.equal(result.report.written,10);assert.equal(result.report.accepted,10);assert.equal(result.report.selected,8);assert.equal(x.calls.writes.length,1);
     const quiz=await x.store.currentQuiz('harbor-lofts');assert.notEqual(quiz.id,old.quizId);
     assert.equal((await x.store.start(before.token)).quizId,old.quizId);
     const after=await x.store.createArrival({buildingId:'harbor-lofts',guestName:'After',arrivalDate:'2026-12-30'});
@@ -61,8 +69,10 @@ test('checked live quiz activates once, freezes weights and verdicts, and leaves
     assert.deepEqual(quiz.questions.map(cost),quiz.questions.map(cost).toSorted((a,b)=>a-b));
     assert(quiz.questions.some(q=>q.correctOptionIds.length===2));
     for(const topic of config.buildings[0].mustAsk) assert(quiz.questions.some(q=>q.topics?.includes(topic)));
-    assert.equal(quiz.generation!.checked![0].verdicts.length,4);
-    assert.equal(quiz.generation!.calls.length,41);
+    const checked=quiz.generation!.checked!;
+    for(const c of checked) assert.deepEqual([c.verdicts.length,c.quoteVerdicts!.length,c.wordingVerdicts!.length],[4,4,2]);
+    // One call to the writer. For each question: heading and question, four answers on the page, four on the quotes, and what the rule is about.
+    assert.equal(quiz.generation!.calls.length,1+10*(2+4+4+1));
     assert.equal((await x.jobs.latest('harbor-lofts'))!.status,'active');
     assert(!JSON.stringify(guestQuiz(quiz)).includes('probabilities'));
     assert(!JSON.stringify(guestQuiz(quiz)).includes('correctOptionIds'));
@@ -93,13 +103,14 @@ test('source is rejected for HTTP, HTML, empty, oversize or non-UTF8 responses',
 });
 
 test('bundled relative rules never make a self-request to a protected deployment',async()=>{
-  const x=await setup();let selfRequests=0;
+  const x=await setup(),building=config.buildings[0],before=building.rulesUrl;let selfRequests=0;
   try {
+    building.rulesUrl='/raw-rules/harbor-lofts';
     const source=new RuleSource(x.store.db,'https://deployment.invalid',{now:clock});
     source.fetcher=async()=>{selfRequests++;return new Response('Sign in',{status:401});};
     const result=await new QuizGeneration(x.jobs,source,x.clients,clock).make('harbor-lofts');
     assert.equal(result.status,'active');assert.equal(selfRequests,0);
-  } finally {await x.store.close();}
+  } finally {building.rulesUrl=before;await x.store.close();}
 });
 
 test('one key or no keys keep recorded mode and never start a paid job',async()=>{
@@ -119,7 +130,7 @@ test('unreachable source makes no AI call; guests keep checked text and staff se
     assert((await x.store.start(arrival.token)).quizId.includes('recorded'));
     assert((await x.store.desk('harbor-lofts'))[0].rules.unreadSince);
     const page=generationPanel('harbor-lofts',true,await x.store.currentQuiz('harbor-lofts'),await x.jobs.latest('harbor-lofts'));
-    assert(page.includes('We couldn&#39;t load the house rules, so no questions were written.'));
+    assert(page.includes('We couldn&#39;t load the house rules just now, so nothing changed.'));
   } finally {await x.store.close();}
 });
 
@@ -133,7 +144,7 @@ test('code rejects missing quotes and wrong numbers before Jev; scenario numbers
   assert.equal(wantedProbability({...answer('contradicts'),confidence:0.99},'supports'),0);
 });
 
-test('a broken or malformed writer gets one bounded retry and keeps only safe diagnostics',async()=>{
+test('a broken line to the writer gets one bounded retry, a malformed answer none, and only safe diagnostics are kept',async()=>{
   for(const malformed of [false,true]) {
     const stubs=fake();const write=stubs.clients.write;let tries=0;
     stubs.clients.write=async(...args)=>{
@@ -145,55 +156,58 @@ test('a broken or malformed writer gets one bounded retry and keeps only safe di
     };
     const x=await setup({clients:stubs.clients});
     try {
-      const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');assert.equal(tries,2);
-      const attempts=result.report.calls.filter(c=>c.service==='writer');assert.equal(attempts.length,2);assert.equal(attempts[0].attempt,1);assert(attempts[0].error);
-      if(malformed) assert.equal(attempts[0].stopReason,'max_tokens');else {assert.equal(attempts[0].error.status,503);assert.equal(attempts[0].error.code,'ECONNRESET');assert.equal(result.report.cost.complete,false);}
+      const result=await x.generation.make('harbor-lofts'),attempts=result.report.calls.filter(c=>c.service==='writer');
+      assert.equal(attempts[0].attempt,1);assert(attempts[0].error);
+      // The same request would come back just as malformed and cost again.
+      if(malformed) {assert.equal(result.status,'failed');assert.equal(result.report.error,'writer_form');assert.equal(tries,1);assert.equal(attempts.length,1);assert.equal(attempts[0].stopReason,'max_tokens');}
+      else {assert.equal(result.status,'active');assert.equal(tries,2);assert.equal(attempts.length,2);assert.equal(attempts[0].error.status,503);assert.equal(attempts[0].error.code,'ECONNRESET');assert.equal(result.report.cost.complete,false);}
       assert(!JSON.stringify(result.report).includes('secret request body'));
     } finally {await x.store.close();}
   }
 });
 
-test('Jev retries a broken answer once, then rejects that question without losing the other checked rules',async()=>{
+test('Jev is asked again when it could not be reached, then that question is dropped without losing the other checked rules',async()=>{
   for(const persistent of [false,true]) {
     const c=candidates(),stubs=fake(c),relation=stubs.clients.relation;let failures=0;
     stubs.clients.relation=async(...args)=>{
-      if(args[1]===c[0].question&&(persistent||failures===0)) {failures++;throw new Error('temporary outage');}
+      if(args[1]===c[0].question&&args[2]===c[0].options[0].text&&(persistent||failures===0)) {failures++;throw Object.assign(new Error('temporary outage'),{status:503});}
       return relation(...args);
     };
     const x=await setup({clients:stubs.clients});
-    try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');assert(failures>=1);if(persistent) {assert(result.report.rejections.some(r=>r.reasons.some(s=>s.includes('Not judged'))));assert.equal(result.report.accepted,7);}else assert.equal(result.report.accepted,8);}
-    finally {await x.store.close();}
+    try {
+      const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');
+      assert.equal(failures,persistent?config.generation.judgeAttempts:1);assert.equal(result.report.accepted,persistent?9:10);
+      assert.deepEqual(result.report.rejections.map(r=>[r.rule,r.code]),persistent?[[c[0].rule,'judge_failed']]:[]);
+    } finally {await x.store.close();}
   }
 });
 
 test('a rejected lockout question forces a refill even with enough questions and all topics covered',async()=>{
-  const c=candidates();c[0].consequences=['lockout'];c.forEach(q=>q.topics=['parking','noise','check-in','deposits']);
-  const stubs=fake(c),relation=stubs.clients.relation,write=stubs.clients.write;let unclear=true,recovered:{rule:string;reasons:string[]}[]=[];
+  const c=candidates();c[0].consequences=['lockout'];
+  const stubs=fake(c),relation=stubs.clients.relation;let unclear=true;
   stubs.clients.relation=async(...args)=>{if(args[1]===c[0].question&&unclear) {unclear=false;return answer('says_nothing');}return relation(...args);};
-  stubs.clients.write=async(...args)=>{recovered=args[5]??[];return write(...args);};
   const x=await setup({clients:stubs.clients});
-  try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');assert.equal(stubs.calls.writes.length,2);assert.equal(recovered[0].rule,c[0].rule);assert(recovered[0].reasons.some(s=>s.includes('Unclear option:')));assert.equal(result.report.accepted,8);}
-  finally {await x.store.close();}
+  try {
+    const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');assert.equal(stubs.calls.writes.length,2);
+    assert.deepEqual(stubs.calls.writes[1].missing,[]);const [recovered]=stubs.calls.writes[1].recover;assert.equal(recovered.rule,c[0].rule);assert(recovered.reasons.some(s=>s.startsWith('Unclear: ')));assert.equal(result.report.accepted,10);
+  } finally {await x.store.close();}
 });
 
 test('refill restores an uncovered heading or a costlier rule in a covered heading, without a special recovery list',async()=>{
   for(const rule of ['gym-hours','door-code']) {
-    const c=candidates();c.forEach(q=>q.topics=['parking','noise','check-in','deposits']);const target=c.find(q=>q.rule===rule)!;
+    // A rule that costs nothing only gets a place while there is room for it.
+    const c=candidates().filter(q=>rule!=='gym-hours'||!['no-smoking','early-check-in'].includes(q.rule));const target=c.find(q=>q.rule===rule)!;
     const stubs=fake(c),relation=stubs.clients.relation;let unclear=true;
     stubs.clients.relation=async(...args)=>{if(args[1]===target.question&&unclear){unclear=false;return answer('says_nothing');}return relation(...args);};
     const x=await setup({clients:stubs.clients});
-    try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active',`${rule}: ${result.report.error??''}`);assert.equal(stubs.calls.writes.length,2,rule);assert.equal(result.report.accepted,8);}
+    try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active',`${rule}: ${result.report.error??''}`);assert.equal(stubs.calls.writes.length,2,rule);assert.deepEqual(stubs.calls.writes[1].recover.map(r=>r.rule),[rule]);assert.equal(result.report.accepted,c.length);}
     finally {await x.store.close();}
   }
 });
 
-test('missing required topics warn staff after a refill and duplicate supporting sentences never inflate rule count',async()=>{
-  const c=candidates();c.forEach(q=>q.topics=['other']);const stubs=fake(c);
-  const x=await setup({clients:stubs.clients});
-  try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active');assert.equal(stubs.calls.writes.length,2);assert.equal(result.report.warnings!.length,4);assert(generationPanel('harbor-lofts',true,await x.store.currentQuiz('harbor-lofts'),await x.jobs.latest('harbor-lofts')).includes('No checked question about parking'));}
-  finally {await x.store.close();}
+test('duplicate supporting sentences never inflate rule count',async()=>{
   const repeated=candidates().slice(0,3).flatMap(q=>[q,{...q,rule:q.rule+'-another-name'}]);const dup=fake(repeated),y=await setup({clients:dup.clients});
-  try {const result=await y.generation.make('harbor-lofts');assert.equal(result.status,'failed');assert.equal(result.report.accepted,3);assert(result.report.rejections.some(r=>r.reasons.includes('Asks about the same rule.')));assert(result.report.message!.includes('Too few rules'));}
+  try {const result=await y.generation.make('harbor-lofts');assert.equal(result.status,'failed');assert.equal(result.report.accepted,3);assert(result.report.rejections.some(r=>r.reasons.includes('Asks about the same rule.')));assert.equal(result.report.error,'not_enough_checked');}
   finally {await y.store.close();}
 });
 
@@ -211,14 +225,16 @@ test('malformed writer, low wanted probability, and Jev outage leave the same ch
     if(scenario==='uncertain') stubs.clients.relation=async()=>({...answer('says_nothing'),confidence:0.99});
     if(scenario==='down') stubs.clients.relation=async()=>{throw new Error('down');};
     const x=await setup({clients:stubs.clients});
-    try {const old=(await x.store.currentQuiz('harbor-lofts')).id;const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'failed',scenario);assert.equal((await x.store.currentQuiz('harbor-lofts')).id,old);assert.equal(result.report.fallbackQuizId,old);assert.equal((await x.jobs.latest('harbor-lofts'))!.status,'failed');if(scenario==='uncertain') assert(result.report.rejections.length>0);}
+    try {const old=(await x.store.currentQuiz('harbor-lofts')).id;const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'failed',scenario);assert.equal((await x.store.currentQuiz('harbor-lofts')).id,old);assert.equal(result.report.fallbackQuizId,old);assert.equal((await x.jobs.latest('harbor-lofts'))!.status,'failed');if(scenario==='uncertain') assert(result.report.rejections.length>0);
+      // Without the second AI another set of questions could not be checked either.
+      if(scenario==='down') {assert.equal(result.report.error,'judge_unreachable');assert.equal(stubs.calls.writes.length,1);}}
     finally {await x.store.close();}
   }
 });
 
-test('only four survivors cause one refill for missing plus three; no unverified fallback for changed rules',async()=>{
+test('only four survivors cause one refill, two for each missing topic plus three; no unverified fallback for changed rules',async()=>{
   const stubs=fake(candidates().slice(0,4));const x=await setup({clients:stubs.clients});
-  try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'failed');assert.equal(stubs.calls.writes.length,2);assert.equal(stubs.calls.writes[1].count,Math.max(config.minQuestions-4,stubs.calls.writes[1].missing.length,1)+config.generation.refillExtra);assert.equal(stubs.calls.writes[1].covered.length,4);}
+  try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'failed');assert.equal(stubs.calls.writes.length,2);assert.deepEqual(stubs.calls.writes[1].missing,['parking','pets','visitors','parties']);assert.equal(stubs.calls.writes[1].count,2*4+config.generation.refillExtra);assert.equal(stubs.calls.writes[1].covered.length,4);}
   finally {await x.store.close();}
   let fetches=0;
   const changed=await setup({fetcher:async()=>new Response(readRules('harbor-lofts')+(fetches++?'\nA new rule.':''),{headers:{'content-type':'text/markdown'}})});
@@ -291,12 +307,14 @@ test('manager form and API use the same checked generation path; raw rules stay 
     const raw=await fetch(base+new URL(config.buildings[0].rulesUrl).pathname);assert(raw.headers.get('content-type')!.startsWith('text/markdown'));assert.equal(await raw.text(),readRules('harbor-lofts'));
     const readable=await fetch(base+'/rules/harbor-lofts');assert(readable.headers.get('content-type')!.startsWith('text/html'));
     const manager=await (await fetch(base+'/manager/quizzes?building=harbor-lofts')).text();assert(manager.includes('Write new questions</button>'));assert(!manager.includes('The AI isn&#39;t connected here'));
-    const result=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(result.status,201);const posted=await result.text();assert.equal(JSON.parse(posted).status,'active');
-    const latest=await fetch(base+'/api/buildings/harbor-lofts/quizzes');const listed=await latest.text();assert.equal(JSON.parse(listed).run.status,'active');
+    const result=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json','idempotency-key':randomUUID()},body:'{}'});assert.equal(result.status,202);const posted=await result.text();
+    // The press answers at once. The job behind it is asked about until it is over.
+    let listed='';do {await new Promise(done=>setTimeout(done,20));listed=await (await fetch(base+'/api/buildings/harbor-lofts/quizzes')).text();} while(JSON.parse(listed).run.status==='running');
+    assert.equal(JSON.parse(listed).run.status,'active');assert.equal(JSON.parse(listed).run.id,JSON.parse(posted).id);
     for(const receipt of [posted,listed]) for(const secret of ['correctOptionIds','"checked"','"candidate"','"right":true']) assert(!receipt.includes(secret),secret);
-    const page=await (await fetch(base+'/manager/quizzes?building=harbor-lofts')).text();assert(page.includes('The AI wrote 8 questions, 8 passed the check, and 8 are in use.'));assert(!page.includes('The new questions are ready.'));
+    const page=await (await fetch(base+'/manager/quizzes?building=harbor-lofts')).text();assert(page.includes('The AI wrote 10 questions, 10 passed the check, and 8 are in use.'));assert(!page.includes('The new questions are ready.'));
     x.clients.ready=()=>false;
-    const disabled=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(disabled.status,503);
+    const disabled=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json','idempotency-key':randomUUID()},body:'{}'});assert.equal(disabled.status,503);
   } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await x.store.close();}
 });
 
@@ -357,5 +375,219 @@ test('a quiz that is stopped while reading the rules leaves no failure behind fo
   try {
     const reading=x.source.refresh('harbor-lofts',stop.signal);stop.abort();await assert.rejects(()=>reading);
     assert.equal((await x.store.db.query('SELECT 1 FROM rule_sources')).rows.length,0);
+  } finally {await x.store.close();}
+});
+
+// What the engine checks, keeps and refuses, one behaviour each.
+const house='harbor-lofts',one=<T>(rows:{rows:T[]})=>rows.rows[0];
+const without=(...rules:string[])=>candidates().filter(q=>!rules.includes(q.rule));
+const find=(rule:string)=>candidates().find(q=>q.rule===rule)!;
+const ruleRows=async(x:Awaited<ReturnType<typeof setup>>)=>(await x.store.db.query<{id:string;meaning:string}>('SELECT id,meaning FROM building_rules WHERE building_id=$1 ORDER BY id',[house])).rows;
+
+test('a heading, question or answer passes on its limit and falls out right below it, with its code and option number',async()=>{
+  const q=find('early-check-in'),right=q.options.findIndex(o=>o.right),wrong=q.options.findIndex(o=>!o.right),page=readRules(house);
+  const check=async(change:(clients:ReturnType<typeof fake>['clients'])=>void)=>{const {clients}=fake();change(clients);return checkCandidate(clients,[],page,q,new AbortController().signal);};
+  const on=(kind:'relation'|'quoted',option:number,choice:string,sure:number)=>(clients:ReturnType<typeof fake>['clients'])=>{const before=clients[kind];clients[kind]=async(text,question,answered,signal)=>answered===q.options[option].text?answer(choice,sure):before(text,question,answered,signal);};
+  const words=(text:string,sure:number)=>(clients:ReturnType<typeof fake>['clients'])=>{clients.wording=async(_page,read)=>verdict('valid',wordingKinds,read===text?sure:1);};
+  for(const [change,code,numbers,reason] of [
+    [words(q.applies,0.59),'wording',undefined,/^The heading /],[words(q.question,0.59),'wording',undefined,/^The question /],
+    [on('relation',right,'supports',0.79),'option_truth',[right+1],/supports below 0\.8/],[on('relation',wrong,'contradicts',0.79),'option_truth',[wrong+1],/contradicts below 0\.8/],
+    [on('relation',wrong,'supports',1),'option_truth',[wrong+1],/contradicts below 0\.8/],
+    [on('quoted',right,'supports',0.49),'option_quote',[right+1],/copied sentences alone/],[on('quoted',wrong,'contradicts',0.49),'option_quote',[wrong+1],/copied sentences alone/],
+  ] as const) {
+    const result=await check(change);assert(result.kind==='rejected');assert.equal(result.code,code);assert.deepEqual(result.optionNumbers,numbers);assert.match(result.reasons[0],reason);
+    // What was asked so far is kept, also for a question that fell out.
+    assert.deepEqual([result.wordingVerdicts?.length,result.verdicts?.length,result.quoteVerdicts?.length],[2,4,code==='option_quote'?4:undefined]);
+  }
+  for(const change of [words(q.applies,0.6),words(q.question,0.6),on('relation',right,'supports',0.8),on('relation',wrong,'contradicts',0.8),on('quoted',right,'supports',0.5),on('quoted',wrong,'contradicts',0.5)]) assert.equal((await check(change)).kind,'checked');
+});
+
+test('what falls out is saved with its verdicts and never reaches the quiz; the check of the quotes reads the quotes alone',async()=>{
+  const stubs=fake(),{relation,quoted}=stubs.clients,heading=find('gym-hours').applies,untrue=find('no-smoking'),unbacked=find('early-check-in');
+  stubs.clients.wording=async(_page,text)=>verdict(text===heading?'invalid':'valid',wordingKinds);
+  stubs.clients.relation=async(...args)=>args[2]===untrue.options[1].text?answer('says_nothing'):relation(...args);
+  stubs.clients.quoted=async(...args)=>args[2]===unbacked.options[0].text?answer('says_nothing'):quoted(...args);
+  const x=await setup({clients:stubs.clients});
+  try {
+    const result=await x.generation.make(house);assert.equal(result.status,'active');
+    const saved=one(await x.store.db.query<{report:typeof result.report}>('SELECT report FROM generation_runs WHERE id=$1',[result.id])).report;
+    const first=saved.rejections.slice(0,3).toSorted((a,b)=>a.rule.localeCompare(b.rule));
+    assert.deepEqual(first.map(r=>[r.rule,r.code,r.optionNumbers,r.wordingVerdicts!.length,r.verdicts!.length,r.quoteVerdicts?.length]),
+      [['early-check-in','option_quote',[1],2,4,4],['gym-hours','wording',undefined,2,4,undefined],['no-smoking','option_truth',[2],2,4,undefined]]);
+    const quiz=await x.store.currentQuiz(house);assert.equal(quiz.questions.length,7);for(const {rule} of first) assert(!quiz.questions.some(q=>q.id===rule));
+    for(const {quote,question,option} of stubs.calls.quoted) {
+      const q=candidates().find(c=>question===`${c.applies}: ${c.question}`)!,own=[...q.sentences,q.options.find(o=>o.text===option)!.quote].map(normalizeQuote);
+      assert.deepEqual(quote.split('\n'),[...new Set(own)]);
+    }
+  } finally {await x.store.close();}
+});
+
+test('without the check of the words or of the quotes no question passes and nothing goes online',async()=>{
+  for(const missing of ['wording','quoted'] as const) {
+    const {clients}=fake(),x=await setup({clients:{...clients,[missing]:undefined}});
+    try {
+      const before=(await x.store.currentQuiz(house)).id,result=await x.generation.make(house);
+      assert.equal(result.status,'failed');assert.equal(result.report.error,'judge_missing');assert.equal(result.report.accepted,0);
+      assert.equal((await x.store.currentQuiz(house)).id,before);assert.deepEqual(await ruleRows(x),[]);
+    } finally {await x.store.close();}
+  }
+});
+
+test('a topic the building wants asked and no question passed about holds the set back: the quiz in use stays, the draft waits, the next run is free',async()=>{
+  const stubs=fake(without('no-parties')),x=await setup({clients:stubs.clients});
+  try {
+    const before=(await x.store.currentQuiz(house)).id,result=await x.generation.make(house);
+    assert.equal(result.status,'pending');assert.equal(result.quizId,null);assert.deepEqual(result.report.missingTopics,['parties']);
+    assert.equal(stubs.calls.writes.length,2);assert.deepEqual(stubs.calls.writes[1].missing,['parties']);
+    assert.equal((await x.store.currentQuiz(house)).id,before);assert.equal((await x.store.db.query('SELECT 1 FROM quiz_versions WHERE id LIKE $1',['%-live-%'])).rows.length,0);assert.deepEqual(await ruleRows(x),[]);
+    const row=one(await x.store.db.query<{status:string;quiz_id:string|null;finished_at:string|null;draft:Draft}>('SELECT status,quiz_id,finished_at,draft FROM generation_runs WHERE id=$1',[result.id]));
+    assert.deepEqual([row.status,row.quiz_id],['pending',null]);assert(row.finished_at);assert.deepEqual(row.draft.missing,['parties']);
+    assert.equal(row.draft.quiz.questions.length,result.report.selected);assert.deepEqual(row.draft.matches.map(m=>m.id),row.draft.quiz.questions.map(q=>q.ruleId));
+    // The draft holds the right answers. The address that tells how a run went must not.
+    assert(!JSON.stringify(publicGenerationRun(await x.jobs.latest(house))).includes('correctOptionIds'));
+    x.generation.clients=fake().clients;assert.equal((await x.generation.make(house)).status,'active');
+  } finally {await x.store.close();}
+});
+
+test('a topic counts only if the page says so, whatever the writer claims; where the two do not agree, only the heading can give one',async()=>{
+  const topics=(claimed:string[],sentences:string[],heading:string)=>provenTopics({...find('gym-hours'),topics:claimed,sentences},heading);
+  const gym=find('gym-hours').sentences,pets=find('service-animal').sentences;
+  assert.deepEqual(topics(['parties','gym'],gym,'Amenities'),['gym']);assert.deepEqual(topics(['parties'],['Fire exits are at both ends of every hallway.'],'Emergencies'),['other']);
+  assert.deepEqual(topics(['parking'],['Bring your booking.'],'Parking'),['parking']);
+  // From a real run: a car mentioned in passing is no question about parking, and a door code none about arriving.
+  assert.deepEqual(topics(['pool'],['Swimming is at your own risk, and wet towels stay out of the car.'],'Lake'),['other']);assert.deepEqual(topics(['other'],gym,'Amenities'),['other']);
+  assert.deepEqual(topics(['other'],['A spot must be booked in advance.'],'Parking'),['parking']);
+  // A heading over two topics gives the one the sentence is about, and none if the sentence names neither.
+  assert.deepEqual(topics(['other'],pets,'Smoking and pets'),['pets']);assert.deepEqual(topics(['other'],['Ask the desk first.'],'Smoking and pets'),['other']);
+  // So a question about smoking cannot tick off the animals.
+  assert.deepEqual(topics(['smoking','pets'],find('no-smoking').sentences,'Smoking and pets'),['smoking']);assert.deepEqual(topics(['pets'],['Ask the desk first.'],'Smoking and pets'),['pets']);
+  assert.deepEqual(topics(['waste'],['Bags go to the shed by the parking lot, never to the hallway.'],'Waste'),['waste']);
+  const c=without('no-parties');c.find(q=>q.rule==='gym-hours')!.topics=['parties','gym'];
+  const x=await setup({clients:fake(c).clients});
+  try {const result=await x.generation.make(house);assert.equal(result.status,'pending');assert.deepEqual(result.report.missingTopics,['parties']);}
+  finally {await x.store.close();}
+});
+
+test('the heading of a question comes from the page: list items, wrapped lines, one title, no heading at all',async()=>{
+  const page='# Our house\nWelcome. Please read\nall of this.\n## Cars\nPark in front.\n\n- No **campers**.\n1. No trailers.\n#1 rule: lock the car.\n## Quiet ##\nNo noise after 10 PM.';
+  for(const [sentence,heading] of [['Please read all of this.','Our house'],['Park in front.','Cars'],['No campers.','Cars'],['No **trailers**.','Cars'],['#1 rule: lock the car.','Cars'],['No noise after 10 PM.','Quiet']]) assert.equal(headingOf(page,sentence),heading,sentence);
+  assert.equal(headingOf('# Our house\nNo pets.\n- No campers.','No campers.'),'Our house');
+  assert.equal(headingOf('No pets.\n- No campers.','No campers.'),'');
+  // Nothing on such a page confirms the heading a writer makes up: it is neither shown nor does it prove a topic.
+  const {clients}=fake(),flatPage=readRules(house).replace(/^#.*\n/gm,''),q={...find('gym-hours'),section:'Parking is free',topics:['parking','gym']};
+  clients.relation=async(_page,_question,option)=>answer(q.options.find(o=>o.text===option)!.right?'supports':'contradicts');clients.wording=async()=>verdict('valid',wordingKinds);
+  const result=await checkCandidate(clients,[],flatPage,q,new AbortController().signal);assert(result.kind==='checked');
+  assert.deepEqual(result.question.topics,['gym']);assert.equal(result.question.section,'Gym');
+  const real=await checkCandidate(fake().clients,[],readRules(house),{...q,topics:['gym']},new AbortController().signal);assert(real.kind==='checked');assert.equal(real.question.section,'Amenities');
+});
+
+test('a rule whose copied sentences do not carry the answer is written again with the reason, also under a heading that has a question already',async()=>{
+  // The visitors' rule stands beside the one about parties, and the building wants both asked.
+  for(const rule of ['quiet-hours','visitor-hours']) {
+    const stubs=fake(),quoted=stubs.clients.quoted,q=find(rule);let first=true;
+    stubs.clients.quoted=async(...args)=>first&&args[1].endsWith(q.question)?answer('says_nothing'):quoted(...args);
+    const write=stubs.clients.write;stubs.clients.write=async(...args)=>{if(stubs.calls.writes.length) first=false;return write(...args);};
+    const x=await setup({clients:stubs.clients});
+    try {
+      const result=await x.generation.make(house);assert.equal(result.status,'active',rule);assert.equal(stubs.calls.writes.length,2);
+      const {recover,count}=stubs.calls.writes[1];assert.deepEqual(recover.map(r=>r.rule),[rule]);assert.match(recover[0].reasons[0],/^Option 1: true on the page, but the copied sentences alone don't show it\.$/);
+      assert.match(writerTask('page',count,[],[],recover),/where the copied sentences alone don't show the answer, add the whole sentence from the page that does/);
+      assert((await x.store.currentQuiz(house)).questions.some(c=>c.ruleId===rule));
+    } finally {await x.store.close();}
+  }
+});
+
+test('a rule that was filed under another topic at first counts for both, instead of holding the set back',async()=>{
+  const stubs=fake(),party=find('no-parties');
+  stubs.clients.write=async(page,count,covered,missing)=>{stubs.calls.writes.push({page,count,covered,missing,recover:[],known:[]});
+    return {output:{questions:covered.length?[{...party,rule:'birthday-party'}]:[...without('no-parties'),{...party,topics:['noise']}]},model:'stub',usage};};
+  const x=await setup({clients:stubs.clients});
+  try {
+    const result=await x.generation.make(house);assert.deepEqual(stubs.calls.writes[1].missing,['parties']);assert.equal(result.status,'active');
+    assert.deepEqual((await x.store.currentQuiz(house)).questions.find(q=>q.id==='no-parties')!.topics,['noise','parties']);
+  } finally {await x.store.close();}
+});
+
+test('with a full set a rule that costs nothing is not worth a second call to the writer',async()=>{
+  const stubs=fake(),relation=stubs.clients.relation,gym=find('gym-hours');
+  stubs.clients.relation=async(...args)=>args[1]===gym.question?answer('says_nothing'):relation(...args);
+  const x=await setup({clients:stubs.clients});
+  try {const result=await x.generation.make(house);assert.equal(result.status,'active');assert.equal(result.report.accepted,9);assert.equal(result.report.selected,8);assert.equal(stubs.calls.writes.length,1);}
+  finally {await x.store.close();}
+});
+
+test('a question more than asked for does not cost the whole set',async()=>{
+  const stubs=fake(),spare=Array.from({length:4},(_,i)=>({...find('gym-hours'),rule:`spare-${i}`}));let asked=0;
+  stubs.clients.write=async(_page,count)=>{asked=count;return {output:{questions:[...candidates(),...spare]},model:'stub',usage};};
+  const x=await setup({clients:stubs.clients});
+  try {const result=await x.generation.make(house);assert.equal(result.status,'active');assert(asked<14);assert.equal(result.report.written,asked);}
+  finally {await x.store.close();}
+});
+
+test('the writer gets the known rules, and an id is written when its quiz goes online, not before and never for a failed run',async()=>{
+  const stubs=fake(),write=stubs.clients.write;let page=readRules(house),change=false;
+  const x=await setup({clients:stubs.clients,fetcher:async()=>new Response(page,{headers:{'content-type':'text/markdown'}})});
+  stubs.clients.write=async(...args)=>{assert.deepEqual(await ruleRows(x),[]);if(change) page+='\nA new rule.';return write(...args);};
+  try {
+    const before=await x.store.currentQuiz(house);
+    change=true;assert.equal((await x.generation.make(house)).report.error,'rules_changed_during_generation');assert.deepEqual(await ruleRows(x),[]);
+    change=false;page=readRules(house);assert.equal((await x.generation.make(house)).status,'active');
+    const {known}=stubs.calls.writes[1];assert.deepEqual(known.map(r=>r.rule).sort(),before.questions.map(q=>q.ruleId).sort());assert(known.every(r=>r.still_on_page&&r.sentences.length));
+    const quiz=await x.store.currentQuiz(house),rows=new Map((await ruleRows(x)).map(r=>[r.id,r.meaning]));
+    // Every id stands beside the rule its own question asks about.
+    for(const q of quiz.questions) for(const right of q.options.filter(o=>q.correctOptionIds.includes(o.id))) assert(rows.get(q.ruleId)!.includes(right.text),q.ruleId);
+    assert.deepEqual([...rows.keys()].sort(),[...new Set([...before.questions,...quiz.questions].map(q=>q.ruleId))].sort());
+  } finally {await x.store.close();}
+});
+
+test('a new rule under the name of an old one gets its own id, and the old one stays what it was',async()=>{
+  const c=without('gym-hours','visitor-hours');c.push({...find('visitor-hours'),rule:'gym-hours'});
+  const x=await setup({clients:fake(c).clients});
+  try {
+    const result=await x.generation.make(house);assert.equal(result.status,'active');assert.deepEqual(result.report.newRules,['gym-hours']);
+    const quiz=await x.store.currentQuiz(house),rows=new Map((await ruleRows(x)).map(r=>[r.id,r.meaning]));
+    assert.equal(quiz.questions.find(q=>q.topics!.includes('visitors'))!.ruleId,'gym-hours-2');assert.match(rows.get('gym-hours-2')!,/Until 10:00 PM/);assert.match(rows.get('gym-hours')!,/It opens at 6:00 AM/);
+  } finally {await x.store.close();}
+});
+
+test('the report keeps the steps in order, and the log says how a run went but never what is in it',async()=>{
+  const lines:string[]=[],back=logTo(line=>lines.push(line));
+  try {
+    const runs=[['rules','write','check','save'],['rules','write','check','write','check','save']] as const;
+    for(const [i,c] of [candidates(),without('no-parties')].entries()) {
+      const x=await setup({clients:fake(c).clients});lines.length=0;
+      try {
+        await x.store.createArrival({buildingId:house,guestName:'Zebulon',arrivalDate:'2026-12-30'});
+        const result=await x.generation.make(house);assert.deepEqual(result.report.steps.map(s=>s.step),runs[i]);assert(result.report.steps.every(s=>s.ok&&s.ms>=0));assert.equal(result.report.step,'done');
+        const logged=lines.map(l=>JSON.parse(l) as Record<string,unknown>);assert.deepEqual(logged.map(l=>l.step),[...runs[i],'end']);
+        for(const line of logged) {assert.equal(line.run,result.id);assert.deepEqual(Object.keys(line).filter(k=>!['time','run','step','ms','ok','code','cause','status'].includes(k)),[]);}
+        const all=lines.join('\n');for(const said of ['Zebulon',...c.flatMap(q=>[q.rule,q.question,q.applies,...q.sentences,...q.options.map(o=>o.text)])]) assert(!all.includes(said),said);
+      } finally {await x.store.close();}
+    }
+    const {clients}=fake();clients.write=async()=>{throw Object.assign(new Error('Quiet hours are 10 PM'),{status:401});};const x=await setup({clients});lines.length=0;
+    try {
+      const {report}=await x.generation.make(house);assert.deepEqual(report.steps.map(s=>[s.step,s.ok]),[['rules',true],['write',false]]);assert.equal(report.steps[1].status,401);
+      assert.equal(JSON.parse(lines.at(-1)!).ok,false);assert(!lines.join('').includes('Quiet hours'));
+    } finally {await x.store.close();}
+  } finally {back();}
+});
+
+test('a run that was reserved before is used, not a second one',async()=>{
+  const x=await setup();
+  try {
+    const id=await x.jobs.reserve(house),result=await x.generation.make(house,id);assert.equal(result.id,id);assert.equal(result.status,'active');
+    assert.deepEqual((await x.store.db.query('SELECT id,status FROM generation_runs')).rows,[{id,status:'active'}]);
+    assert.deepEqual((await x.store.db.query('SELECT used FROM generation_budgets')).rows,[{used:1}]);assert.equal((await x.store.db.query('SELECT 1 FROM generation_locks')).rows.length,0);
+  } finally {await x.store.close();}
+});
+
+test('a run whose time is over cannot store a draft either, and leaves the lease of the next one alone',async()=>{
+  let now=clock();const x=await setup({now:()=>now});
+  try {
+    const late=await x.jobs.reserve(house),quiz=await x.store.currentQuiz(house);
+    now=new Date(now.getTime()+config.generation.totalTimeoutMs+config.generation.leaseGraceMs+1);const next=await x.jobs.reserve(house);
+    await assert.rejects(x.jobs.hold(late,{},{quiz,matches:[],known:[],missing:['parties']}),{code:'generation_expired'});
+    assert.deepEqual((await x.store.db.query<{run_id:string}>('SELECT run_id FROM generation_locks')).rows,[{run_id:next}]);
+    assert.deepEqual(one(await x.store.db.query('SELECT status,draft FROM generation_runs WHERE id=$1',[late])),{status:'expired',draft:null});
   } finally {await x.store.close();}
 });

@@ -14,6 +14,7 @@ import type {CheckedCandidate,GenerationReport} from './generation-types.ts';
 import {askAgain,missedRules} from './learning.ts';
 import type {Quiz} from './model.ts';
 import {providerCall} from './provider-call.ts';
+import {namesToLeave,pulledRules} from './pulled-rules.ts';
 import {sameRule} from './rule-identity.ts';
 import {knownRules,rulesForWriter} from './rule-registry.ts';
 import type {RuleSource} from './rule-source.ts';
@@ -38,7 +39,7 @@ export class QuizGeneration {
   async make(buildingId:string,reserved?:string) {
     if(!this.ready()) throw new AppError(503,'recorded_mode',this.unavailableReason());
     const id=reserved??await this.jobs.reserve(buildingId),started=this.now().getTime(),began=performance.now();
-    const report:GenerationReport={sourceUrl:new URL(getBuilding(buildingId).rulesUrl,this.source.origin).href,settings:{...quizSettings(),generation:structuredClone(config.generation),hostedDailyQuizLimit:config.hostedDailyQuizLimit},
+    const report:GenerationReport={sourceUrl:new URL(getBuilding(buildingId).rulesUrl,this.source.origin).href,settings:{...quizSettings(),mustAsk:[...getBuilding(buildingId).mustAsk],generation:structuredClone(config.generation),hostedDailyQuizLimit:config.hostedDailyQuizLimit},
       written:0,accepted:0,selected:0,rejections:[],calls:[],step:'rules',steps:[],durationMs:0,cost:{knownUsd:0,complete:true,kind:'contains-estimates'}};
     const update=()=>{report.durationMs=this.now().getTime()-started;report.cost.knownUsd=report.calls.reduce((s,c)=>s+(c.usage.costUsd??0),0);report.cost.complete=report.calls.every(c=>c.usage.costUsd!==null);};
     try {
@@ -68,33 +69,37 @@ export class QuizGeneration {
     const history=(await jobs.db.query<{definition:Quiz}>(`SELECT definition FROM quiz_versions WHERE building_id=$1 ORDER BY definition->>'recordedAt' DESC,id`,[buildingId])).rows.map(r=>r.definition);
     const known=await knownRules(jobs.db,buildingId,history);
     const counted=await this.counts?.(buildingId);
-    const learned=counted?.rulesAvailable&&counted.rulesHash===rules.hash?missedRules(counted.rules):[];
+    const pulled=await pulledRules(jobs.db,buildingId),out=namesToLeave(pulled,rules.text);
+    const learned=counted?.rulesAvailable&&counted.rulesHash===rules.hash?missedRules(counted.rules).filter(l=>!out.includes(l.ruleId)):[];
     report.strategy=learned.length?'by risk and past mistakes':'by risk';report.learned=learned;
     const names=ruleNames(rules.text,known,learned,askAgain(learned,history,rules.text),(truth,question,belief,s)=>
       providerCall('judge',report.calls,s,inner=>clients.relation(truth,question,belief,inner)).then(v=>wantedProbability(v,'contradicts')).catch(error=>{if(s.aborted) throw error;return 0;}));
 
     const checked:CheckedCandidate[]=[];
     const missing=()=>required.filter(topic=>!checked.some(c=>c.question.topics?.includes(topic)));
-    const recovery=()=>worthAnotherTry(report,checked,rules.text);
+    const recovery=()=>worthAnotherTry(report,checked,rules.text,required);
     for(let round=0;round<2;round++) {
       const available=timeLeft();
       if(available<=0) {
         if(checked.length<config.minQuestions) throw new AppError(504,'generation_timeout','The time limit was reached before enough questions were checked.');
         report.warnings=[...(report.warnings??[]),'Skipped the extra round to keep enough time to put the checked questions online.'];break;
       }
-      const context={clients,jobs,id,report,checked,rules,round,known:rulesForWriter(known,rules.text),recovery,missing,notAsked:names.notAsked,findRetests:(s:AbortSignal)=>names.find(checked,s),update};
+      const context={clients,jobs,id,report,checked,rules,round,known:rulesForWriter(known,rules.text),recovery,missing,notAsked:names.notAsked,findRetests:(s:AbortSignal)=>names.find(checked,s),testsBelief:names.testsBelief,pulled,update};
       try {await bounded(s=>runWriterRound(context,s),round>0&&checked.length>=config.minQuestions?Math.min(config.generation.refillTimeoutMs,available):available,signal);}
       catch(error) {
         if(signal.aborted||checked.length<config.minQuestions) throw error;
         report.warnings=[...(report.warnings??[]),`The extra round or checks did not finish. Kept ${checked.length} checked questions.`];break;
       }
+      // Whoever cannot check these questions cannot check the next ones either, and writing them costs the most.
+      if(!checked.length&&report.rejections.some(r=>r.code==='judge_failed')&&report.rejections.every(r=>['judge_failed','form'].includes(r.code))) throw new AppError(502,'judge_unreachable','The second AI could not be reached, so no question was checked.');
       if(checked.length>=config.minQuestions&&!missing().length&&!recovery().length&&!names.notAsked().length) break;
     }
     if(checked.length<config.minQuestions) throw new AppError(502,'not_enough_checked','Too few questions passed the checks.');
 
     return logged(id,'save',report.steps,async()=>{
-      const {questions:named,matches}=names.assign(checked);
-      const questions=chooseCandidates(named,config.maxQuestions,true,names.retested(),required);
+      let {questions:named,matches}=names.assign(checked),questions=chooseCandidates(named,config.maxQuestions,true,names.retested(),required);
+      const unasked=names.retested().filter(id=>!questions.some(q=>q.ruleId===id));
+      if(unasked.length) {names.release(unasked);({questions:named,matches}=names.assign(checked));questions=questions.map(q=>named.find(n=>n.id===q.id)!);}
       for(const l of learned) l.asked=questions.some(q=>q.ruleId===l.ruleId)&&names.retested().includes(l.ruleId);
       report.selected=questions.length;report.checked=checked.map((c,i)=>({...c,question:named[i]}));
       report.newRules=questions.map(q=>matches.get(q.id)!).filter(m=>m.how==='new'&&known.some(r=>r.id===m.claimed)).map(m=>m.claimed);
@@ -121,15 +126,21 @@ export class QuizGeneration {
   }
 }
 
-/** Rules that fell out although a guest should be asked about them: nothing else under their heading passed, or they cost more than what did. */
-function worthAnotherTry(report:GenerationReport,checked:CheckedCandidate[],page:string) {
+/** Rules that fell out although a guest should be asked about them: the building wants their topic asked and nothing else covers it, nothing else under their heading passed, or they cost more than what did. */
+function worthAnotherTry(report:GenerationReport,checked:CheckedCandidate[],page:string,required:string[]) {
+  const passed=checked.map(c=>c.question);
   const untouched=new Set(partsNotTold(page,checked.flatMap(c=>c.candidate.sentences)).filter(part=>!part.some).map(part=>flat(part.title)));
   const cost=(c:Candidate)=>Math.max(0,...c.consequences.map(kind=>config.generation.consequenceCosts[kind]??0));
   const again=report.rejections.flatMap(r=>{
     const candidate=candidateSchema.safeParse(r.candidate).data;
-    if(!candidate||!['option_truth','option_quote','wording'].includes(r.code)||checked.some(c=>sameRule(c.question,toQuestion(candidate,false),page))) return [];
+    if(!candidate||!['option_truth','option_quote','wording'].includes(r.code)) return [];
+    const question=toQuestion(candidate,false);
+    if(passed.some(q=>sameRule(q,question,page))) return [];
+    // In a full set a cheaper rule gets no place, however well it is written the second time.
+    if(!chooseCandidates([...passed,question],config.maxQuestions,true,[],required).includes(question)) return [];
+    const wanted=required.some(topic=>candidate.topics.includes(topic)&&!passed.some(q=>q.topics?.includes(topic)));
     const beside=checked.filter(c=>flat(c.candidate.section)===flat(candidate.section)).map(c=>cost(c.candidate));
-    if(!untouched.has(flat(candidate.section))&&cost(candidate)<=Math.max(0,...beside)) return [];
+    if(!wanted&&!untouched.has(flat(candidate.section))&&cost(candidate)<=Math.max(0,...beside)) return [];
     const options=(r.optionNumbers??[]).map(n=>candidate.options[n-1]?.text).filter(Boolean);
     return [{rule:candidate.rule,reasons:[...r.reasons,...(options.length?[`Unclear: ${options.join(' / ')}`]:[])]}];
   });

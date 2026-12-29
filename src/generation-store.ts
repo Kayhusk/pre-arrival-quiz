@@ -79,7 +79,7 @@ export class GenerationStore {
     await this.db.transaction(async tx=>{
       const run=(await tx.query<{building_id:string;base_quiz_id:string|null;status:string;draft:Draft|null}>('SELECT building_id,base_quiz_id,status,draft FROM generation_runs WHERE id=$1 FOR UPDATE',[id])).rows[0];
       if(!run||run.status!=='pending'||!run.draft) throw new AppError(409,'draft_unavailable','Those questions are no longer waiting. Open the latest page.');
-      const latest=(await tx.query<{id:string}>('SELECT id FROM generation_runs WHERE building_id=$1 ORDER BY sequence DESC LIMIT 1',[run.building_id])).rows[0];
+      const latest=(await tx.query<{id:string}>('SELECT id FROM generation_runs WHERE building_id=$1 ORDER BY started_at DESC,sequence DESC LIMIT 1',[run.building_id])).rows[0];
       if(latest.id!==id) throw new AppError(409,'stale_quiz','A newer run has started. Open the latest page.');
       await this.activate(tx,run.draft.quiz,run.base_quiz_id,run.draft);
       await tx.query(`UPDATE generation_runs SET status='active',quiz_id=$2,draft=NULL,finished_at=$3 WHERE id=$1`,[id,run.draft.quiz.id,this.now().toISOString()]);
@@ -110,7 +110,7 @@ export class GenerationStore {
   }
   async latest(buildingId:string):Promise<GenerationRun|null> {
     getBuilding(buildingId);
-    const result=await this.db.query<GenerationRun>(`SELECT ${columns} FROM generation_runs WHERE building_id=$1 ORDER BY sequence DESC LIMIT 1`,[buildingId]);
+    const result=await this.db.query<GenerationRun>(`SELECT ${columns} FROM generation_runs WHERE building_id=$1 ORDER BY started_at DESC,sequence DESC LIMIT 1`,[buildingId]);
     const run=result.rows[0];
     return run?this.visible(run):null;
   }

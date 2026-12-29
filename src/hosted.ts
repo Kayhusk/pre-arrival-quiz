@@ -39,6 +39,13 @@ function resume(url: URL, form: URLSearchParams) {
 export function protectedHandler(load:()=>Promise<Store>, origin:string, codes:Codes, options:{local?:boolean}={}) {
   const open = options.local === true && localOpen(origin,codes);
   return async (req: IncomingMessage, res: ServerResponse) => {
+    // Only startup settings can grant open access. Host can only narrow it.
+    if (open) {
+      const listener = req.socket.localAddress + ':' + req.socket.localPort;
+      if (origin !== 'http://' + listener || req.headersDistinct.host?.length !== 1 || req.headers.host !== listener) {
+        res.writeHead(421); res.end(); return;
+      }
+    }
     res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
     const app = () => staffDisplay.run({open},async()=>handler(await load(),origin)(req,res));
 

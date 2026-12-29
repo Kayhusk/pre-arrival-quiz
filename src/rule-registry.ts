@@ -40,7 +40,7 @@ export function overlap(a:Evidence[],b:Evidence[]) {
   return {common,share:both/Math.max(1,Math.min(left.size,right.size)),strength:both/Math.max(1,left.size+right.size-both)};
 }
 
-const onPage=(rule:{evidence:Evidence[]},page:string)=>{const text=flat(page);return rule.evidence.some(e=>text.includes(flat(e.sentence)));};
+export const onPage=(rule:{evidence:Evidence[]},page:string)=>{const text=flat(page);return rule.evidence.some(e=>text.includes(flat(e.sentence)));};
 const meaningOf=(q:Question)=>`${q.condition}: ${q.options.filter(o=>q.correctOptionIds.includes(o.id)).map(o=>o.text).join('. ')}`;
 const merge=(a:Evidence[],b:Evidence[])=>[...new Map([...a,...b].map(e=>[flat(e.sentence)+'\n'+flat(e.words),e])).values()];
 const topicsOf=(q:Question)=>(q.topics??[]).filter(t=>t!=='other');
@@ -78,12 +78,13 @@ export function matchRules(questions:Question[],page:string,known:KnownRule[],/*
     if(rivals.length&&!p.claimed) continue;
     give(p.i,p.rule.id,'known');
   }
-  // 2. The writer names a rule from this very sentence, and the words don't point to another known rule.
-  for(const p of pairs) if(p.claimed&&!given.has(p.i)&&!used.has(p.rule.id)&&!pairs.some(o=>o.i===p.i&&o.rule!==p.rule&&same(o))) give(p.i,p.rule.id,'known');
-  // 3. The sentence was edited: the old one is gone, heading and topic are the same, and nothing else could be meant on either side.
+  // 2. The writer names a rule from this very sentence, some of the deciding words are the same, and they don't point to another known rule.
+  for(const p of pairs) if(p.claimed&&p.share>0&&!given.has(p.i)&&!used.has(p.rule.id)&&!pairs.some(o=>o.i===p.i&&o.rule!==p.rule&&same(o))) give(p.i,p.rule.id,'known');
+  // 3. The sentence was edited: the old one is gone, heading and topic are the same, the wording is close, and nothing else could be meant on either side.
+  // The writer's name lowers the bar, it never replaces it: a removed rule must not hand its counts to its neighbour.
   const gone=known.filter(r=>!r.retired&&!used.has(r.id)&&!onPage(r,page));
   const fits=(i:number,r:KnownRule)=>!given.has(i)&&!pairs.some(p=>p.i===i)&&flat(questions[i].section)===flat(r.section)&&(r.topics.length?topicsOf(questions[i]).some(t=>r.topics.includes(t)):!topicsOf(questions[i]).length);
-  const moves=gone.flatMap(rule=>questions.flatMap((q,i)=>fits(i,rule)?[{i,rule,sure:q.ruleId===rule.id||alike(evidence[i],rule.evidence)}]:[]));
+  const moves=gone.flatMap(rule=>questions.flatMap((q,i)=>fits(i,rule)?[{i,rule,sure:alike(evidence[i],rule.evidence,q.ruleId===rule.id?0.4:0.6)}]:[]));
   for(const m of moves) if(m.sure&&moves.filter(o=>o.i===m.i).length===1&&moves.filter(o=>o.rule===m.rule).length===1) give(m.i,m.rule.id,'moved');
   // 4. Everything else is a new rule. Ids of removed rules stay taken.
   const taken=new Set([...known.map(r=>r.id),...used,...reserved]);
@@ -95,10 +96,10 @@ export function matchRules(questions:Question[],page:string,known:KnownRule[],/*
   return {questions:questions.map((q,i)=>({...q,ruleId:given.get(i)!.id})),matches:questions.map((_,i)=>given.get(i)!)};
 }
 /** "$40 per hour" became "$50 per hour": most words of the two sentences are the same. */
-function alike(now:Evidence[],before:Evidence[]) {
+function alike(now:Evidence[],before:Evidence[],atLeast:number) {
   return now.some(a=>before.some(b=>{
     const x=new Set(wordsIn(a.sentence)),y=new Set(wordsIn(b.sentence)),both=[...x].filter(w=>y.has(w)).length;
-    return both/Math.max(1,x.size+y.size-both)>=0.6;
+    return both/Math.max(1,x.size+y.size-both)>=atLeast;
   }));
 }
 

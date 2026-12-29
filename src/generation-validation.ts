@@ -1,4 +1,4 @@
-import {AppError} from './config.ts';
+import {AppError,config} from './config.ts';
 import type {AiClients,ChoiceReply} from './ai-clients.ts';
 import type {Candidate} from './generation-request.ts';
 import {candidateProblems,choiceProbability,flat,wantedProbability} from './generation-checks.ts';
@@ -21,18 +21,23 @@ const complete=(choices:string[])=>(reply:ChoiceReply)=>{
 export function headingOf(page:string,sentence:string):string {
   let heading='',title='';const wanted=flat(sentence);let block='';
   for(const line of [...page.split('\n'),'#']) {
-    const found=line.match(/^\s*(#{1,6})\s*(.*?)\s*#*\s*$/);
+    // Without a space behind it, "#1 rule" is text, as it is for everything else that reads the page.
+    const found=line.match(/^\s*(#{1,6})(?:\s+(.*?))?\s*#*\s*$/);
     if(!found) {block+=' '+line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/,'');continue;}
     if(flat(block).includes(wanted)) return heading||title;
-    block='';if(found[1].length===1&&!title) title=normalizeQuote(found[2]);else heading=normalizeQuote(found[2]);
+    const words=normalizeQuote(found[2]??'');
+    block='';if(found[1].length===1&&!title) title=words;else heading=words;
   }
   return heading||title;
 }
-/** What the writer says a question is about counts only if the page's own words agree. Otherwise it could tick off a topic that has to be asked. */
+/** What the writer says a question is about counts only if the page's own words agree. Otherwise it could tick off a topic that has to be asked.
+ * Where the two don't agree, only the heading can give the topic: a word in the sentence may be there in passing. */
 export function provenTopics(candidate:Candidate,heading:string):string[] {
-  const found=topicsIn([heading,...candidate.sentences].join(' ')).map(t=>t.id).filter(id=>id!=='other');
-  const agreed=candidate.topics.filter(t=>found.includes(t));
-  return agreed.length?agreed:found.length?found.slice(0,1):['other'];
+  const named=(text:string)=>topicsIn(text).map(t=>t.id).filter(id=>id!=='other');
+  const own=named(candidate.sentences.join(' ')),above=named(heading),both=above.filter(t=>own.includes(t));
+  // "Smoking and pets" stands over rules about either. There the sentence has to say which one it is.
+  const over=both.length?both:above,agreed=candidate.topics.filter(t=>own.includes(t)||over.includes(t));
+  return agreed.length?agreed:over.length===1?over:['other'];
 }
 
 type Checked={kind:'checked'}&CheckedCandidate|{kind:'rejected'}&Rejection;
@@ -40,7 +45,9 @@ type Checked={kind:'checked'}&CheckedCandidate|{kind:'rejected'}&Rejection;
 export async function checkCandidate(clients:AiClients,calls:CallRecord[],page:string,written:Candidate,signal:AbortSignal):Promise<Checked> {
   const problems=candidateProblems(written,page);
   if(problems.length) return {kind:'rejected',code:'form',rule:written.rule,reasons:problems,candidate:written};
-  const section=headingOf(page,written.sentences[0])||written.section,candidate={...written,section,topics:provenTopics(written,section)};
+  const heading=headingOf(page,written.sentences[0]),topics=provenTopics(written,heading);
+  // Where the page has no heading, our own name for the topic stands in for it. Nobody has checked the one the writer made up.
+  const candidate={...written,section:heading||(config.topics.find(t=>t.id===topics[0])?.name??'House rules'),topics};
   const {wording,quoted}=clients;
   if(!wording||!quoted) throw new AppError(503,'judge_missing','The checks of headings and quotes are not connected.');
   const judge=(work:(s:AbortSignal)=>Promise<ChoiceReply>,choices:string[])=>providerCall('judge',calls,signal,work,complete(choices));

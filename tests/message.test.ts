@@ -85,6 +85,7 @@ test('only the separate AI quizzes page shows how to make a quiz', async () => {
   assert(!generationPanel(quiz.buildingId,false,quiz,null).includes('action="/manager/quizzes"'));
   const start=home();assert(start.includes('href="/manager"')&&!start.includes('#quiz-making'));
   const store = new Store('memory://'); await store.init(); enableLive(store, 'http://127.0.0.1:0', {});
+  store.generation!.source.fetcher=async()=>new Response(quiz.rulesText,{headers:{'content-type':'text/markdown'}});
   const server = createServer(handler(store, 'http://127.0.0.1:0')); server.listen(0, '127.0.0.1'); await once(server, 'listening');
   try {
     const at = server.address(); assert(at && typeof at !== 'string');

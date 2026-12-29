@@ -6,6 +6,7 @@ import {arrival, createArrival} from './store-bookings.ts';
 import {PGlite} from '@electric-sql/pglite';
 import type {Database} from './database.ts';
 import {migrate} from './migrate.ts';
+import {recogniseFixtureSet} from './demo.ts';
 import {config} from './config.ts';
 import {recordedProvider, validateQuiz} from './quizzes.ts';
 import type {QuizProvider} from './quizzes.ts';
@@ -25,6 +26,8 @@ export class Store {
   constructor(database: string | Database = 'memory://', source = readRules, now = () => new Date()) { this.db = typeof database === 'string' ? new PGlite(database) : database; this.source=source; this.now=now; }
   async init(provider: QuizProvider = recordedProvider, options = { migrations: true }) {
     if (options.migrations) await migrate(this.db);
+    // A manager can request a new quiz before anyone opens the sample installer.
+    await recogniseFixtureSet(this);
     for (const quiz of await provider.loadCheckedQuizzes()) {
       validateQuiz(quiz);
       await this.db.transaction(async tx => {

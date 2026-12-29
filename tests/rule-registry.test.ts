@@ -1,4 +1,7 @@
 import {test} from 'node:test';
+import {ruleNames} from '../src/generation-names.ts';
+import type {CheckedCandidate} from '../src/generation-types.ts';
+import type {AskedAgain,Learned} from '../src/learning.ts';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {knownRules,matchRules,rulesForWriter,rulesFromQuizzes,saveRules} from '../src/rule-registry.ts';
@@ -27,18 +30,25 @@ test('four rules under Parking keep their ids, however the writer names or order
   assert.deepEqual(matches[0],{id:'booking',how:'known',claimed:'height'});
 });
 
-test('two rules in one sentence stay two; one rule asked about with other words from its sentence stays one if the writer says so',()=>{
+test('two rules in one sentence stay two, also when the writer gives one the name of the other',()=>{
   const booking=ask('booking',['must be booked in advance']),price=ask('price',['costs **$18 per night**']);
   assert.equal(sameRule(booking,price,page),false);assert.equal(sameRule(booking,ask('book-first',['A spot must be booked in advance']),page),true);
   assert.deepEqual(matchRules([price],page,known([booking])).matches[0],{id:'price',how:'new',claimed:'price'});
   assert.deepEqual(matchRules([booking,price],page,known([price,booking])).questions.map(q=>q.ruleId),['booking','price']);
-  assert.deepEqual(matchRules([{...price,ruleId:'booking'}],page,known([booking])).matches[0],{id:'booking',how:'known',claimed:'booking'});
+  const misnamed=matchRules([{...price,ruleId:'booking'}],page,known([booking])).matches[0];assert.equal(misnamed.how,'new');assert.notEqual(misnamed.id,'booking');
 });
 
 test('a name alone proves nothing',()=>{
   const rules=known([ask('booking',['must be booked in advance'])]);
   const {matches,questions}=matchRules([ask('booking',['Vehicles taller than **2.0 m** do not fit'])],page,rules);
   assert.equal(matches[0].how,'new');assert.notEqual(questions[0].ruleId,'booking');
+});
+
+test('a removed rule never hands its id to a neighbour, whatever the writer calls it',()=>{
+  const rules=known([ask('garage-booking',['must be booked in advance'])]),without=page.split('\n').filter(line=>!line.includes('booked in advance')).join('\n');
+  assert.notEqual(without,page);
+  const height=matchRules([ask('garage-booking',['Vehicles taller than **2.0 m** do not fit'])],without,rules);
+  assert.equal(height.matches[0].how,'new');assert.notEqual(height.questions[0].ruleId,'garage-booking');
 });
 
 test('an edited sentence keeps its rule only when nothing else could be meant',()=>{
@@ -74,4 +84,14 @@ test('ids are written when a quiz goes live, start from stored quizzes, and a re
     await saveRules(db,'h',third.questions,without,third.matches,rules);
     await assert.rejects(saveRules(db,'h',third.questions,without,third.matches,rules),{code:'rules_moved_on'});
   } finally {await db.close();}
+});
+
+test('a second try that finds no place gives the old number back to the question that is asked',async()=>{
+  const old=ask('booking',['must be booked in advance']),rules=known([old]),asked=ask('booking',['A spot must be booked in advance']),other=ask('height',['Vehicles taller than **2.0 m** do not fit']);
+  const checked=[other,asked].map((question,i)=>({question:{...question,id:`q${i}`}})) as unknown as CheckedCandidate[];
+  const names=ruleNames(page,rules,[{ruleId:'booking'}] as unknown as Learned[],[{ruleId:'booking',from:null,tests:(q:Question)=>q.id==='q0'}] as unknown as AskedAgain[],async()=>1);
+  await names.find(checked,new AbortController().signal);
+  assert.deepEqual(names.assign(checked).questions.map(q=>q.ruleId),['booking','booking-2']);
+  names.release(['booking']);assert.deepEqual(names.retested(),[]);
+  assert.deepEqual(names.assign(checked).questions.map(q=>q.ruleId),['height','booking']);
 });
