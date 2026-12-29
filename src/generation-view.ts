@@ -12,11 +12,14 @@ const missedBy=(l:Learned)=>t('learn.missed',{n:l.didntKnow,s:l.shown})+(l.wrong
 /** What the button would do now, said before it is pressed. */
 function nextPanel(current:Quiz|null,report:Report) {
   const missed=missedRules(report.rules),fewest=config.smallSampleSize;
-  if(!missed.length) return `<p>${h(report.rules.some(enough)?t('learn.none',{p:Math.round(config.flagShare*100)}):t('learn.few',{g:report.firstAttempts,n:fewest}))}</p>`;
+  if(!missed.length) return '';
   const waiting=missed.filter(l=>current?.rulesHash===report.rulesHash&&current.generation?.learned?.some(old=>old.asked&&old.ruleId===l.ruleId)&&!enough(report.rules.find(r=>r.ruleId===l.ruleId)?.again?.since??{shown:0,didntKnow:0}));
   if(waiting.length===missed.length) return `<p>${h(t('learn.wait',{n:fewest}))}</p>`;
   return `<p>${h(t('learn.next'))}</p><ul class="learn">${missed.map(l=>`<li>${h(l.subject)}: ${h(missedBy(l))}</li>`).join('')}</ul>`;
 }
+
+/** Why the next quiz learns nothing from guests yet. */
+const nothingLearned=(report:Report)=>missedRules(report.rules).length?'':`<p>${h(report.rules.some(enough)?t('learn.none',{p:Math.round(config.flagShare*100)}):t('learn.few',{g:report.firstAttempts,n:config.smallSampleSize}))}</p>`;
 
 /** Why written questions aren't in the quiz, counted, in the manager's words. */
 function leftOut(report:Record<string,unknown>) {
@@ -34,21 +37,26 @@ export function generationPanel(buildingId:string,ready:boolean,current:Quiz|nul
   const date=(value:string)=>new Intl.DateTimeFormat('en-US',{timeZone:b.timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
   const cost=report?.cost as {knownUsd?:number;complete?:boolean}|undefined;
   const made=justMade&&run?.status==='active'&&run.quizId===current?.id,left=report?leftOut(report):'';
-  const rules=counts?.rulesAvailable&&counts.rulesReadAt&&current?`<p>${h(t(counts.rulesHash===current.rulesHash?'learn.rules.same':'learn.rules.changed',{read:date(counts.rulesReadAt)}))}</p>`:'';
+  const read=counts?.rulesAvailable&&counts.rulesReadAt&&current?date(counts.rulesReadAt):'',stale=counts?.rulesHash!==current?.rulesHash;
   const note=!run||run.status==='active'?(made?t('learn.made'):''):run.status==='running'?`A quiz is being made since ${date(run.startedAt)}.`:run.status==='expired'?`The attempt of ${date(run.startedAt)} ran out of time. Its quiz was not used.`:`${date(run.startedAt)}: ${String(report?.message??'The last attempt failed. No unchecked quiz was used.')}`;
-  return `<section class="todo" id="quiz-making"><h2>Questions for new guests</h2><p>${h(ready?'Make a checked quiz from the current house rules. Guests who have started keep their own version.':unavailableReason??'Recorded mode. Live generation needs both AI services; guests use the checked recorded quizzes.')}</p>
-    ${current?`<p>Current quiz made ${h(date(current.recordedAt))}. <a href="/rules/${h(b.id)}">Read the house rules</a>.</p>`:'<p>No checked quiz is ready for this house.</p>'}
-    ${rules}
+  return `<section class="todo" id="quiz-making"><h2>Questions for new guests</h2>
+    <p>${current?h(t('make.current',{date:date(current.recordedAt)})):'No checked quiz is ready for this house.'} ${h(ready?t('make.what'):unavailableReason??'Recorded mode. Live generation needs both AI services; guests use the checked recorded quizzes.')}</p>
+    ${read&&stale?`<p>${h(t('learn.rules.changed',{read}))}</p>`:''}
     ${counts?.rulesAvailable&&ready?nextPanel(current,counts):''}
-    <p>Up to ${config.generation.dailyLimit} quiz-making attempts per building per day. Online, at most ${config.hostedDailyQuizLimit} across all buildings per UTC day. Failed attempts count too.</p>
-    ${ready?`<form method="post" action="/manager/quizzes"><input type="hidden" name="buildingId" value="${h(b.id)}"><button${run?.status==='running'?' disabled':''}>Make a new quiz</button></form>`:''}
+    ${ready?`<form method="post" action="/manager/quizzes"><input type="hidden" name="buildingId" value="${h(b.id)}"><button class="main"${run?.status==='running'?' disabled':''}>Make a new quiz</button></form>
+    <p class="working" role="status" data-text="${h(t('make.working'))}"></p><p class="working seconds" aria-hidden="true" data-text="${h(t('make.seconds'))}"></p>`:''}
     ${Array.isArray(report?.warnings)?report.warnings.map(w=>`<p role="status">${h(String(w))}</p>`).join(''):''}
     ${note?`<p role="status"${made?' class="made"':''}>${h(note)}</p>`:''}
     ${current?questionList(current,made):''}
-    ${run?`<details><summary>${h(t(run.status==='active'?'learn.how':'learn.how.last'))}</summary><p>Started ${h(date(run.startedAt))}, took ${Math.round(Number(report?.durationMs??0)/1000)} seconds. Rules read from ${h(String(report?.sourceUrl??b.rulesUrl))}</p>
+    <details><summary>${h(t('make.more'))}</summary>
+      <p>${h(t('make.kept'))} <a href="/rules/${h(b.id)}">Read the house rules</a>.</p>
+      ${read&&!stale?`<p>${h(t('learn.rules.same',{read}))}</p>`:''}
+      ${counts?.rulesAvailable&&ready?nothingLearned(counts):''}
+      <p>Up to ${config.generation.dailyLimit} quiz-making attempts per building per day. Online, at most ${config.hostedDailyQuizLimit} across all buildings per UTC day. Failed attempts count too.</p>
+      ${run?`<h3>${h(t(run.status==='active'?'learn.how':'learn.how.last'))}</h3><p>Started ${h(date(run.startedAt))}, took ${Math.round(Number(report?.durationMs??0)/1000)} seconds. Rules read from ${h(String(report?.sourceUrl??b.rulesUrl))}</p>
       <p>${h(t('learn.counts',{w:Number(report?.written??0),c:Number(report?.accepted??0),s:Number(report?.selected??0)}))}${report?.strategy?` Chosen ${h(String(report.strategy))}.`:''}</p>${left?`<ul>${left}</ul>`:''}
       <p>Known cost: $${Number(cost?.knownUsd??0).toFixed(4)}, including token-based estimates.${cost?.complete?'':' Some calls have no reported cost; this is a partial total.'}</p>
       <p>Writer: ${h(config.generation.writerModel)}. Checker: ${h(config.generation.judgeModel)}.</p>
       ${Array.isArray(report?.calls)?report.calls.filter(c=>c.error).map(c=>`<p>${h(c.service)} attempt ${Number(c.attempt)}: ${h(c.error.name)}${c.error.status?` (HTTP ${Number(c.error.status)})`:''}${c.error.code?` ${h(c.error.code)}`:''}${c.stopReason?`; stop reason ${h(c.stopReason)}`:''}.</p>`).join(''):''}
-      </details>`:''}</section>`;
+      `:''}</details></section>`;
 }

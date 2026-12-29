@@ -6,7 +6,13 @@ import type { MessageFacts } from '../src/message.ts';
 import type { Issue, Quiz, Question } from '../src/model.ts';
 import { recordedQuizzes } from '../src/quizzes.ts';
 import { generationPanel } from '../src/generation-view.ts';
-import { registration } from '../src/views.ts';
+import { home, registration } from '../src/views.ts';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { Store } from './store-fixture.ts';
+import { enableLive } from '../src/live.ts';
+import { handler } from '../src/http.ts';
+import { config } from '../src/config.ts';
 import type { GenerationRun } from '../src/generation-store.ts';
 
 const quizzes = [...JSON.parse(readFileSync('fixtures/checked-live.json', 'utf8')) as Quiz[], ...recordedQuizzes()];
@@ -50,4 +56,20 @@ test('after making a quiz its questions stand open below the button, and every q
 
 test('the booking form says which days can be chosen before anybody chooses one', () => {
   assert(registration('harbor-lofts', new Date('2026-12-29T17:00:00Z')).includes('id="days">From today to Tue, Jan 12, 2027.</p>'));
+});
+
+test('the button stands first on the manager page, with what it does; limits are folded, and the start page leads there', async () => {
+  const quiz = quizzes[0], panel = generationPanel(quiz.buildingId, true, quiz, null), fold = panel.indexOf('Limits, and how this works');
+  assert(panel.indexOf('<button class="main">Make a new quiz</button>') > 0 && panel.includes('Claude writes new questions') && panel.includes('This takes about a minute.'));
+  assert(panel.indexOf('quiz-making attempts per building') > fold && fold > panel.indexOf('</form>'));
+  assert(!generationPanel(quiz.buildingId, false, quiz, null).includes('<button'));
+  const start = home(); assert(start.includes('Jev, a second AI, checks every answer'));
+  for (const b of config.buildings) assert(start.includes(`href="/manager?building=${b.id}#quiz-making"`));
+  const store = new Store('memory://'); await store.init(); enableLive(store, 'http://127.0.0.1:0', {});
+  const server = createServer(handler(store, 'http://127.0.0.1:0')); server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  try {
+    const at = server.address(); assert(at && typeof at !== 'string');
+    const page = await (await fetch(`http://127.0.0.1:${at.port}/manager?building=${quiz.buildingId}`)).text();
+    assert(/<main class="staff" id="content"><section class="todo" id="quiz-making">/.test(page));
+  } finally { server.closeAllConnections(); server.close(); await store.close(); }
 });

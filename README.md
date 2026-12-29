@@ -52,7 +52,7 @@ Open http://127.0.0.1:8813, pick a building, make up a name. For nine made-up gu
 
 - Code checks that every quote is on the page and that numbers in right answers match. Jev, a model made for checking claims against a source, then judges every option against the whole page.
 - Measured on 88 answers with known results, half of them wrong on purpose: all 44 wrong ones caught, none of the 44 good ones lost.
-- In my last test it read ten rules pages at once: the two from the brief, a third made-up building, and seven written to trip it up. Nine became quizzes, each in 57 to 84 seconds for 15 to 23 cents. On the English pages at least 9 of 10 questions passed every check. The tenth page had only three rules and was refused.
+- In one test it read ten rules pages at once: the two from the brief, a third made-up building, and seven written to trip it up. Nine became quizzes, each in 57 to 84 seconds for 15 to 23 cents. On the English pages at least 9 of 10 questions passed every check. The tenth page had only three rules and was refused.
 - A third made-up building, kept apart from implementation, ran with one settings entry and its page, without a code change.
 
 ## NOT BUILT
@@ -82,7 +82,7 @@ Where the AI was wrong and it took a real run to see it: every form was refused 
 ## TIME SPENT
 
 - Start: 02:15 on 29 December 2026, after reading your mail and the brief.
-- Deciding what to build: until 02:35. Building, reviewing and testing side by side: from 02:35 to 05:58.
+- Deciding what to build: until 02:35. Building, reviewing and testing side by side: from 02:35 to 06:05.
 - Counted separately: a short video.
 
 This is time on the clock with several agents working in parallel. I made the decisions; I did not write the code by hand.

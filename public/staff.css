@@ -13,6 +13,8 @@
 .band nav [aria-current] { color: var(--band-ink); font-weight: 650; box-shadow: inset 0 -2px #f79553; }
 .band :focus-visible { outline-color: var(--band-ink); }
 .band h1 { font-size: 2.125rem; font-weight: 560; }
+.band > div::before { content: ""; order: 1; flex: 0 0 100%; }
+.band h1, .sum { order: 2; }
 .band nav:first-child { flex: 1 0 auto; }
 .band nav + nav { max-width: 100%; }
 .band h1 { flex: 1 1 24rem; }
@@ -83,6 +85,8 @@
 .todo li { margin-top: 0.25rem; }
 .todo > p + p, .todo > ul + p { margin-top: 0.5rem; }
 .todo > form { margin-block: 0.75rem; }
+.todo .working { margin-bottom: 0.75rem; font-weight: 650; }
+.todo .working:empty { display: none; }
 .todo .questions ol { margin-top: 0.25rem; }
 .todo .questions li { margin-top: 0.75rem; }
 .todo .made { font-weight: 650; }

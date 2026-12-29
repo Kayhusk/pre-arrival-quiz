@@ -66,7 +66,7 @@ test('what most guests got wrong is asked again from another side, and the page 
     assert.deepEqual(question.options.filter(o=>question.correctOptionIds.includes(o.id)).map(o=>o.text).sort(),parking.options.filter(o=>parking.correctOptionIds.includes(o.id)).map(o=>o.text).sort());
     assert.equal(quiz.generation!.strategy,'by risk and past mistakes');
     assert.deepEqual(quiz.generation!.learned,[{ruleId:parking.ruleId,subject:'Parking',shown:12,didntKnow:11,wrongPick:wrongTexts[0],asked:true,contradicts:1}]);
-    let page1=await x.view();assert.match(page1,/This quiz asks again about parking, from another side\. Before, 11 of 12 guests didn't get it right[\s\S]+Nobody has answered the new question yet[\s\S]+Wait until 10 guests/);
+    let page1=await x.view();assert.match(page1,/This quiz asks again about parking, from another side\. Before, 11 of 12 guests didn't get it right[\s\S]+Nobody has answered the new question yet/);assert.match(page1,/Wait until 10 guests/);
     await x.guests(1,3);page1=await x.view();
     assert.match(page1,/With the new question it's 1 of 3\./);assert.match(page1,/Asked from another side since: 1 of 3\. Before: 11 of 12\./);assert(!page1.includes('Fewer guests miss it'));
     await x.guests(0,9);page1=await x.view();

@@ -48,6 +48,17 @@ if (fresh) {
   fresh.querySelector('button').addEventListener('click', () => location.reload());
 }
 
+// Making a quiz takes about a minute. Say what is happening; the seconds are only for the eye.
+const making = document.querySelector('form[action="/manager/quizzes"]');
+making?.addEventListener('submit', () => {
+  const [said, seconds] = document.querySelectorAll('#quiz-making .working'), start = Date.now();
+  making.querySelector('button').disabled = true;
+  said.textContent = said.dataset.text;
+  const tick = () => { seconds.textContent = seconds.dataset.text.replace('{s}', Math.round((Date.now() - start) / 1000)); };
+  tick();
+  setInterval(tick, 1000);
+});
+
 // The copy buttons only show when there is a script to serve them.
 const status = document.getElementById("copy-status");
 document.querySelectorAll("[data-copy]").forEach((button) => {

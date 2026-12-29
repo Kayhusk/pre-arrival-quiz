@@ -211,7 +211,7 @@ export function handler(store: Store, origin: string) {
         const id = url.searchParams.get('building') ?? config.buildings[0].id;
         const report=await store.manager(id),current=await store.currentQuiz(id).catch(()=>null),page=staff.managerPage(id,report,store.now(),current);
         const panel=store.generation?generationPanel(id,store.generation.ready(),current,await store.generation.jobs.latest(id),store.generation.unavailableReason(),report,url.searchParams.get('made')==='1'):'';
-        html(res,page.replace('<footer class="foot">',()=>panel+'<footer class="foot">'));return;
+        html(res,page.replace('<main class="staff" id="content">',start=>start+panel));return;
       }
       if(method==='POST'&&path==='/manager/quizzes'&&store.generation) {
         const data=await formBody(req),id=getBuilding(data.get('buildingId')??'').id;

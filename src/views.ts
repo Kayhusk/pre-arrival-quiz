@@ -32,6 +32,7 @@ export function home() {
   return layout('House rules quiz', `
     <header>
       <h1>House rules <em>quiz</em></h1>
+      <p>${h(t('home.ai'))}</p>
       <p>${h(t('home.text'))}</p>
     </header>
     <div class="choices">${config.buildings.map(b => `
@@ -41,6 +42,7 @@ export function home() {
         <nav aria-labelledby="name-${h(b.id)}">
           <a class="button main" href="/buildings/${h(b.id)}" aria-label="Guest at ${h(b.name)}">Guest <span aria-hidden="true">→</span></a>
           ${staffLinks(b)}
+          <a href="/manager?building=${h(b.id)}#quiz-making" aria-label="${h(t('home.make'))} for ${h(b.name)}">${h(t('home.make'))}</a>
         </nav>
       </section>`).join('')}
     </div>`, 'directory');

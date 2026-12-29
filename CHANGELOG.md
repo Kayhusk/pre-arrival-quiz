@@ -6,7 +6,7 @@ Each version is one state of the app that was reviewed as a whole. The number is
 
 The app writes its own questions now.
 
-- The manager presses "Make a new quiz". Claude reads the house rules and writes the questions. Code checks every quote and number, and a second AI, Jev, judges every answer against the whole page. What isn't clearly supported is thrown out.
+- "Make a new quiz" is the first thing on the manager's page, and the page says what is happening while it works. Claude reads the house rules and writes the questions. Code checks every quote and number, and a second AI, Jev, judges every answer against the whole page. What isn't clearly supported is thrown out.
 - If too few questions survive, or an important rule falls out, there is one more round. With fewer than five there is no new quiz.
 - The app learns from guests: a rule that most of them got wrong is asked again from another side, and the manager sees whether it got better.
 - The result names the parts of the house rules it didn't ask about. Before, it could say "you're all set" about a rule nobody had asked.
