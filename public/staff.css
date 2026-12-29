@@ -39,6 +39,9 @@
   .choices summary { padding-inline: 0; }
   .version { padding-left: .75rem; }
   .missed > ul > li { column-gap: 0.875rem; }
+  .missed .figures { grid-column: 1 / -1; max-width: none; }
+  .missed .count { display: flex; align-items: baseline; gap: 0.5rem; }
+  .missed .split { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 }
 @media (forced-colors: active) {
   .card, .missed { border: 1px solid CanvasText; }

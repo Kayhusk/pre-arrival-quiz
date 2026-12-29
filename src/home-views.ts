@@ -56,10 +56,9 @@ export function bookingLink(arrival:Arrival, message:string, now:Date) {
   const b=getBuilding(arrival.buildingId),day=arrivalDay(arrival.arrivalDate,dayInZone(b.timeZone,now));
   return staffPage(b.id,'booking',t('try.ready',{name:arrival.guestName,day}),'',`
     <section class="booking"><div class="place booking-body">
-      <details open><summary>${h(t('try.url'))}</summary>
-        <textarea readonly rows="7" aria-label="${h(t('try.url'))}" id="guest-link">${h(message)}</textarea>
-        <button class="main" hidden data-copy="guest-link">${h(t('try.copy'))}</button>
-      </details>
+      <h2>${h(t('try.url'))}</h2>
+      <textarea readonly rows="7" aria-label="${h(t('try.url'))}" id="guest-link">${h(message)}</textarea>
+      <button class="main" hidden data-copy="guest-link">${h(t('try.copy'))}</button>
       <p id="copy-status" role="status" data-copied="${h(t('try.copied'))}" data-failed="${h(t('try.failed'))}"></p>
       <nav><a href="/desk?building=${h(b.id)}">${h(t('try.back'))}</a></nav>
     </div></section>`);
