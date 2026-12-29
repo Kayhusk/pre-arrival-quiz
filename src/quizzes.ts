@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { chooseCandidates } from './selection.ts';
 import { config, quizSettings } from './config.ts';
 import type { Quiz, Question } from './model.ts';
@@ -24,6 +24,19 @@ export function validateQuiz(quiz: Quiz): void {
   if (quiz.weights.length !== quiz.questions.length || quiz.weights.some(w => !Number.isFinite(w) || w <= 0)) throw new Error('Invalid weights.');
 }
 
+export function checkedRecordings(readSource = readRules): Quiz[] {
+  if(existsSync('fixtures/checked-live.json')) {
+    const live=JSON.parse(readFileSync('fixtures/checked-live.json','utf8')) as Quiz[];
+    if(!Array.isArray(live)) throw new Error('Checked live fixtures must be an array of immutable quizzes.');
+    return config.buildings.flatMap(b=>{
+      try {const quiz=live.find(q=>q.buildingId===b.id);if(!quiz?.generation||quiz.rulesHash!==sourceHash(readSource(b.id))) return [];validateQuiz(quiz);return [quiz];}
+      catch {console.error('recorded_quiz_unavailable',b.id);return [];}
+    });
+  }
+  return recordedQuizzes(readSource);
+}
+
+/** Fixed authored cases remain available for deterministic regression tests. */
 export function recordedQuizzes(readSource = readRules): Quiz[] {
   return config.buildings.filter(building => recorded.quizzes[building.id]).flatMap(building => {
     try {
@@ -50,7 +63,7 @@ export function recordedQuizzes(readSource = readRules): Quiz[] {
 
 // One seam for later Claude/Jev generation. Only accepted, source-matching quizzes enter storage.
 export interface QuizProvider { loadCheckedQuizzes(): Promise<Quiz[]> }
-export const recordedProvider: QuizProvider = { async loadCheckedQuizzes() { return recordedQuizzes(); } };
+export const recordedProvider: QuizProvider = { async loadCheckedQuizzes() { return checkedRecordings(); } };
 
 export function guestQuiz(quiz: Quiz) {
   return { id: quiz.id, buildingId: quiz.buildingId, provenance: quiz.provenance, recordedAt: quiz.recordedAt,

@@ -22,7 +22,7 @@ export const staffText = {
   'desk.did.changed': 'Somebody else changed this guest in the meantime. Nothing was saved, this is how it stands now.',
   'desk.details': 'Score', 'desk.det.score': 'Knew {r} of {n} rules, score {s} of 4. It decides nothing.',
   'desk.det.sent': 'Quiz answered {date}.', 'desk.zone': 'Times are in the time zone of {building} ({zone}).',
-  'mgr.recorded': "These questions were prepared and checked in advance. The app can't make new ones yet.",
+  'mgr.recorded': 'Each guest answers a fixed, checked quiz. New versions apply only to guests who have not started.',
   'subject.car': 'Parking', 'subject.animal': 'Pets', 'subject.smoke': 'Smoking', 'subject.quiet': 'Noise', 'subject.money': 'Deposit and damage',
   'subject.key': 'Check-in and check-out', 'subject.visitors': 'Visitors', 'subject.pool': 'Pool', 'subject.gym': 'Gym', 'subject.laundry': 'Laundry', 'subject.waste': 'Trash',
   'mgr.title': "What guests don't know at {building}",

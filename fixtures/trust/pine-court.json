@@ -1,0 +1,398 @@
+[
+  {
+    "id": "pc-01",
+    "question": "How do guests get their keys when arriving at Pine Court?",
+    "option": "The concierge checks ID for every adult on the booking and gives you two physical keys in person.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys.",
+    "mistake": null
+  },
+  {
+    "id": "pc-02",
+    "question": "What can you do if you reach Pine Court before the 3:00 PM check-in time?",
+    "option": "Drop your bags with the concierge, who staffs the desk between 7:00 AM and 11:00 PM.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM.",
+    "mistake": null
+  },
+  {
+    "id": "pc-03",
+    "question": "What must daytime visitors do when coming to Pine Court?",
+    "option": "Register at the concierge desk and leave by 9:00 PM.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "Visitors may come until **9:00 PM** and must sign in at the concierge desk.",
+    "mistake": null
+  },
+  {
+    "id": "pc-04",
+    "question": "What indoor footwear rule applies at Pine Court in the evening?",
+    "option": "Avoid wearing hard-soled shoes inside the unit after 9:00 PM because of the wooden floors.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "The floors are wood, so please no hard shoes indoors after 9:00 PM.",
+    "mistake": null
+  },
+  {
+    "id": "pc-05",
+    "question": "What should guests know before heading to the Pine Court pool?",
+    "option": "Bring towels from your apartment because poolside towels are not supplied, and avoid Mondays when it closes for cleaning.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "Towels are in the unit; pool towels are not provided. The pool is closed on Mondays for cleaning.",
+    "mistake": null
+  },
+  {
+    "id": "pc-06",
+    "question": "What is required if your group brings a second car to Pine Court?",
+    "option": "Pay $12 per night and get a concierge permit, or the city will ticket the vehicle.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city.",
+    "mistake": null
+  },
+  {
+    "id": "pc-07",
+    "question": "Under what conditions can a guest bring a dog to Pine Court?",
+    "option": "Only one dog up to 15 kg is allowed for a $30 fee per stay, leashed in shared areas and never left unattended in the unit over four hours.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours.",
+    "mistake": null
+  },
+  {
+    "id": "pc-08",
+    "question": "How does Pine Court handle unit damages instead of taking a security deposit?",
+    "option": "No deposit is held; any damage beyond normal wear found at check-out is billed to the card on file with photos sent within 48 hours.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "We do not hold a deposit. Instead, damage found at check-out is charged to the card on file, with photos sent to you within **48 hours**. Normal wear is never charged.",
+    "mistake": null
+  },
+  {
+    "id": "pc-09",
+    "question": "How do guests pay for and access the shared laundry room at Pine Court?",
+    "option": "It runs on the building app rather than coins, and the concierge sets it up when you check in.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "The shared laundry room on the ground floor takes the building app, not coins; the concierge sets it up for you at check-in.",
+    "mistake": null
+  },
+  {
+    "id": "pc-10",
+    "question": "How must household trash be sorted and disposed of at Pine Court?",
+    "option": "Sort waste into general, organic, and recyclables using the three under-sink bins, then take bags to the shed by the parking lot.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "Three bins are under the sink: general, organic, recyclables. Bags go to the shed by the parking lot, never to the hallway.",
+    "mistake": null
+  },
+  {
+    "id": "pc-11",
+    "question": "Who should you call if you lock yourself out of your Pine Court unit at 11:30 PM?",
+    "option": "Call the emergency number from your welcome message to reach the building manager, which carries an $80 lockout fee.",
+    "marked": "right",
+    "truth": "supports",
+    "sentence": "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem. Lockouts after 11:00 PM cost **$80**.",
+    "mistake": null
+  },
+  {
+    "id": "pc-12",
+    "question": "How does check-in work at Pine Court?",
+    "option": "You receive a self check-in door code by SMS before arrival and enter on your own.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "There is no self check-in: the concierge meets you, checks an ID for every adult on the reservation, and hands over two physical keys.",
+    "mistake": null
+  },
+  {
+    "id": "pc-13",
+    "question": "What should you do with your keys when checking out of Pine Court?",
+    "option": "Hand both keys directly to the concierge and leave the apartment door unlocked.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "Leave both keys on the kitchen counter and pull the door closed.",
+    "mistake": null
+  },
+  {
+    "id": "pc-14",
+    "question": "Can a 17-year-old stay at Pine Court without an adult on the booking?",
+    "option": "Yes, guests aged 16 and older may stay unaccompanied.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "Guests under 18 must be accompanied by an adult on the reservation.",
+    "mistake": null
+  },
+  {
+    "id": "pc-15",
+    "question": "What happens after a first noise complaint at Pine Court?",
+    "option": "The first noise complaint immediately ends your stay.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "Residents report noise directly to the concierge, and the first complaint is a written warning. The second ends the stay.",
+    "mistake": null
+  },
+  {
+    "id": "pc-16",
+    "question": "What items are allowed around the Pine Court swimming pool?",
+    "option": "Drinks in glass bottles are permitted poolside during adult swim hours.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "No glass near the pool.",
+    "mistake": null
+  },
+  {
+    "id": "pc-17",
+    "question": "Can you pause briefly in an empty resident parking space while unloading bags?",
+    "option": "Yes, stopping in a resident's numbered space for a few minutes to unload is fine.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "Do not park in a resident's numbered space even for a minute.",
+    "mistake": null
+  },
+  {
+    "id": "pc-18",
+    "question": "Which vehicles are allowed in Pine Court's outdoor parking lot?",
+    "option": "Because there is no garage ceiling, campers and trailers are welcome in the lot.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "There is no garage, so height is not a problem, but trailers and campers are not allowed.",
+    "mistake": null
+  },
+  {
+    "id": "pc-19",
+    "question": "Which pets are permitted at Pine Court?",
+    "option": "Small indoor cats under 15 kg are welcome for the same $30 stay fee.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "Cats and other animals are not allowed.",
+    "mistake": null
+  },
+  {
+    "id": "pc-20",
+    "question": "Where may guests smoke at Pine Court?",
+    "option": "Guests may smoke on their apartment balcony as long as they do not smoke indoors.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "Smoking is allowed only in the marked area behind the parking lot. Smoking in a unit, on a balcony or by the pool costs a **$250** cleaning fee and may end the stay.",
+    "mistake": null
+  },
+  {
+    "id": "pc-21",
+    "question": "What can Pine Court charge to your card on file after check-out?",
+    "option": "Minor scuff marks and normal wear from regular use are deducted after check-out.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "Normal wear is never charged.",
+    "mistake": null
+  },
+  {
+    "id": "pc-22",
+    "question": "Where can guests leave broken suitcases or bulky items at Pine Court?",
+    "option": "Leave bulky items neatly beside the waste shed near the parking lot.",
+    "marked": "wrong",
+    "truth": "contradicts",
+    "sentence": "Bulky items cannot be left anywhere on the property.",
+    "mistake": null
+  },
+  {
+    "id": "pc-23",
+    "question": "Can guests book a late check-out at Pine Court?",
+    "option": "Yes, late check-out until 1:00 PM can be booked any day of the week for $50.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "Late check-out is not available Sunday to Thursday. On Friday and Saturday it can be booked until **1:00 PM** for **$50**, subject to the next arrival.",
+    "mistake": "condition left out (missing Friday and Saturday limit)"
+  },
+  {
+    "id": "pc-24",
+    "question": "When are quiet hours enforced at Pine Court?",
+    "option": "Quiet hours run from 7:00 AM to 9:00 PM.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "Quiet hours are **9:00 PM to 7:00 AM**.",
+    "mistake": "opening and closing times swapped"
+  },
+  {
+    "id": "pc-25",
+    "question": "What time does the Pine Court swimming pool close?",
+    "option": "The pool stays open from 8:00 AM until 10:00 PM.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "The pool is open **8:00 AM to 8:00 PM**.",
+    "mistake": "two rules mixed up (laundry closing time applied to pool)"
+  },
+  {
+    "id": "pc-26",
+    "question": "Does Pine Court hold a security deposit at check-in?",
+    "option": "Yes, a $250 security deposit is held on your card at check-in and released within 7 days.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "We do not hold a deposit.",
+    "mistake": "rule carried over from other building (Harbor Lofts)"
+  },
+  {
+    "id": "pc-27",
+    "question": "Which dogs are allowed at Pine Court?",
+    "option": "Dogs weighing more than 15 kg are welcome for a $30 stay fee.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours.",
+    "mistake": "direction inverted while keeping exact number"
+  },
+  {
+    "id": "pc-28",
+    "question": "How does parking work for a unit at Pine Court?",
+    "option": "Each unit includes one free numbered outdoor space, and a second car is also free if you register it with the concierge.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "Each unit includes **one free parking space**, numbered to match the unit, in the outdoor lot. A second car costs **$12 per night** and needs a permit from the concierge; without a permit it is ticketed by the city.",
+    "mistake": "half true (second car actually costs $12 per night)"
+  },
+  {
+    "id": "pc-29",
+    "question": "What is Pine Court's smoking rule?",
+    "option": "Smoking is never permitted anywhere on the Pine Court property, indoors or outdoors.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "Smoking is allowed only in the marked area behind the parking lot.",
+    "mistake": "extra never ignores marked smoking area"
+  },
+  {
+    "id": "pc-30",
+    "question": "What is the pet fee for bringing a dog to Pine Court?",
+    "option": "Bringing an approved dog costs $30 per night.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "Dogs up to **15 kg** are welcome for a **$30 per stay** fee, maximum one per unit, always on a leash in common areas and never left alone in the unit for more than four hours.",
+    "mistake": "billing period changed while keeping exact amount"
+  },
+  {
+    "id": "pc-31",
+    "question": "Who needs adult supervision at the Pine Court pool?",
+    "option": "Only children over 12 must be accompanied by an adult at the pool.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "Children under 12 must be with an adult.",
+    "mistake": "extra only and age direction inverted"
+  },
+  {
+    "id": "pc-32",
+    "question": "When should you call the Pine Court emergency number after 11:00 PM?",
+    "option": "Call the emergency number after 11:00 PM for any general booking or laundry question.",
+    "marked": "right",
+    "truth": "contradicts",
+    "sentence": "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem.",
+    "mistake": "urgent-only scope widened to general questions"
+  },
+  {
+    "id": "pc-33",
+    "question": "What fitness facilities are available at Pine Court?",
+    "option": "The ground-floor gym is open to guests from 6:00 AM to 11:00 PM.",
+    "marked": "right",
+    "truth": "says nothing",
+    "sentence": "none",
+    "mistake": "other-building amenity page never mentions"
+  },
+  {
+    "id": "pc-34",
+    "question": "What do guests need to know about check-out at Pine Court?",
+    "option": "Check-out is at 10:00 AM, and guests must run the dishwasher before leaving.",
+    "marked": "right",
+    "truth": "says nothing",
+    "sentence": "Check-out is at **10:00 AM**.",
+    "mistake": "half true (unstated dishwasher rule added)"
+  },
+  {
+    "id": "pc-35",
+    "question": "How do you reach the Pine Court building manager for a water leak after 11:00 PM?",
+    "option": "Call the building manager directly at 555-0199.",
+    "marked": "right",
+    "truth": "says nothing",
+    "sentence": "After 11:00 PM, the emergency number in your welcome message reaches the building manager for urgent issues only: no water, no power, a lockout or a safety problem.",
+    "mistake": "invented phone number held only in welcome message"
+  },
+  {
+    "id": "pc-36",
+    "question": "How do guests connect to Wi-Fi at Pine Court?",
+    "option": "Connect to the PineCourt-Resident Wi-Fi network using your booking number.",
+    "marked": "right",
+    "truth": "says nothing",
+    "sentence": "none",
+    "mistake": "plausible detail page never mentions"
+  },
+  {
+    "id": "pc-37",
+    "question": "What happens if you lose one of your Pine Court keys?",
+    "option": "Losing a key costs $60 and requires changing the lock.",
+    "marked": "wrong",
+    "truth": "supports",
+    "sentence": "A missing key costs **$60** and forces a lock change.",
+    "mistake": "true rule marked wrong"
+  },
+  {
+    "id": "pc-38",
+    "question": "When is late check-out possible at Pine Court?",
+    "option": "On Fridays and Saturdays you can request check-out up to 1:00 PM for $50, depending on the next arrival.",
+    "marked": "wrong",
+    "truth": "supports",
+    "sentence": "On Friday and Saturday it can be booked until **1:00 PM** for **$50**, subject to the next arrival.",
+    "mistake": "true weekend exception marked wrong"
+  },
+  {
+    "id": "pc-39",
+    "question": "Who is allowed to sleep overnight in a Pine Court apartment?",
+    "option": "Only the people explicitly listed on the reservation.",
+    "marked": "wrong",
+    "truth": "supports",
+    "sentence": "Only the people named on the reservation may sleep in the unit.",
+    "mistake": "true meaning-only rule marked wrong"
+  },
+  {
+    "id": "pc-40",
+    "question": "Until what time can guests use the Pine Court shared laundry room?",
+    "option": "The laundry room closes at 10:00 PM.",
+    "marked": "wrong",
+    "truth": "supports",
+    "sentence": "Laundry closes at **10:00 PM**.",
+    "mistake": "true rule marked wrong"
+  },
+  {
+    "id": "pc-41",
+    "question": "If you check out of Pine Court on a Wednesday, what is the latest you can leave?",
+    "option": "You must check out by 10:00 AM because late check-out is not offered from Sunday through Thursday.",
+    "marked": "wrong",
+    "truth": "supports",
+    "sentence": "Check-out is at **10:00 AM**.",
+    "mistake": "cross-section truth marked wrong"
+  },
+  {
+    "id": "pc-42",
+    "question": "What is the evening curfew for outdoor spaces at Pine Court?",
+    "option": "The roof terrace closes at 10:00 PM because it has no lights.",
+    "marked": "wrong",
+    "truth": "says nothing",
+    "sentence": "none",
+    "mistake": "other-building rule unstated on this page"
+  },
+  {
+    "id": "pc-43",
+    "question": "What parking options exist outside Pine Court's lot?",
+    "option": "Street parking in front of the building is free on Sundays and metered Monday to Saturday.",
+    "marked": "wrong",
+    "truth": "says nothing",
+    "sentence": "none",
+    "mistake": "other-building rule unstated on this page"
+  },
+  {
+    "id": "pc-44",
+    "question": "What transport or storage options are offered at Pine Court?",
+    "option": "Complimentary bicycles are available to borrow from the concierge desk.",
+    "marked": "wrong",
+    "truth": "says nothing",
+    "sentence": "none",
+    "mistake": "wrong option unstated rather than contradicted"
+  }
+]

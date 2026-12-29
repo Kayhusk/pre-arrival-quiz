@@ -56,7 +56,7 @@ export function registration(buildingId: string, now = new Date(), problem = '')
       ${houseArt(b)}
       <div class="booking-body">
         <h1>${h(b.name)}</h1>
-        <p>${h(t('try.text'))}</p>
+        <p>${h(t('try.text', {desk:b.desk}))}</p>
         <form method="post" action="/arrivals">
           ${hidden('buildingId', b.id)}${notice ? `<p class="notice" role="alert">${h(notice)}</p>` : ''}
           <label for="name">Made-up name</label>
@@ -191,11 +191,13 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
       </details></article>`;
   };
   const by = arrival.arrivalDate > today ? t('guest.done.by', { day: shortDay(arrival.arrivalDate, today) }) : t('guest.done.by.today');
-  const next = `<p class="contact">${h(t('guest.done.next', {desk:b.desk, by}))}${b.contactLine ? ` ${h(b.contactLine)}` : ''}</p>${b.deskContact ? `<a class="button" href="${h(b.deskContact)}">${h(t('guest.done.call', {desk:b.desk}))}</a>` : ''}<p>${h(t('guest.done.none', {desk:sentenceStart(b.desk)}))}</p>`;
+  const everyone = before.filter(q => q.everyone), perhaps = before.filter(q => !q.everyone);
+  const next = `<p class="contact">${h([t('guest.done.next', {desk:b.desk, by}), b.deskContact ? '' : t('guest.done.reply'), b.contactLine].filter(Boolean).join(' '))}</p>${b.deskContact ? `<a class="button" href="${h(b.deskContact)}">${h(t('guest.done.call', {desk:b.desk}))}</a>` : ''}`, none = `<p>${h(t('guest.done.none', {desk:sentenceStart(b.desk)}))}</p>`;
   return layout('Your answers', `${header}
     ${!missed.length ? `<p>${h(t('guest.done.allright'))}</p>` : ''}
     ${before.length ? `<section class="section before"><h2>${h(t('guest.done.before'))}</h2>
-      ${next}${before.map(section).join('')}</section>` : ''}
+      ${everyone.length ? `<p class="contact">${h(t('guest.done.everyone'))}</p>${everyone.map(section).join('')}` : ''}
+      ${perhaps.length ? `${next}${perhaps.map(section).join('')}${none}` : ''}</section>` : ''}
     ${later.length ? `<section class="section"><h2>${h(t('guest.done.know'))}</h2>${later.map(section).join('')}</section>` : ''}
     ${learned.length ? `<details><summary>${h(t('guest.done.right',{r:learned.length}))}</summary>${learned.map(section).join('')}</details>` : ''}
     <a class="rules-link" href="${rules}">${h(t('guest.done.rules'))}</a>${reopen}`);

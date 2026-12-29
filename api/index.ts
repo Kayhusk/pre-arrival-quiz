@@ -5,6 +5,7 @@ import { Store } from '../src/store.ts';
 import { protectedHandler } from '../src/hosted.ts';
 import { hostedOrigins, requestOrigin } from '../src/origins.ts';
 import { retryingApplication } from '../src/retry.ts';
+import { enableLive } from '../src/live.ts';
 import {config} from '../src/config.ts';
 
 const accessCode = process.env.DEMO_ACCESS_CODE;
@@ -14,7 +15,11 @@ const application = retryingApplication(async () => {
   const database = new PostgresDatabase(connection);
   attachDatabasePool(database.pool);
   const store = new Store(database);
-  return store.init(undefined,{migrations:false}).then(()=>store).catch(async error=>{ await store.close(); throw error; });
+  return store.init(undefined,{migrations:false}).then(()=>{
+    if(!process.env.VERCEL_URL) throw new Error('Deployment address is missing.');
+    enableLive(store,`https://${process.env.VERCEL_URL}`);
+    return store;
+  }).catch(async error=>{ await store.close(); throw error; });
 });
 
 export default async function entry(req: IncomingMessage, res: ServerResponse) {

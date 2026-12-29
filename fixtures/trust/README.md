@@ -1,0 +1,9 @@
+# Citation trust set
+
+Harbor Lofts and Pine Court are Pentice's synthetic rules pages. The two labelled sets contain 44 options each, including 44 planted mistakes across both houses. They come from the original labelled trial on 29 December 2026.
+
+`recorded-jev.json` is the unchanged saved response table from the measured Jev trial, model `typesafe-ai/jev-1.16.0`. It includes whole-page and section-only checks. The offline command replays this evidence; it does not contact a model or claim to measure the current service.
+
+Run `npm run trust:test` for the recorded table, or `npm run trust:test -- --live` to check the labelled sets using the configured official SDK and the current rules files. The live command is a paid operation for the environment owner to run. It prints a result table and writes no keys. Per-option errors count as failures, never as accepted answers.
+
+The citation check follows TypeSafe's official TypeScript cookbook: https://docs.typesafe.ai/cookbooks/citation_check/typescript . Pentice uses the whole page and the probability of the required relation, as measured in this trial.

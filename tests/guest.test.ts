@@ -43,7 +43,7 @@ for (const recorded of recordedQuizzes()) {
   test(quiz.buildingId + ' says what to do, by which day, and that silence is fine', () => {
     const today = dayInZone(getBuilding(quiz.buildingId).timeZone);
     const later = resultPage({...arrival, arrivalDate:addDays(today,1)}, attempt, quiz, quiz);
-    assert(/Is one of these about you\? Tell the [a-z ]+ before you arrive on [A-Z][a-z]{2}, /.test(later)); assert(later.includes('None of them? Then you’re all set.'));
+    assert(/Do any of the following apply to you\? Tell the [a-z ]+ before you arrive on [A-Z][a-z]{2}, /.test(later)); assert(later.includes('None of these? Then you’re all set.'));
     assert(/Tell the [a-z ]+ before you arrive\./.test(resultPage({...arrival, arrivalDate:today}, attempt, quiz, quiz)));
   });
   test(quiz.buildingId + ' does not give stale instructions after rules change', () => {
@@ -55,3 +55,22 @@ for (const recorded of recordedQuizzes()) {
     assert(!page.includes(h(missed.condition)));
   });
 }
+
+test('a rule for every guest stands first, without asking anybody to write', () => {
+  const quiz = recordedQuizzes().find(q => q.buildingId === 'pine-court')!, rule = quiz.questions.find(q => q.everyone)!, b = getBuilding('pine-court');
+  const page = (q: Quiz) => {
+    const answers = Object.fromEntries(q.questions.map(x => [x.id, { optionIds: [], unsure: true, leftOpen: false }]));
+    return resultPage({ id:'demo', buildingId:q.buildingId, guestName:'Ana', arrivalDate:'2026-12-30', token:'example' },
+      { id:'demo', arrivalId:'demo', quizId:q.id, number:1, revision:1, answers, result:scoreQuiz(q, answers), startedAt:'2026-12-29T10:00:00Z', submittedAt:'2026-12-29T10:01:00Z' }, q, q, false, new Date('2026-12-29T17:00:00Z'));
+  };
+  const all = page(quiz), at = (text: string) => { const i = all.indexOf(text); assert(i > 0, text); return i; };
+  const order = ['Before you arrive</h2>', 'This goes for every guest.', `<h3>${h(rule.condition)}</h3>`, 'Do any of the following apply to you? Tell the concierge before you arrive on Wed, Dec 30. Just reply to the message that brought you here.', 'If you&#39;re bringing a second car</h3>', 'If you&#39;re bringing a dog</h3>', 'None of these?', 'Good to know for your stay</h2>'].map(at);
+  assert.deepEqual(order, order.toSorted((a, c) => a - c));
+  const only = page({ ...quiz, questions: quiz.questions.map(q => ({ ...q, beforeArrival: !!q.everyone })) });
+  assert(only.includes('This goes for every guest.') && !only.includes('Do any of the following apply to you?') && !only.includes('None of these?'));
+  const none = page({ ...quiz, questions: quiz.questions.map(({ everyone, ...q }) => q) });
+  assert(!none.includes('This goes for every guest.') && none.includes('Do any of the following apply to you?'));
+  const contact = b.deskContact;
+  try { b.deskContact = 'tel:+15550100'; const called = page(quiz); assert(called.includes('href="tel:+15550100"') && !called.includes('Just reply')); }
+  finally { b.deskContact = contact; }
+});

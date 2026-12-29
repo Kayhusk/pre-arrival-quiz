@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { once } from 'node:events';
-import { Store } from '../src/store.ts';
+import { Store } from './store-fixture.ts';
 import { handler } from '../src/http.ts';
 import { recordedQuizzes } from '../src/quizzes.ts';
 import { hostedHandler,protectedHandler } from '../src/hosted.ts';
@@ -228,6 +228,7 @@ test('bad inputs stay clear failures and foreign origins cannot post forms', asy
   const instance = await app();
   try {
     const home = await fetch(instance.base+'/');
+    const head=await fetch(instance.base+'/',{method:'HEAD'});assert.equal(head.status,home.status);assert.equal(head.headers.get('content-type'),home.headers.get('content-type'));assert.equal(await head.text(),'');
     assert.equal(home.headers.get('referrer-policy'), 'same-origin', 'plain form POSTs need an origin while capability paths stay private outside this app');
     assert.equal((await fetch(instance.base+'/api/arrivals',{...json({buildingId:'harbor-lofts',guestName:'Same origin',arrivalDate:'2026-12-30'}),headers:{'content-type':'application/json',origin:'http://127.0.0.1:0'}})).status,201);
     assert.equal((await fetch(instance.base+'/api/arrivals',json({buildingId:'harbor-lofts',guestName:'Demo',arrivalDate:'2026-99-99'}))).status,400);

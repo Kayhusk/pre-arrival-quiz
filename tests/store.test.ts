@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { Store } from '../src/store.ts';
+import { Store } from './store-fixture.ts';
 import type { Quiz } from '../src/model.ts';
 import { resultPage, h } from '../src/views.ts';
 import { deskPage, managerPage } from '../src/staff.ts';
@@ -153,5 +153,21 @@ test('snapshots, saved picks and frozen weights survive close and a fresh databa
     assert.deepEqual((await store.attempt(arrival.token, first.id)).answers, saved.answers);
     assert.deepEqual((await store.quiz(first.quizId)).weights, quiz.weights);
     assert.equal((await store.start(arrival.token)).id, first.id);
+  } finally { await store.close(); }
+});
+
+test('the desk offers to sort something out only if there is something to sort out', async () => {
+  const store = new Store('memory://',undefined,testClock); await store.init();
+  try {
+    const ending = async (guestName: string, missed: string[]) => {
+      const arrival = await store.createArrival({buildingId:'pine-court',guestName,arrivalDate:'2026-12-30'});
+      const attempt = await store.start(arrival.token), answers = allRight(await store.quiz(attempt.quizId));
+      for (const id of missed) { assert(answers[id]); answers[id] = {optionIds:[],unsure:true}; }
+      const saved = await store.save(arrival.token,attempt.id,0,answers); await store.submit(arrival.token,attempt.id,saved.revision,true);
+      return (await store.desk('pine-court')).find(r=>r.arrival.id===arrival.id)!.message.split('\n\n').at(-1);
+    };
+    assert.equal(await ending('Only arrival',['arrival']),'Questions? Just reply here.');
+    assert.equal(await ending('Arrival and dog',['arrival','dogs']),'Please reply here and we will sort it out before you come.');
+    assert.equal(await ending('Only dog',['dogs']),'Please reply here and we will sort it out before you come.');
   } finally { await store.close(); }
 });

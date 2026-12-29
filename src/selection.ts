@@ -2,8 +2,8 @@ import { config } from './config.ts';
 import type { Question } from './model.ts';
 
 /** Accept checked candidates only. Cover the named topics present on this page, then costly rules, then the rest. */
-export function chooseCandidates(candidates: Question[], limit = config.maxQuestions): Question[] {
-  const cost = (q: Question) => Number(q.consequences?.some(c=>config.selection.costlyConsequences.includes(c)) ?? false);
+export function chooseCandidates(candidates: Question[], limit = config.maxQuestions, live=false): Question[] {
+  const cost = (q: Question) => live ? Math.max(0,...(q.consequences??[]).map(c=>config.generation.consequenceCosts[c]??0)) : Number(q.consequences?.some(c=>config.selection.costlyConsequences.includes(c)) ?? false);
   const ranked = candidates.slice().sort((a,b)=>cost(b)-cost(a));
   const selected = new Set<Question>();
   for (const topic of config.selection.requiredTopics) {
@@ -12,7 +12,9 @@ export function chooseCandidates(candidates: Question[], limit = config.maxQuest
     if (question) selected.add(question);
   }
   if (selected.size > limit) throw new Error('The quiz limit cannot cover the required topics.');
+  if(live&&![...selected].some(q=>q.correctOptionIds.length===2)) { const multi=ranked.find(q=>q.correctOptionIds.length===2); if(multi&&selected.size<limit) selected.add(multi); }
   for (const question of ranked) { if (selected.size >= limit) break; selected.add(question); }
   // Preserve the authored order: later questions carry more weight. This order is frozen in the version.
-  return candidates.filter(q=>selected.has(q));
+  const chosen=candidates.filter(q=>selected.has(q));
+  return live?chosen.sort((a,b)=>cost(a)-cost(b)):chosen;
 }

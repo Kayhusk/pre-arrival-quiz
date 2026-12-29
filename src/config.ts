@@ -8,6 +8,15 @@ export type Settings = {
   postgres: { maxConnections: number; connectionTimeoutMs: number; idleTimeoutMs: number };
   demoTimeoutMs: number;
   selection: { requiredTopics: string[]; costlyConsequences: string[] };
+  generation: GenerationSettings;
+};
+export type GenerationSettings = {
+  totalTimeoutMs: number; leaseGraceMs: number; sourceTimeoutMs: number; writerTimeoutMs: number; judgeTimeoutMs: number;
+  sourceLimitBytes: number; dailyLimit: number; candidateCount: number; refillExtra: number; maxTokens: number;
+  writerModel: string; writerEffort: 'medium'; judgeModel: string; gatewayUrl: string;
+  relationThreshold: number; beforeArrivalThreshold: number; judgeConcurrency: number;
+  writerInputUsdPerMillion: number; writerOutputUsdPerMillion: number; priceSource: string;
+  topicPatterns: Record<string,string[]>; consequenceCosts: Record<string,number>;
 };
 export type Building = { id: string; name: string; desk: string; deskContact: string; timeZone: string; rulesFile: string; intro: string; contactLine: string; arrivalNote: string; rulesUrl: string; art: string };
 export function checkedSettings(input: unknown): Settings {
@@ -23,6 +32,14 @@ export function checkedSettings(input: unknown): Settings {
   if (typeof value.host !== 'string' || typeof value.dataDir !== 'string' || !value.dataDir || !value.subjects || typeof value.subjects !== 'object') throw new Error('Invalid runtime settings.');
   if (!Array.isArray(value.buildings) || !value.buildings.length || new Set(value.buildings.map(b => b.id)).size !== value.buildings.length) throw new Error('Buildings must have unique IDs.');
   if (!value.postgres || Object.values(value.postgres).some(n=>!Number.isInteger(n)||n<=0)) throw new Error('Invalid PostgreSQL settings.');
+  const g=value.generation;
+  if(!g) throw new Error('Generation settings are required.');
+  for(const key of ['totalTimeoutMs','leaseGraceMs','sourceTimeoutMs','writerTimeoutMs','judgeTimeoutMs','sourceLimitBytes','dailyLimit','candidateCount','refillExtra','maxTokens','judgeConcurrency'] as const) if(!Number.isSafeInteger(g[key])||g[key]<=0) throw new Error(`Invalid generation setting: ${key}`);
+  for(const key of ['relationThreshold','beforeArrivalThreshold'] as const) if(!Number.isFinite(g[key])||g[key]<=0||g[key]>1) throw new Error(`Invalid generation threshold: ${key}`);
+  for(const key of ['writerInputUsdPerMillion','writerOutputUsdPerMillion'] as const) if(!Number.isFinite(g[key])||g[key]<0) throw new Error('Invalid generation price.');
+  if(!g.writerModel||!g.judgeModel||g.writerEffort!=='medium'||g.writerTimeoutMs>g.totalTimeoutMs||g.judgeTimeoutMs>g.totalTimeoutMs||g.candidateCount<value.minQuestions||!g.priceSource||new URL(g.gatewayUrl).protocol!=='https:') throw new Error('Invalid generation bounds.');
+  for(const [topic,patterns] of Object.entries(g.topicPatterns??{})) { if(!topic||!Array.isArray(patterns)||!patterns.length) throw new Error('Invalid topic patterns.'); for(const pattern of patterns) new RegExp(pattern,'i'); }
+  if(!g.topicPatterns||!g.consequenceCosts||Object.values(g.consequenceCosts).some(n=>!Number.isFinite(n)||n<0)) throw new Error('Invalid risk settings.');
   for (const [name,words] of Object.entries(value.subjects)) {
     if (!/^[a-z-]+$/.test(name) || !Array.isArray(words) || words.some(w => typeof w !== 'string')) throw new Error('Invalid subject lookup.');
     new RegExp(`\\b(${words.join('|')})\\b`, 'i');
@@ -30,6 +47,8 @@ export function checkedSettings(input: unknown): Settings {
   for (const b of value.buildings) {
     if (!/^[a-z0-9-]+$/.test(b.id) || !/^[a-z0-9-]+\.md$/.test(b.rulesFile)) throw new Error('Invalid building or rules filename.');
     for (const key of ['name','desk','deskContact','timeZone','intro','contactLine','arrivalNote','rulesUrl','art'] as const) if (typeof b[key] !== 'string') throw new Error(`Invalid building setting: ${key}`);
+    const source=new URL(b.rulesUrl,'http://localhost');
+    if(!['http:','https:'].includes(source.protocol)||source.username||source.password||b.rulesUrl.startsWith('//')) throw new Error('Rules source must be an HTTP(S) address without credentials.');
     if (!b.name || !b.desk || !b.rulesUrl) throw new Error('Building name, desk and rules URL are required.');
     if (b.deskContact && !/^(tel:[+0-9 ().-]+|mailto:[^\s@]+@[^\s@]+)$/.test(b.deskContact)) throw new Error('Desk contact must be a phone or email link.');
     new Intl.DateTimeFormat('en', { timeZone: b.timeZone });

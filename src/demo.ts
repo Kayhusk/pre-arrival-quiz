@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { config, getBuilding } from './config.ts';
 import { dayInZone, addDays } from './dates.ts';
-import { recordedQuizzes } from './quizzes.ts';
+import { subjectFor } from './subjects.ts';
 import type { Arrival, Attempt, DeskRow } from './model.ts';
 
 type Demo = {buildingId:string;name:string;days:number;notTaken?:boolean;changes?:Record<string,'wrong'|'partial'|'unsure'>;state?:'sent'|'settled'};
@@ -18,19 +18,20 @@ export async function seedDemo(base: string, code = '', now = new Date()) {
   }
   const existing=new Map<string,DeskRow[]>();
   for(const id of new Set(guests.map(g=>g.buildingId))) existing.set(id,(await call<{arrivals:DeskRow[]}>(`/api/desk?buildingId=${id}`)).arrivals);
-  const quizzes=recordedQuizzes(); let created=0,skipped=0;
+  let created=0,skipped=0;
   for(const guest of guests) {
     const arrivalDate=addDays(dayInZone(getBuilding(guest.buildingId).timeZone,now),guest.days);
     if(existing.get(guest.buildingId)!.some(r=>r.arrival.guestName===guest.name&&r.arrival.arrivalDate===arrivalDate)){skipped++;continue;}
-    const quiz=quizzes.find(q=>q.buildingId===guest.buildingId); if(!quiz) throw new Error('A building has no checked recorded quiz.');
     const arrival=await call<Arrival>('/api/arrivals',{buildingId:guest.buildingId,guestName:guest.name,arrivalDate});
     created++;
     if(guest.notTaken) continue;
     const root=`/api/guest/${arrival.token}/attempts`;
     let attempt=(await call<{attempt:Attempt}>(root,{})).attempt;
-    if(attempt.quizId!==quiz.id) throw new Error('The app and local recorded quiz versions differ. Use the matching repository.');
+    const row=(await call<{arrivals:DeskRow[]}>(`/api/desk?buildingId=${guest.buildingId}`)).arrivals.find(r=>r.arrival.id===arrival.id);
+    const quiz=row?.quiz;
+    if(!quiz||attempt.quizId!==quiz.id) throw new Error('The active quiz changed during demo setup. Existing bookings were preserved.');
     const answers=Object.fromEntries(quiz.questions.map(q=>{
-      const change=guest.changes?.[q.id];
+      const change=guest.changes?.[q.id]??guest.changes?.[subjectFor(q)];
       const wrong=q.options.find(o=>!q.correctOptionIds.includes(o.id))!;
       return [q.id,{optionIds:change==='wrong'?[wrong.id]:change==='partial'?q.correctOptionIds.slice(0,1):q.correctOptionIds,unsure:change==='unsure'}];
     }));

@@ -209,6 +209,8 @@ button:disabled {opacity:.65;cursor:wait}
 .guest .review, .picks .off strong {color:var(--alarm)}
 .guest .known, .picks strong {color:var(--act)}
 .guest .contact {font-weight:610; margin-top:1rem}
+.guest .answer + p {margin-top:1rem}
+.guest .answer + .contact {margin-top:1.65rem}
 .guest .answer summary {color:var(--act);min-height:2.75rem; text-decoration:underline;text-underline-offset:.2em}
 .guest .answer:has(details:not([open])) {padding-bottom:.15rem}
 .guest details > p {margin-bottom:.7rem}

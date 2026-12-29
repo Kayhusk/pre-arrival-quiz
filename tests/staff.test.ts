@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store } from '../src/store.ts';
+import { Store } from './store-fixture.ts';
 import { deskPage, managerPage } from '../src/staff.ts';
 import { addDays, dayInZone, shortDay } from '../src/dates.ts';
 import { getBuilding } from '../src/config.ts';

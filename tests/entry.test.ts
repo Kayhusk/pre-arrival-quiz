@@ -16,6 +16,7 @@ test('the chooser offers each house in every role without linking to itself', ()
 for (const b of config.buildings) {
   test(`${b.id} booking keeps the guest here and staff links after the form`, () => {
     const page = registration(b.id);
+    assert(page.includes(`A real guest gets this link in a message from ${b.desk}.`));
     assert(page.includes(`src="/${h(b.art || 'street.svg')}"`));
     assert(page.includes('href="/"'));
     assert(!page.includes(`href="/buildings/${b.id}"`));

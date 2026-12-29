@@ -1,10 +1,16 @@
-# Before arrival: recorded quiz PoC
+# Before arrival: house-rules quiz
 
 A guest answers a short house-rules quiz before travelling. The front desk sees what needs arranging before arrival, with a ready message to copy. Other misunderstandings stay visible as information. The score is recorded; it never blocks a booking or check-in.
 
-This step runs with recorded, source-checked questions for Harbor Lofts and Pine Court Residences. It makes no AI calls and needs no keys. Use made-up names only.
+Without keys the app uses recorded, source-checked questions for Harbor Lofts and Pine Court Residences. With both AI services configured, staff can make a quiz from the rules address. Code and Jev check every option before activation. Use made-up names only. The new SDK path has been tested with recorded transport responses and stand-ins; its real live run and recorded fixture replacement are still pending.
 
 ## HOW TO RUN
+
+Choose the way you want to try it:
+
+- No keys: run locally with the checked recordings. Guests, scores and staff pages work; making a new quiz is off.
+- Both AI services: provide `ANTHROPIC_API_KEY` for Claude and `AI_GATEWAY_API_KEY` for Jev through the environment, then press Make a new quiz on Manager. One key alone is insufficient: the page names the missing service and keeps the checked recordings.
+- Hosted: use the supplied test link. Its owner connects Neon and the AI services; Vercel OIDC can replace the gateway key. The settings file selects open testing or the shared access code. No local account or key is needed to try that version.
 
 Use Node 24 and run these commands from this repository:
 
@@ -18,7 +24,7 @@ Open http://127.0.0.1:8813. Choose a building, enter a made-up name and arrival 
 
 `npm run build` runs the type check and all behavioral tests. There is no client compilation or framework. Forms work without JavaScript; the optional script marks retained picks as not counting while unsure and copies messages. Settings, rule text, fonts and illustrations are local files.
 
-With the app running, `npm run seed:demo` adds nine made-up guests across both buildings, with unfinished, all-right, informational, to-contact, sent and settled examples. Repeating it on the same day skips existing examples and preserves staff actions. It uses the API and the current recorded answer keys. For a protected hosted demo, pass its HTTPS origin after `--` and provide `DEMO_ACCESS_CODE` through the environment. A failed partial setup leaves the written examples available for inspection; it does not erase other bookings.
+With the app running, `npm run seed:demo` adds nine made-up guests across both buildings, with unfinished, all-right, informational, to-contact, sent and settled examples. Repeating it on the same day skips existing examples and preserves staff actions. It uses each guest's actual frozen quiz from the staff API and selects example mistakes by subject, so it also works after live generation. It shares HOST and PORT with the server. For a protected hosted demo, pass its HTTPS origin after `--` and provide `DEMO_ACCESS_CODE` through the environment. Open mode needs no code. A failed partial setup leaves written examples available for inspection; it does not erase other bookings.
 
 ### Hosted candidate
 
@@ -37,7 +43,7 @@ No origin needs typing for a normal preview. The function accepts exactly the ho
 
 `hostedAccess` in config.json selects `code` or `open`. With `code`, the browser asks for a name and password; any nonempty name works and the password is the shared access code. All pages, assets and APIs pass through this gate. A missing code answers 401 without loading the database. A missing origin or database leaves the hosted entry closed with 503; an unrecognized host gets 421. There are no separate staff identities: everyone admitted can see guest answers and staff pages.
 
-Only a reviewed settings-file change selects `open`; environment values cannot open the app. In that mode pages, files and APIs need no code, including writes, so use made-up guests only. Origin checks, host checks and body limits still apply. Responses carry `X-Robots-Tag: noindex, nofollow, noarchive` and robots.txt disallows all crawling; these are crawler requests, not access controls. An explicit positive `hostedDailyQuizLimit` is required (10 online attempts across all houses per day). This recorded-only increment makes no paid calls; the live increment must reserve that shared budget durably before any call, including failed attempts.
+Only a reviewed settings-file change selects `open`; environment values cannot open the app. In that mode pages, files and APIs need no code, including writes, so use made-up guests only. Origin checks, host checks and body limits still apply. Responses carry `X-Robots-Tag: noindex, nofollow, noarchive` and robots.txt disallows all crawling; these are crawler requests, not access controls. An explicit positive `hostedDailyQuizLimit` is required: the hosted service reserves its shared budget durably before any call, failed attempts included. The configured limit is 10 attempts across all houses per UTC day, in both open and code modes.
 
 `npm run build:hosted` runs the checks, then **one explicit `npm run migrate` command during the build** against `DATABASE_URL_UNPOOLED`. Functions never apply migrations on startup. Migration checksums prevent silently changing already-applied SQL. The app uses parameterized unnamed queries, transaction-local clients, no session settings and no temporary tables. Vercel's `attachDatabasePool` manages idle connections at suspension.
 
@@ -51,7 +57,7 @@ Current official docs checked: [Node Functions and TypeScript](https://vercel.co
 - One locked try per guest link. Reopening resumes saved picks before submission and shows the stored result afterwards. Repeated submission returns the saved result. Conflicting draft edits return 409 instead of overwriting newer picks.
 - With two right options, the score is `4 × max(0, selectedRight / 2 − selectedWrong / 2)`. With one right option, only that option selected earns 4. Unsure and open earn 0. Selecting everything earns 0. This wrong-pick penalty extends the brief's partial-credit formula so ticking every box earns nothing.
 - The final score is the weighted average, weights `1, 1.1, 1.21, …`. Example: points 4 and 2 have weighted sum 6.2 and weight sum 2.1, yielding `62/21 = 2.95238095`. Later questions weigh more, so their order is part of the frozen quiz version.
-- Candidate selection first covers the configured required topics present among checked candidates: parking, noise, check-in and deposits. It then chooses costly rules before extras. The authored order of selected questions is preserved. Recorded metadata is manually checked; live metadata validation comes with generation.
+- Candidate selection covers parking, noise, check-in and deposits when the page contains them, then costly rules before extras. Live questions run from lower cost to higher cost, so the costliest carry the largest frozen weights. At least one question has two right options when the checked candidates allow it. Legacy recorded fixtures retain their checked authored order.
 - Before-arrival needs belong to a rule, never an inference about an individual guest. The guest result shows every such rule, including ones they knew. The desk asks about a missed action only; other mistakes remain information. Copying is separate from marking a message sent, and sent is separate from settled.
 - Manager categories are mutually exclusive: unsure, open, picked something wrong, or missed only a right option. `didntKnow` counts each affected guest once. Rules are ordered by affected guest count, then by how many picked something wrong, then by the question's weight. New quiz versions roll up by stable rule ID. Small samples are labelled.
 - Buildings use `America/New_York` for arrival dates in this synthetic demo; the source did not specify a location. This is editable per building. Bookings and guest links are made up rather than imported from a hotel system.
@@ -59,7 +65,7 @@ Current official docs checked: [Node Functions and TypeScript](https://vercel.co
 
 ## Data flow and model
 
-`rules/*.md` and `fixtures/recorded.json` → exact-quote and shape checks → candidate selection → immutable quiz version → guest answers → deterministic score → desk issues and manager totals.
+`rulesUrl` → bounded Markdown fetch → structured Claude candidates → code checks → Jev option and action checks → selection → immutable quiz → guest answers → deterministic score → desk issues and manager totals. Without keys, checked recordings enter at the immutable-quiz stage.
 
 `config.json` is checked at startup. It holds buildings, display metadata, scoring and selection settings, limits and pool settings. A quiz saves its rule text/hash, questions, per-option evidence, context, answer key, weights and quiz-only settings. Host, port and changing page words do not define a new quiz. `recordedRevision` advances the active recorded version without changing already-started attempts. The `QuizProvider` interface is the generation seam; only checked versions enter storage.
 
@@ -67,7 +73,7 @@ Numbered SQL lives in `migrations/`. `quiz_versions` stores frozen definitions; 
 
 Every desk action also carries the row revision it saw. A colleague's newer state produces 409; Undo removes only the last transition, preserving sent when settled is undone.
 
-Recorded fixtures are bound to the complete checked source hash. Any changed source, including an added exception with all old quotes still present, pauses new starts in that building. The other building remains available. Already-started guests retain their version; old results remain readable and are labelled historical. If a source file is unavailable, its stored text is shown with its recorded date, staff are warned, and new starts stay paused. Update the checked questions, their checked source hash and `recordedRevision` to publish an intentional new recorded version. Live URL fetching is not implemented.
+Every checked quiz is bound to its complete source hash. A changed source pauses new starts in that building until a matching quiz is checked. Other buildings remain available and existing attempts keep their version. An unreachable rules address keeps the latest stored text with its date and a staff warning; a checked quiz is usable only if it matches that text. Making a new quiz while the address fails stops before any paid call. A successful generation fetches the page again before activation and refuses a changed or unreachable page.
 
 Implementation choices: server-rendered forms keep the flow usable without JavaScript; PGlite makes local startup account-free; the database interface supports pooled PostgreSQL; immutable snapshots make scores reproducible; one evidence selector serves the guest, desk and ready message.
 
@@ -99,7 +105,7 @@ Use the returned token in the paths above, and the returned revision on each sav
 
 ## Five decisions
 
-1. An unsupported generated question is rejected, never sent to a guest; this increment serves only recorded checked questions, with live rejection/refill still to build.
+1. An unsupported generated question is rejected, never sent to a guest. One refill asks for missing questions plus three and names covered rules; failure keeps a matching checked version or pauses new starts.
 2. “Passed” blocks nothing: the front desk sees rule-level issues and a ready message, with picks and stored score available to open; the manager sees grouped counts.
 3. There is one locked try and no retake; reopening shows the same saved attempt and sending again never adds another result.
 4. The rules text, questions, options, key, order, weights, quiz settings and submitted answers/results never change in place; updates create a new version for new starts.
@@ -107,18 +113,36 @@ Use the returned token in the paths above, and the returned revision on each sav
 
 ## NOT BUILT
 
-Live rule fetching, Claude generation, Jev judging, trust measurements, refill/fallback behavior, AI cost accounting and durable generation limits come next. There is no live quiz cost to report: this step makes zero model calls. It does not claim the recorded checks are a Jev trust test.
+Real end-to-end generation with this SDK implementation, replacing both demo fixtures with its checked outputs, and the hosted database/function smoke test are pending. Tests use stand-ins and saved responses, never paid calls. `npm run trust:test` replays the original labelled Jev trial; `-- --live` runs a new paid measurement for the environment owner.
 
-A third unknown building needs checked questions: configuration and a rules page alone do not yet generate them. That no-code third-building proof remains for the live-generation step. The provider and selection seams are in place.
+A new building is configured with its rules address and display metadata. The separate blind third-building proof remains pending; no claim of that result is made here.
 
-Manager learning, explicit new-quiz and question-withdrawal controls, and the “This is about me” action checkbox are later steps. Wrong or often-missed answers never change the key automatically. A stale source cannot yet be fetched or detected online.
+Manager learning, question withdrawal and the “This is about me” action checkbox are later steps. Wrong or often-missed answers never change the key automatically.
 
 The app sends no messages itself. Individual staff accounts, customer-system integration, multilingual content, retention/deletion policy and automatic question replacement are not implemented. The shared code protects a synthetic demo, not a production hotel system. There is no second try.
 
 ## AI LOG
 
-[BUILD-NOTES.md](BUILD-NOTES.md) records the AI-assisted implementation questions, mistakes and corrections. It includes the initial score penalty, predictable answer positions, implausible distractors, form-origin failure, missing quote context, incorrect manager classification and inconsistent evidence selection. The original supplied rule pages are retained without edits. The application itself made no live model request in this increment.
+AI agents wrote the code and played the test readers. I set the goal, decided the rules below and changed course where they were wrong.
+
+[BUILD-NOTES.md](BUILD-NOTES.md) records the implementation questions, mistakes and corrections. The original supplied rule pages are retained without edits. The new application SDK path has made no live model request yet; the saved trial evidence is labelled separately.
 
 ## TIME SPENT
 
-Recorded-quiz implementation, integration and repairs: about 91 minutes elapsed on 29 Dec 2026, from 02:35 to 04:06 COT. This is elapsed development time, not a measurement of manual typing time. The application made zero paid model/API calls in this increment. Live generation remains to build.
+Recorded-quiz implementation, integration and repairs: about 91 minutes elapsed on 29 Dec 2026, from 02:35 to 04:06 COT. This is elapsed development time, not a measurement of manual typing time. The application made zero paid model/API calls in that increment. Live-generation development is tracked separately until its live checks finish.
+
+## Making a quiz
+
+The manager's page has Make a new quiz when both AI services are configured. POST `{}` to `/api/buildings/:id/quizzes` uses the same path; GET returns the latest durable job. `rulesUrl` in config.json is an owner-configured HTTP(S) Markdown or plain-text address. Local defaults serve raw rules at `/raw-rules/:id`; `/rules/:id` remains a readable guest page. Redirects, HTML, empty pages, invalid UTF-8 and oversized responses are rejected.
+
+Configure `ANTHROPIC_API_KEY` and `AI_GATEWAY_API_KEY` only in the environment. On Vercel, a fresh OIDC token can replace the gateway key; it is checked before the writer starts. The official Anthropic SDK uses structured output, one initial call and at most one refill, with automatic retries off. The official TypeSafe SDK follows the citation-check recipe against the whole page, using the wanted relation's probability, then classifies the rule into seven kinds for before-arrival handling.
+
+All model names, prices and limits are in config.json. The total generation deadline is 240 seconds, with individual source/writer/checker time limits. A database lease rejects concurrent presses with 409 and expires after the deadline plus a cushion. Each building has a durable daily attempt limit, including failed attempts. Network calls are outside database transactions. Activation checks lease ownership and never edits a frozen quiz. The version saves rules, settings, models, tokens, reported or estimated costs, option verdicts and rejected candidates. Missing provider costs are explicitly unknown. Prices are estimates from the linked source in settings.
+
+The manager keeps the same rule together across versions by matching the complete source sentences that support right answers, strongest overlap first, then a previously used writer name. An earlier rule is assigned at most once per quiz. A genuinely unmatched rule starts a new line; no extra AI call or unverified semantic merge is used. The request's name remains the question ID, while the matched rule ID groups the counts.
+
+`npm run fixtures:record` records the active live versions, preserving their complete metadata, once both buildings have been checked in the real run. It refuses to overwrite an existing file or record a mismatched source. `fixtures/trust/README.md` explains the independent citation test command and its original recorded evidence.
+
+The active recorded provider prefers `fixtures/checked-live.json` once that command has captured the real runs. The original authored cases remain as deterministic regression examples, and a separate runtime test validates the actual recordings, including saved per-option verdicts when live provenance exists. Recording fixtures is still pending; no generated stand-in is presented as a real live result.
+
+Official references: [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [TypeSafe TypeScript citation recipe](https://docs.typesafe.ai/cookbooks/citation_check/typescript), [TypeSafe SDK](https://docs.typesafe.ai/sdk/javascript), [Vercel TypeSafe API](https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe), [gateway OIDC](https://vercel.com/docs/ai-gateway/authentication-and-byok/oidc), [Opus pricing](https://www.anthropic.com/claude/opus).

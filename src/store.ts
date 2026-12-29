@@ -10,6 +10,8 @@ import { ruleEvidence, needsCorrection } from './evidence.ts';
 import { arrivalDay, dayInZone, addDays } from './dates.ts';
 import { readRules, sourceHash } from './rules.ts';
 import type { ActionState, Answers, Arrival, Attempt, DeskRow, Issue, Quiz } from './model.ts';
+import type { RulesState } from './rule-source.ts';
+import type { QuizGeneration } from './generation.ts';
 
 
 const attemptColumns = `id, arrival_id AS "arrivalId", quiz_id AS "quizId", number, revision, answers, result,
@@ -20,6 +22,8 @@ export class Store {
   db: Database;
   source: typeof readRules;
   now: () => Date;
+  rulesReader?: (buildingId:string)=>Promise<RulesState>;
+  generation?: QuizGeneration;
   constructor(database: string | Database = 'memory://', source = readRules, now = () => new Date()) { this.db = typeof database === 'string' ? new PGlite(database) : database; this.source=source; this.now=now; }
   async init(provider: QuizProvider = recordedProvider, options = { migrations: true }) {
     if (options.migrations) await migrate(this.db);
@@ -28,7 +32,7 @@ export class Store {
       await this.db.transaction(async tx => {
         await tx.query('INSERT INTO quiz_versions(id,building_id,rules_hash,definition) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [quiz.id, quiz.buildingId, quiz.rulesHash, JSON.stringify(quiz)]);
         await tx.query('INSERT INTO current_quizzes(building_id,quiz_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [quiz.buildingId, quiz.id]);
-        await tx.query(`UPDATE current_quizzes c SET quiz_id=$1 FROM quiz_versions old WHERE c.building_id=$2 AND old.id=c.quiz_id AND old.id LIKE $3 AND COALESCE((old.definition->>'recordedRevision')::int,1)<$4`, [quiz.id,quiz.buildingId,`${quiz.buildingId}-recorded-%`,quiz.recordedRevision ?? 1]);
+        await tx.query(`UPDATE current_quizzes c SET quiz_id=$1 FROM quiz_versions old WHERE c.building_id=$2 AND old.id=c.quiz_id AND old.id LIKE $3 AND (COALESCE((old.definition->>'recordedRevision')::int,1)<$4 OR $5)`, [quiz.id,quiz.buildingId,`${quiz.buildingId}-recorded-%`,quiz.recordedRevision ?? config.recordedRevision,Boolean(quiz.generation)]);
       });
     }
   }
@@ -45,7 +49,8 @@ export class Store {
     if (!result.rows[0]) throw new AppError(503, 'quiz_unavailable', 'The questions are not ready yet.');
     return this.quiz(result.rows[0].quiz_id);
   }
-  async rules(buildingId: string) {
+  async rules(buildingId: string):Promise<RulesState> {
+    if(this.rulesReader) return this.rulesReader(buildingId);
     try { const text=this.source(buildingId); return {text,hash:sourceHash(text),cached:false,recordedAt:null as string|null}; }
     catch {
       const quiz=await this.currentQuiz(buildingId);
@@ -54,7 +59,7 @@ export class Store {
   }
   async availableQuiz(buildingId: string) {
     const quiz=await this.currentQuiz(buildingId), rules=await this.rules(buildingId);
-    if (rules.cached || rules.hash!==quiz.rulesHash) throw new AppError(503,'rules_changed','These questions are paused while the house rules are checked. You can still read the house rules.');
+    if ((rules.cached&&!rules.allowCached) || rules.hash!==quiz.rulesHash) throw new AppError(503,'rules_changed','These questions are paused while the house rules are checked. You can still read the house rules.');
     return quiz;
   }
   async arrival(token: string): Promise<Arrival> {
@@ -92,7 +97,7 @@ export class Store {
       await tx.query('SELECT id FROM arrivals WHERE id=$1 FOR UPDATE', [arrival.id]);
       const latest = (await tx.query<Attempt>(`SELECT ${attemptColumns} FROM attempts WHERE arrival_id=$1 ORDER BY number DESC LIMIT 1`, [arrival.id])).rows[0];
       if (latest && (!retake || !latest.submittedAt)) return latest.id;
-      if(source.cached || source.hash!==quiz.rulesHash) throw new AppError(503,'rules_changed','These questions are paused while the house rules are checked. You can still read the house rules.');
+      if((source.cached&&!source.allowCached) || source.hash!==quiz.rulesHash) throw new AppError(503,'rules_changed','These questions are paused while the house rules are checked. You can still read the house rules.');
       const attemptId = randomUUID();
       await tx.query('INSERT INTO attempts(id,arrival_id,quiz_id,number) VALUES ($1,$2,$3,$4)', [attemptId, arrival.id, quiz.id, (latest?.number ?? 0) + 1]);
       return attemptId;
@@ -154,9 +159,9 @@ export class Store {
         message = `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. ${state === 'settle' ? `Before you arrive ${arriving}` : 'Good to know for your stay'}:\n\n${relevant.map(i => {
           const quotes = ruleEvidence(i.question, i.result);
           return `${i.question.condition}:\n${quotes.map(q=>`"${q}"`).join('\n')}`;
-        }).join('\n\n')}\n\n${state === 'settle' ? 'Please reply here and we will sort it out before you come.' : ''}`.trim();
+        }).join('\n\n')}\n\n${state !== 'settle' ? '' : settleIssues.every(i => i.question.everyone) ? 'Questions? Just reply here.' : 'Please reply here and we will sort it out before you come.'}`.trim();
       }
-      const rulesNotice=currentRules.cached?`Current rules unavailable. Recorded rules from ${currentRules.recordedAt}; new questions are paused.`:currentRules.hash!==quiz.rulesHash?'House rules changed. Check the current rules before using these recorded answers.':undefined;
+      const rulesNotice=currentRules.cached?`Rules address unavailable since ${currentRules.failedSince??'the latest check'}. Using checked rules from ${currentRules.recordedAt}.`:currentRules.hash!==quiz.rulesHash?'House rules changed. Check the current rules before using these recorded answers.':undefined;
       if(rulesNotice) message='';
       result.push({ arrival, attempt, quiz, state, issues, settleIssues, informationIssues, actions: { ...actions, initials: actions.settledBy || actions.sentBy }, reopened: previous.rows.length > 0 && issues.length > 0 && !actions.settledAt, message, rulesNotice });
     }

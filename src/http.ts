@@ -8,6 +8,8 @@ import { isOpen } from './model.ts';
 import type { Attempt, Quiz } from './model.ts';
 import * as views from './views.ts';
 import * as staff from './staff.ts';
+import { readRules } from './rules.ts';
+import { generationPanel } from './generation-view.ts';
 
 function json(res: ServerResponse, data: unknown, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); }
 function html(res: ServerResponse, data: string, status = 200) { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(data); }
@@ -53,7 +55,7 @@ export function handler(store: Store, origin: string) {
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     let path = req.url ?? '/';
-    const method = req.method;
+    const method = req.method==='HEAD'?'GET':req.method;
     try {
       if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) throw new AppError(400,'invalid_path','Use a path in this app.');
       const url = new URL(path, origin);
@@ -64,7 +66,15 @@ export function handler(store: Store, origin: string) {
         const contents = await readFile(`public${path}`);
         res.writeHead(200, { 'Content-Type': path.endsWith('.css') ? 'text/css; charset=utf-8' : path.endsWith('.js') ? 'text/javascript; charset=utf-8' : path.endsWith('.woff2') ? 'font/woff2' : 'image/svg+xml' }); res.end(contents); return;
       }
-      if (method === 'GET' && path === '/api/health') { await store.db.query('SELECT 1'); json(res, { status: 'ok', mode: 'recorded-poc', database: store.databaseKind }); return; }
+      if (method === 'GET' && path === '/api/health') { await store.db.query('SELECT 1'); json(res, { status: 'ok', mode: store.generation?.ready()?'live':'recorded', database: store.databaseKind }); return; }
+      let liveMatch=/^\/api\/buildings\/([^/]+)\/quizzes$/.exec(path);
+      if(liveMatch&&store.generation) {
+        const id=getBuilding(liveMatch[1]).id;
+        if(method==='GET') { json(res,{ready:store.generation.ready(),run:await store.generation.jobs.latest(id)});return; }
+        if(method==='POST') { await objectBody(req);const result=await store.generation.make(id);json(res,result,result.status==='active'?201:502);return; }
+      }
+      liveMatch=/^\/raw-rules\/([^/]+)$/.exec(path);
+      if(method==='GET'&&liveMatch) {const text=readRules(getBuilding(liveMatch[1]).id);res.writeHead(200,{'Content-Type':'text/markdown; charset=utf-8'});res.end(text);return;}
       if (method === 'GET' && path === '/api/buildings') { json(res, { buildings: config.buildings.map(({ id,name,desk }) => ({ id,name,desk })) }); return; }
       if (method === 'POST' && path === '/api/arrivals') {
         const data = await objectBody(req);
@@ -182,7 +192,16 @@ export function handler(store: Store, origin: string) {
         }
       }
       if (method === 'GET' && path === '/desk') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.deskPage(id, await store.desk(id), origin, store.now(), { guest: url.searchParams.get('guest') ?? '', did: url.searchParams.get('did') ?? '' })); return; }
-      if (method === 'GET' && path === '/manager') { const id = url.searchParams.get('building') ?? config.buildings[0].id; html(res, staff.managerPage(id, await store.manager(id), store.now())); return; }
+      if (method === 'GET' && path === '/manager') {
+        const id = url.searchParams.get('building') ?? config.buildings[0].id;
+        const page=staff.managerPage(id,await store.manager(id),store.now());
+        const panel=store.generation?generationPanel(id,store.generation.ready(),await store.currentQuiz(id).catch(()=>null),await store.generation.jobs.latest(id),store.generation.unavailableReason()):'';
+        html(res,page.replace('</main>',panel+'</main>'));return;
+      }
+      if(method==='POST'&&path==='/manager/quizzes'&&store.generation) {
+        const data=await formBody(req),id=getBuilding(data.get('buildingId')??'').id;
+        await store.generation.make(id);redirect(res,`/manager?building=${id}#quiz-making`);return;
+      }
       if (method === 'POST' && path === '/desk/actions') {
         const data = await formBody(req); const buildingId = data.get('buildingId') ?? ''; getBuilding(buildingId);
         const guest = encodeURIComponent(data.get('arrivalId') ?? ''); let did = data.get('state') ?? '';
