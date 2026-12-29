@@ -60,6 +60,7 @@ test('the house rules on a topic: the sentences that name it, whole and word for
   const words = (id: string) => config.topics.find(topic => topic.id === id)!.words, [harbor, pine] = ['harbor-lofts', 'pine-court'].map(readRules);
   assert.deepEqual(rulesAbout(harbor, words('pets')), ['Pets are not allowed, except registered service animals with documentation sent before arrival.']);
   assert.deepEqual(rulesAbout(pine, words('visitors')), ['Visitors may come until 9:00 PM and must sign in at the concierge desk.']);
+  assert(rulesAbout(pine, words('parking')).some(rule => rule.startsWith("Do not park in a resident's numbered space")));
   assert(rulesAbout(pine, words('pets')).length === 2 && !rulesAbout(pine, words('parking')).some(rule => /smoking|shed/i.test(rule)));
   assert.deepEqual(rulesAbout('# House\nNo pets here.\n## Noise\nQuiet from ten.', words('visitors')), []);
   for(const page of ['Visitors must sign in at the desk.','# House\nVisitors must sign in at the desk.']) assert.deepEqual(rulesAbout(page,words('visitors')),['Visitors must sign in at the desk.']);

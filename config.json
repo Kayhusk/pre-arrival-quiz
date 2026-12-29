@@ -162,7 +162,7 @@
       "name": "Parking",
       "drawing": "car",
       "words": [
-        "\\b(?:parking)\\b",
+        "\\b(?:park(?:ing|ed)?)\\b",
         "\\b(?:garage)\\b",
         "\\b(?:cars?)\\b",
         "\\b(?:vehicles?)\\b",
