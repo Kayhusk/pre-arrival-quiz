@@ -108,6 +108,7 @@
   ],
   "flagShare": 0.8,
   "soonDays": 2,
+  "messageLineLength": 30,
   "postgres": {
     "maxConnections": 2,
     "connectionTimeoutMs": 10000,

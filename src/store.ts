@@ -67,7 +67,7 @@ export class Store {
     if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(name) || name.length > config.guestNameLimit) throw new AppError(400, 'invalid_name', 'Use a short visible made-up guest name.');
     if (typeof input.arrivalDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.arrivalDate) || !Number.isFinite(Date.parse(input.arrivalDate)) || new Date(input.arrivalDate).toISOString().slice(0, 10) !== input.arrivalDate) throw new AppError(400, 'invalid_date', 'Use a valid arrival date.');
     const today=dayInZone(building.timeZone,this.now());
-    if(input.arrivalDate<today || input.arrivalDate>addDays(today,config.arrivalWindowDays)) throw new AppError(400,'arrival_out_of_range',`Choose an arrival from today through the next ${config.arrivalWindowDays} days, in building time.`);
+    if(input.arrivalDate<today || input.arrivalDate>addDays(today,config.arrivalWindowDays)) throw new AppError(400,'arrival_out_of_range',`Choose a day from today to ${arrivalDay(addDays(today,config.arrivalWindowDays),today)}.`);
     const row: Arrival = { ...input, guestName: name, id: randomUUID(), token: randomUUID() };
     await this.db.query('INSERT INTO arrivals(id,building_id,guest_name,arrival_date,token) VALUES ($1,$2,$3,$4,$5)', [row.id, row.buildingId, row.guestName, row.arrivalDate, row.token]);
     return row;
@@ -150,10 +150,10 @@ export class Store {
         message = arrival.arrivalDate <= date ? `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. Before you arrive, please read the house rules: /rules/${buildingId}` : `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. Here are ${quiz.questions.length} short questions about the house, so we can sort things out before you arrive ${arriving}: /guest/${arrival.token}`;
       } else if (issues.length) {
         const relevant = state === 'settle' ? settleIssues : issues;
-        message = `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. ${state === 'settle' ? `Before you arrive ${arriving}` : 'Good to know for your stay'}:\n${relevant.map(i => {
+        message = `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. ${state === 'settle' ? `Before you arrive ${arriving}` : 'Good to know for your stay'}:\n\n${relevant.map(i => {
           const quotes = ruleEvidence(i.question, i.result);
           return `${i.question.condition}:\n${quotes.map(q=>`"${q}"`).join('\n')}`;
-        }).join('\n')}\n${state === 'settle' ? 'Please reply here and we will sort it out before you come.' : ''}`.trim();
+        }).join('\n\n')}\n\n${state === 'settle' ? 'Please reply here and we will sort it out before you come.' : ''}`.trim();
       }
       const rulesNotice=currentRules.cached?`Current rules unavailable. Recorded rules from ${currentRules.recordedAt}; new questions are paused.`:currentRules.hash!==quiz.rulesHash?'House rules changed. Check the current rules before using these recorded answers.':undefined;
       if(rulesNotice) message='';
@@ -184,7 +184,7 @@ export class Store {
   async manager(buildingId: string) {
     getBuilding(buildingId);
     const attempts = await this.db.query<Attempt>(`SELECT ${attemptColumns} FROM attempts WHERE number=1 AND submitted_at IS NOT NULL AND arrival_id IN (SELECT id FROM arrivals WHERE building_id=$1)`, [buildingId]);
-    const byRule = new Map<string, { ruleId: string; prompt: string; quotes: string[]; shown: number; wrong: number; incomplete: number; unsure: number; leftOpen: number; picks: Record<string, number> }>();
+    const byRule = new Map<string, { ruleId: string; prompt: string; quotes: string[]; section: string; weight: number; shown: number; wrong: number; incomplete: number; unsure: number; leftOpen: number; picks: Record<string, number> }>();
     for (const attempt of attempts.rows) {
       const quiz = await this.quiz(attempt.quizId);
       const seen = new Set<string>();
@@ -192,7 +192,7 @@ export class Store {
         if (seen.has(question.ruleId)) continue;
         seen.add(question.ruleId);
         const scored = attempt.result!.questions.find(q => q.questionId === question.id)!;
-        const row = byRule.get(question.ruleId) ?? { ruleId: question.ruleId, prompt: question.prompt, quotes: ruleEvidence(question), shown: 0, wrong: 0, incomplete: 0, unsure: 0, leftOpen: 0, picks: {} };
+        const row = byRule.get(question.ruleId) ?? { ruleId: question.ruleId, prompt: question.prompt, quotes: ruleEvidence(question), section: question.section, weight: quiz.weights[quiz.questions.indexOf(question)], shown: 0, wrong: 0, incomplete: 0, unsure: 0, leftOpen: 0, picks: {} };
         row.shown++;
         if (scored.unsure) row.unsure++;
         else if (scored.leftOpen) row.leftOpen++;
@@ -202,7 +202,7 @@ export class Store {
         byRule.set(question.ruleId, row);
       }
     }
-    const totalArrivals = Number((await this.db.query<{count:string}>('SELECT count(*) FROM arrivals WHERE building_id=$1',[buildingId])).rows[0].count);
-    return { firstAttempts: attempts.rows.length, totalArrivals, rules: [...byRule.values()].map(row => ({ ...row, didntKnow: row.wrong+row.incomplete+row.unsure+row.leftOpen, mostCommonWrongPick: Object.entries(row.picks).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null, few: row.shown < config.smallSampleSize })).sort((a,b) => b.didntKnow-a.didntKnow || b.shown-a.shown || a.ruleId.localeCompare(b.ruleId)) };
+    const counted = (await this.db.query<{count:string;first:string|null;last:string|null}>('SELECT count(*), min(arrival_date) AS first, max(arrival_date) AS last FROM arrivals WHERE building_id=$1',[buildingId])).rows[0];
+    return { firstAttempts: attempts.rows.length, totalArrivals: Number(counted.count), firstDay: counted.first, lastDay: counted.last, rules: [...byRule.values()].map(row => ({ ...row, didntKnow: row.wrong+row.incomplete+row.unsure+row.leftOpen, mostCommonWrongPick: Object.entries(row.picks).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null, few: row.shown < config.smallSampleSize })).sort((a,b) => b.didntKnow-a.didntKnow || b.wrong-a.wrong || b.weight-a.weight || a.ruleId.localeCompare(b.ruleId)) };
   }
 }

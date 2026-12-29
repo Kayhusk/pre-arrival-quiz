@@ -30,7 +30,7 @@ test('desk actions reject an old colleague page and undo only one transition', a
 test('booking dates use building time and invisible formatting is removed before validating names', async () => {
   const store=new Store('memory://',undefined,testClock); await store.init();
   try {
-    for(const arrivalDate of ['2020-01-01','9999-12-31']) await assert.rejects(()=>store.createArrival({buildingId:'pine-court',guestName:'Demo',arrivalDate}),/next 14 days/);
+    for(const arrivalDate of ['2020-01-01','9999-12-31']) await assert.rejects(()=>store.createArrival({buildingId:'pine-court',guestName:'Demo',arrivalDate}),/Choose a day from today/);
     await assert.rejects(()=>store.createArrival({buildingId:'pine-court',guestName:'\u200b\u202e',arrivalDate:'2026-12-30'}),/visible/);
     const guest=await store.createArrival({buildingId:'pine-court',guestName:'A\u202eB',arrivalDate:'2026-12-30'}); assert.equal(guest.guestName,'AB');
   } finally { await store.close(); }

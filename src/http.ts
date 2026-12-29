@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { AppError, config, getBuilding } from './config.ts';
 import { guestQuiz } from './quizzes.ts';
 import { Store } from './store.ts';
+import { normalizeAnswer } from './scoring.ts';
 import * as views from './views.ts';
 import * as staff from './staff.ts';
 
@@ -103,7 +104,9 @@ export function handler(store: Store, origin: string) {
         const arrival = await store.arrival(match[1]);
         if (method === 'POST' && match[2]) {
           const data = await formBody(req); const attempt = await store.start(arrival.token, data.get('retake') === '1');
-          redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}`); return;
+          const quiz=await store.quiz(attempt.quizId);
+          const next=Math.max(0,quiz.questions.findIndex(q=>!attempt.answers[q.id]));
+          redirect(res, `/guest/${arrival.token}/attempts/${attempt.id}${attempt.submittedAt?'':`?q=${next}`}`); return;
         }
         if (method === 'GET' && !match[2]) {
           const attempt = await store.latest(arrival.id);
@@ -129,13 +132,24 @@ export function handler(store: Store, origin: string) {
           const data = await formBody(req);
           if (attempt.submittedAt) {
             const when=new Intl.DateTimeFormat('en-US',{timeZone:getBuilding(arrival.buildingId).timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(attempt.submittedAt));
-            html(res,views.errorPage(`These answers were already sent on ${when}, building time. Changes on this older page were not saved.`,base),409); return;
+            html(res,views.errorPage(`These answers were already sent on ${when}. Changes on this older page were not saved.`,base),409); return;
           }
           let go = 'send', index = 0;
           if (match[4] === 'answer') {
             index = Number(data.get('index')); const questionId = data.get('questionId') ?? '';
             if (!Number.isInteger(index) || quiz.questions[index]?.id !== questionId) throw new AppError(400, 'invalid_question', 'That question is not in this quiz.');
-            attempt = await store.save(token, id, revision(data.get('revision')), { [questionId]: { optionIds: data.getAll('optionIds'), unsure: data.get('notSure') === '1' } });
+            const incoming={optionIds:data.getAll('optionIds'),unsure:data.get('notSure')==='1'};
+            try { attempt = await store.save(token, id, revision(data.get('revision')), { [questionId]: incoming }); }
+            catch(error) {
+              if(!(error instanceof AppError)||error.code!=='stale_revision') throw error;
+              attempt=await store.attempt(token,id);
+              const current=attempt.answers[questionId]??{optionIds:[],unsure:false,leftOpen:true};
+              const answer=normalizeAnswer(quiz.questions[index],incoming);
+              const same=answer.unsure===current.unsure && answer.leftOpen===current.leftOpen && answer.optionIds.length===current.optionIds.length && answer.optionIds.every((value,i)=>value===current.optionIds[i]);
+              if(!same) {
+                html(res,views.questionPage(arrival,attempt,quiz,index,'This question was saved elsewhere. Check it and go on.')); return;
+              }
+            }
             go = data.get('go') ?? 'next';
           }
           if (go !== 'send') { redirect(res, `${base}?q=${Math.max(0, Math.min(quiz.questions.length-1, index+(go === 'back' ? -1 : 1)))}`); return; }

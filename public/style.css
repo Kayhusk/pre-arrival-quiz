@@ -234,3 +234,100 @@ button:disabled {opacity:.65;cursor:wait}
   .option {border-color:CanvasText}
   .windows .lit,.windows .here {background:Highlight}
 }
+
+/* A pair of postcards on the chooser. The selected one carries the form. */
+.directory, .booking {
+  width: min(100% - 2rem, 60rem);
+  margin-inline: auto;
+  padding-block: clamp(1.25rem, 5svh, 4rem) 1.5rem;
+  text-align: center;
+}
+.directory { min-height: 92svh; display: flex; flex-direction: column; justify-content: center; }
+.directory h1 { font-size: clamp(2.15rem, 5vw, 3.75rem); font-weight: 520; letter-spacing: -.04em; }
+.directory h1 em { color: var(--act); font-weight: 570; }
+.directory header p { max-width: 29rem; margin: .55rem auto 0; text-wrap: balance; }
+.directory .choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: clamp(1rem, 3vw, 2rem);
+  margin-top: clamp(1.25rem, 4svh, 2.75rem);
+}
+.directory .place, .booking .place {
+  background: var(--paper);
+  border-radius: 1.125rem;
+  box-shadow: 0 12px 44px #142b2814;
+}
+.directory .scene, .booking .scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  object-position: 50% 56%;
+  border-radius: 1.125rem 1.125rem 0 0;
+}
+.directory .place {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 30rem);
+  justify-self: center;
+  padding-bottom: 1.5rem;
+}
+.directory h2, .booking h1 {
+  font: italic 560 clamp(1.65rem, 3.1vw, 2.18rem)/1.08 var(--serif);
+  letter-spacing: -.033em;
+}
+.directory h2 { margin: 1.25rem .75rem 1rem; }
+.directory nav, .booking nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem clamp(.875rem, 3vw, 1.5rem);
+  font-size: .9375rem;
+  font-weight: 560;
+}
+.directory nav { margin-top: auto; padding-inline: .625rem; }
+.directory a, .booking a, .booking button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+}
+.directory .main, .booking .main { min-height: 3rem; }
+.directory .main::before { content: ""; position: absolute; inset: 0; border-radius: 1.125rem; }
+.directory a:not(.main) { position: relative; }
+.directory .main:hover, .booking button:hover { text-decoration: underline; text-underline-offset: .2em; }
+.directory a:not(.main):hover, .booking a:hover { text-decoration-thickness: 2px; }
+.directory [aria-hidden], .booking [aria-hidden] { font-size: 1.25rem; line-height: 1; }
+.directory .foot { margin-top: 1.5rem; }
+
+.booking { max-width: 29rem; padding-top: clamp(.25rem, 2svh, 2rem); }
+.booking nav:first-child { justify-content: space-between; margin-bottom: .5rem; }
+.booking nav [aria-current] { font-weight: 700; }
+.booking .booking-body { padding: 1.25rem clamp(1rem, 6vw, 2rem) 1.5rem; }
+.booking h1 + p { margin-top: .6rem; text-wrap: pretty; }
+.booking form { text-align: left; }
+.booking label { display: block; margin-block: 1rem .25rem; font-weight: 600; }
+.booking .field, .booking button { width: 100%; min-width: 0; }
+.booking button { margin-top: 1.25rem; }
+.booking nav:last-of-type { margin-top: .5rem; }
+.booking .foot { margin-top: .5rem; }
+
+@media (max-width: 44rem), (max-height: 44rem) {
+  .directory { padding-block: 1.125rem; }
+  .directory .choices { gap: 1rem; margin-top: 1rem; }
+  .directory .place { padding-bottom: .875rem; }
+  .directory .scene, .booking .scene { height: clamp(5.5rem, min(16svh, 30vw), 9rem); }
+  .directory h2 { margin-block: .75rem .625rem; }
+  .directory .foot { margin-top: 1rem; }
+  .booking .booking-body { padding-block: 1rem; }
+  .booking label, .booking button { margin-top: .75rem; }
+}
+@media (max-width: 23rem) {
+  .directory, .booking { width: calc(100% - 1.5rem); }
+  .directory .main { padding-inline: .75rem; }
+  .booking { padding-block: .25rem .875rem; }
+  .directory nav { gap: .25rem .75rem; }
+}

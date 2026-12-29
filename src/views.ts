@@ -1,31 +1,72 @@
 import { subjectImage } from './subjects.ts';
-import { config, getBuilding } from './config.ts';
+import { config, getBuilding, type Building } from './config.ts';
 import { normalizeQuote } from './quizzes.ts';
 import { t } from './text.ts';
 import { ruleEvidence, needsCorrection } from './evidence.ts';
 import MarkdownIt from 'markdown-it';
 import type { Arrival, Attempt, Question, Quiz } from './model.ts';
+import { arrivalDay, dayInZone } from './dates.ts';
 
 export const h = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 const clean = (value: string) => h(normalizeQuote(value));
 const hidden = (name: string, value: unknown) => `<input type="hidden" name="${h(name)}" value="${h(value)}">`;
 const quote = (value: string) => `<blockquote class="rule">&ldquo;${clean(value)}&rdquo;</blockquote>`;
 const root = (token: string, id: string) => `/guest/${encodeURIComponent(token)}/attempts/${encodeURIComponent(id)}`;
-const privacy = (desk: string) => `<details><summary>How your answers are used</summary><p>${h(t('privacy',{desk:sentenceStart(desk)}))}</p></details>`;
+const privacy = (desk: string, key: 'privacy'|'privacy.start' = 'privacy') => `<details><summary>How your answers are used</summary><p>${h(t(key,{desk:sentenceStart(desk)}))}</p></details>`;
 
-function layout(title: string, content: string, staff = false) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${h(title)}</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body><main class="${staff ? 'staff' : 'guest'}">${content}<footer class="foot">${h(t('demo.note'))}</footer></main></body></html>`;
+function layout(title: string, content: string, page: 'guest' | 'directory' | 'booking' = 'guest') {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${h(title)}</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body><main class="${page}">${content}<footer class="foot">${h(t('demo.note'))}</footer></main></body></html>`;
 }
-function nav(buildingId?: string) {
-  return `<nav class="steps"><a href="/">Buildings</a>${buildingId ? `<a href="/buildings/${h(buildingId)}">Guest</a><a href="/desk?building=${h(buildingId)}">Front desk</a><a href="/manager?building=${h(buildingId)}">Manager</a>` : ''}</nav>`;
+
+function houseArt(b: Building) {
+  return `<img class="scene" src="/${h(b.art || 'street.svg')}" width="480" height="188" alt="">`;
 }
+
+function staffLinks(b: Building) {
+  return `<a href="/desk?building=${h(b.id)}" aria-label="Front desk at ${h(b.name)}">Front desk</a>
+    <a href="/manager?building=${h(b.id)}" aria-label="Manager at ${h(b.name)}">Manager</a>`;
+}
+
 export function home() {
-  return layout('Before arrival', `<h1>A few things before your trip</h1><p>${h(t('home.text'))}</p>${config.buildings.map(b => `<section class="answer"><h2>${h(b.name)}</h2>${nav(b.id)}</section>`).join('')}`);
+  return layout('House rules quiz', `
+    <header>
+      <h1>House rules <em>quiz</em></h1>
+      <p>${h(t('home.text'))}</p>
+    </header>
+    <div class="choices">${config.buildings.map(b => `
+      <section class="place">
+        ${houseArt(b)}
+        <h2 id="name-${h(b.id)}">${h(b.name)}</h2>
+        <nav aria-labelledby="name-${h(b.id)}">
+          <a class="button main" href="/buildings/${h(b.id)}" aria-label="Guest at ${h(b.name)}">Guest <span aria-hidden="true">→</span></a>
+          ${staffLinks(b)}
+        </nav>
+      </section>`).join('')}
+    </div>`, 'directory');
 }
+
 export function registration(buildingId: string) {
   const b = getBuilding(buildingId);
-  return layout(b.name, `${nav(b.id)}<h1>Try ${h(b.name)}</h1><p>${h(t('try.text'))}</p><form method="post" action="/arrivals">${hidden('buildingId', b.id)}<p><label for="name">Made-up name</label><br><input class="field" id="name" name="guestName" maxlength="${config.guestNameLimit}" required autocomplete="off"></p><p><label for="date">Arrival date</label><br><input class="field" id="date" type="date" name="arrivalDate" required></p><button class="main">Open guest page</button></form>`);
+  return layout(`Guest · ${b.name}`, `
+    <nav aria-label="Pages"><a href="/"><span aria-hidden="true">←</span> Buildings</a><span aria-current="page">Guest</span></nav>
+    <section class="place">
+      ${houseArt(b)}
+      <div class="booking-body">
+        <h1>${h(b.name)}</h1>
+        <p>${h(t('try.text'))}</p>
+        <form method="post" action="/arrivals">
+          ${hidden('buildingId', b.id)}
+          <label for="name">Made-up name</label>
+          <input class="field" id="name" name="guestName" maxlength="${config.guestNameLimit}" required autocomplete="off">
+          <label for="date">Arrival date</label>
+          <input class="field" id="date" type="date" name="arrivalDate" required>
+          <button class="main">Open guest page <span aria-hidden="true">→</span></button>
+        </form>
+      </div>
+    </section>
+    <nav aria-label="Staff at ${h(b.name)}">${staffLinks(b)}</nav>`, 'booking');
 }
+
 const markdown = new MarkdownIt({html:false,linkify:false}).disable('image');
 export function rulesPage(buildingId: string, source: string, back: string, cachedAt: string|null=null) {
   return layout(getBuilding(buildingId).name,`<p><a class="rules-link" href="${h(back)}">Back to your page</a></p>${cachedAt?`<p class="notice">Current rules could not be read. These are the recorded rules from ${h(cachedAt)}.</p>`:''}<article class="house-rules">${markdown.render(source)}</article><p><a class="rules-link" href="${h(back)}">Back to your page</a></p>`);
@@ -35,21 +76,22 @@ function sentenceStart(text: string) {
 }
 
 export function start(arrival: Arrival, quiz: Quiz, attempt: Attempt | null) {
-  const b = getBuilding(arrival.buildingId);
+  const b = getBuilding(arrival.buildingId), today=dayInZone(b.timeZone);
+  const whom=arrival.arrivalDate<today?t('guest.start.for.past',{name:arrival.guestName}):t('guest.start.for',{name:arrival.guestName,day:arrivalDay(arrival.arrivalDate,today)});
   return layout(b.name, `
     <div class="house" aria-hidden="true"><img src="/${h(b.art || 'street.svg')}" alt="" width="480" height="188"></div>
     <h1>${h(t('guest.start.title'))} <em>${h(b.name)}</em></h1>
-    ${b.intro ? quote(b.intro) : ''}
+    <p class="rule">${h(whom)}${b.intro?`<br>${clean(b.intro)}`:''}</p>
     <p>${h(t('guest.start.what', { n: quiz.questions.length, desk: b.desk }))}</p>
     <p>${h(t('guest.start.unsure'))}</p>
     <form method="post" action="/guest/${h(arrival.token)}/start">
       <button class="main">${h(t(attempt ? 'guest.start.resume' : 'guest.start.button'))}</button>
     </form>
     <p class="quiet small">${h(t('guest.start.who', {desk: sentenceStart(b.desk)}))}</p>
-    ${privacy(b.desk)}`);
+    ${privacy(b.desk,'privacy.start')}`);
 }
 
-export function questionPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, index: number) {
+export function questionPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, index: number, notice = '') {
   const question = quiz.questions[index], answer = attempt.answers[question.id];
   const path = root(arrival.token, attempt.id);
   const last = index === quiz.questions.length - 1;
@@ -60,6 +102,7 @@ export function questionPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, ind
       return `<li class="${saved && !saved.leftOpen ? 'lit' : ''} ${i === index ? 'here' : ''}"></li>`;
     }).join('')}</ul>
     <p class="count">${subjectImage(question, 32)}${h(progress)}</p>
+    ${notice?`<p class="notice" role="status">${h(notice)}</p>`:''}
     <form method="post" action="${path}/answer">
       ${hidden('revision', attempt.revision)}${hidden('questionId', question.id)}${hidden('index', index)}
       <fieldset aria-describedby="how">
@@ -106,7 +149,7 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
   const rules = `/rules/${h(b.id)}?guest=${encodeURIComponent(arrival.token)}`;
   const title = h(t('guest.done.title', {name:arrival.guestName}));
   const when = attempt.submittedAt && new Intl.DateTimeFormat('en-US', {
-    timeZone:b.timeZone, dateStyle:'medium', timeStyle:'short'
+    timeZone:b.timeZone, year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
   }).format(new Date(attempt.submittedAt));
   const header = `<h1>${title}</h1>${when ? `<p class="quiet small">${h(t('guest.done.sent',{desk:sentenceStart(b.desk), date:when}))}</p>` : ''}`;
   const reopen = `<p class="quiet small">${h(t('guest.done.reopen'))}</p>`;

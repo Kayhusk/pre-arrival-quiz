@@ -14,7 +14,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:8813. Choose a building, enter a made-up name and arrival date, and take its quiz. Open Front desk or Manager from the building page. The app saves to `data/postgres` using PGlite. Stop with Ctrl-C and restart to retain bookings, picks and results. One local process owns that directory. To start an empty demo without deleting existing evidence, set `PENTICE_DATA_DIR` to a new directory when starting.
+Open http://127.0.0.1:8813. Choose a building, enter a made-up name and arrival date, and take its quiz. Open Front desk or Manager from the building page. The app saves to `data/postgres` using PGlite. Stop with Ctrl-C and restart to retain bookings, picks and results. One local process owns that directory. To start an empty demo without deleting existing evidence, set `DATA_DIR` to a new directory when starting.
 
 `npm run build` runs the type check and all behavioral tests. There is no client compilation or framework. Forms work without JavaScript; the optional script marks retained picks as not counting while unsure and copies messages. Settings, rule text, fonts and illustrations are local files.
 
@@ -51,7 +51,7 @@ Current official docs checked: [Node Functions and TypeScript](https://vercel.co
 - The final score is the weighted average, weights `1, 1.1, 1.21, …`. Example: points 4 and 2 have weighted sum 6.2 and weight sum 2.1, yielding `62/21 = 2.95238095`. Later questions weigh more, so their order is part of the frozen quiz version.
 - Candidate selection first covers the configured required topics present among checked candidates: parking, noise, check-in and deposits. It then chooses costly rules before extras. The authored order of selected questions is preserved. Recorded metadata is manually checked; live metadata validation comes with generation.
 - Before-arrival needs belong to a rule, never an inference about an individual guest. The guest result shows every such rule, including ones they knew. The desk asks about a missed action only; other mistakes remain information. Copying is separate from marking a message sent, and sent is separate from settled.
-- Manager categories are mutually exclusive: unsure, open, picked something wrong, or missed only a right option. `didntKnow` counts each affected guest once. Rules are ordered by affected guest count, then exposure count. New quiz versions roll up by stable rule ID. Small samples are labelled.
+- Manager categories are mutually exclusive: unsure, open, picked something wrong, or missed only a right option. `didntKnow` counts each affected guest once. Rules are ordered by affected guest count, then by how many picked something wrong, then by the question's weight. New quiz versions roll up by stable rule ID. Small samples are labelled.
 - Buildings use `America/New_York` for arrival dates in this synthetic demo; the source did not specify a location. This is editable per building. Bookings and guest links are made up rather than imported from a hotel system.
 - Arrival dates must be today or within the configured arrival window, in building time. Names lose invisible control and direction characters before validation. Two made-up bookings with the same name/date can still look alike; a real hotel integration would supply its booking number.
 
@@ -119,4 +119,4 @@ The app sends no messages itself. Individual staff accounts, customer-system int
 
 ## TIME SPENT
 
-Recorded-quiz implementation, integration and repairs: about 77 minutes elapsed on 29 Dec 2026, from 02:35 to 03:52 COT. This is elapsed development time, not a measurement of manual typing time. The application made zero paid model/API calls in this increment. Live generation remains to build.
+Recorded-quiz implementation, integration and repairs: about 91 minutes elapsed on 29 Dec 2026, from 02:35 to 04:06 COT. This is elapsed development time, not a measurement of manual typing time. The application made zero paid model/API calls in this increment. Live generation remains to build.

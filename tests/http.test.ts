@@ -63,8 +63,10 @@ test('malformed paths cannot kill the server; stale forms stay linked to their o
     const attempt=await instance.store.start(arrival.token), path=`/guest/${arrival.token}/attempts/${attempt.id}`;
     const data=new URLSearchParams({questionId:'gym',index:'0',revision:'0',go:'next'});
     assert.equal((await fetch(instance.base+path+'/answer',form(data))).status,303);
-    const stale=await fetch(instance.base+path+'/answer',form(data)); assert.equal(stale.status,409);
-    assert((await stale.text()).includes(`href="${path}"`));
+    const same=await fetch(instance.base+path+'/answer',form(data)); assert.equal(same.status,303);
+    const changed=new URLSearchParams(data);changed.set('optionIds','c');
+    const stale=await fetch(instance.base+path+'/answer',form(changed)); assert.equal(stale.status,200);
+    const savedQuestion=await stale.text(); assert(savedQuestion.includes('This question was saved elsewhere. Check it and go on.')); assert(savedQuestion.includes('Question 1 of 8'));
     const saved=await instance.store.attempt(arrival.token,attempt.id);
     await instance.store.submit(arrival.token,attempt.id,saved.revision,true);
     const locked=await fetch(instance.base+path+'/answer',form(data));
@@ -106,7 +108,8 @@ test('plain HTML forms work without JavaScript, preserve unsure and confirm unan
   try {
     const arrival = await instance.store.createArrival({buildingId:'harbor-lofts',guestName:'No script',arrivalDate:'2026-12-30'});
     const response = await fetch(instance.base+`/guest/${arrival.token}/start`, form(new URLSearchParams())); assert.equal(response.status,303);
-    const path = response.headers.get('location')!;
+    const path = new URL(response.headers.get('location')!,instance.base).pathname;
+    assert.equal(new URL(response.headers.get('location')!,instance.base).searchParams.get('q'),'0');
     let page = await (await fetch(instance.base+path)).text();
     assert(page.includes('name="notSure"')); assert(page.includes('One or more are right.'));
     const id = path.split('/').at(-1)!;

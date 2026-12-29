@@ -35,6 +35,8 @@ export const text = {
   'demo.note': 'Trial version. All guests and bookings are made up.',
   'home.text': 'Choose a building. Take its quiz as a guest, or see what the front desk and the manager see.',
   'try.text': 'This is a trial, not a real booking. Make up a name and choose an arrival date.',
+  'guest.start.for': '{name}, you arrive {day}.', 'guest.start.for.past': 'This quiz is for {name}.',
+  'privacy.start': '{desk} sees your answers, to sort things out with you. The manager only sees totals for each rule. This won’t affect your booking or check-in.',
   'privacy': '{desk} can see your answers and saved score. Wrong picks lower the score. This won’t affect your booking or check-in. The manager sees results grouped by rule.',
 } as const;
 export function t(key: keyof typeof text, values: Record<string, string | number> = {}) {

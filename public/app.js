@@ -1,4 +1,7 @@
 // Optional comfort. Every page works without this file.
+window.addEventListener('pageshow', event => {
+  if (event.persisted) window.location.reload();
+});
 
 // Unsure suspends the score for these picks; it keeps them for changing your mind.
 const unsure = document.querySelector('input[name="notSure"]');
