@@ -2,6 +2,28 @@
 
 Each version is one state of the app that was reviewed as a whole. The number matches `package.json`.
 
+## 0.3.1, 29 December 2026
+
+AI agents checked the 34 points of my audit again on the version that was online. 25 were closed and 9 were not, one of them because a late change had brought it back. This version works on those nine.
+
+**What guests notice**
+- The result page starts with **What you missed**. The rules on what they bring come after it, and no rule stands there twice. If everything they missed is about one thing they told us, such as the car, it stays together in that card.
+- Questions with several choices say **Pick what's right**, and the start page says that a question can have more than one right answer. **Pick everything that's right** was confusing where only one could be right.
+
+**What front desk staff notice**
+- **Good to tell them** is one line per guest, with the rule, the message and the buttons one press away. Among 20 made-up guests, 3 stand as open cards instead of 14.
+- **Good to ask them** is new: guests who missed nothing, but skipped **Your stay** or aren't sure about something that would have to be arranged. Until now they stood under **Nothing to do**. A message with the question is ready.
+
+**What developers notice**
+- The storage code for the desk only reads and writes. `desk-rows.ts` decides what each guest needs, and `message.ts` writes the message.
+- Every request that fails writes one JSON line: which page, what the visitor got, the error code, and where in the code it broke. So does a rules page that can't be read. No guest link, name, answer or error text is in it.
+- `GET /api/desk` has a new state, `ask`, and a new field, `unsaid`.
+
+**Still open**
+- Whether a rule is about a second car or an arrival outside check-in hours is still read from its English words.
+- A correction can be one sentence that explains too little on its own.
+- **Your stay** asks if a guest arrives early or late, not at what time.
+
 ## 0.3.0, 29 December 2026
 
 This release came from my own walkthrough of 0.2.0 as a guest, at the front desk, as a manager, and in the code.
@@ -9,7 +31,7 @@ This release came from my own walkthrough of 0.2.0 as a guest, at the front desk
 **What guests notice**
 - The start page opens without a code via **Try it as a guest**, creating a sample stay that shows nothing from other guests.
 - The welcome page explains the score up front and links to **Read the house rules first**.
-- A short **Your stay** step before Question 1 asks neutral trip facts (car, animal, visitors, arrival time) so staff skip rules that do not apply.
+- A short **Your stay** step before Question 1 asks neutral trip facts (car, animal, visitors, early or late arrival) so staff skip rules that do not apply.
 - Questions say **Pick one** or **Pick everything that's right**, and picking an answer turns off **I'm not sure** even without JavaScript.
 - Whoever says yes to a car, an animal or visitors reads every house rule on it, whatever the questions asked.
 - The result page opens with **That works for me** and **I need help with this**, puts what you missed ahead of what was not asked, shows "You knew 6 of 8 rules" before the score, and replaces harsh wording and looping error links.

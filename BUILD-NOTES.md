@@ -1,14 +1,14 @@
 # Build notes
 
-This file documents the 0.3.0 architecture, routes, data model, settings, question-writing pipeline, failure handling, and hosting setup.
+This file documents the 0.3.1 architecture, routes, data model, settings, question-writing pipeline, failure handling, and hosting setup.
 
 ## Code layout
 
 Each area lives in small single-purpose files.
 
-- **Routing and access:** `http.ts` dispatches to `http-api.ts`, `http-home.ts`, `http-guest.ts`, `http-desk.ts`, and `http-manager.ts`. Role checks live in `hosted.ts`, `roles.ts`, and `access.ts`. Entry points are `server.ts` locally and `api/index.ts` on Vercel.
+- **Routing and access:** `request-log.ts` sees every request, and `http.ts` dispatches to `http-api.ts`, `http-home.ts`, `http-guest.ts`, `http-desk.ts`, and `http-manager.ts`. Role checks live in `hosted.ts`, `roles.ts`, and `access.ts`. Entry points are `server.ts` locally and `api/index.ts` on Vercel.
 - **Pages and copy:** Views live in `home-views.ts`, `guest-views.ts`, `desk-view.ts`, `manager-view.ts`, `generation-view.ts`, `rules-view.ts`, `door.ts`, and `lost-view.ts`. Copy sits in `text.home.ts`, `text.guest.ts`, `text.desk.ts`, `text.manager.ts`, and `text.shared.ts`.
-- **Storage and rules:** `store.ts` coordinates `store-bookings.ts`, `store-attempts.ts`, `store-desk.ts`, `store-manager.ts`, `store-quizzes.ts`, `withdraw.ts`, `idempotency.ts`, and `demo-date.ts`. Pure logic sits in `scoring.ts`, `stay.ts`, `triage.ts`, `message.ts`, `evidence.ts`, `topics.ts`, `rule-registry.ts`, `learning.ts`, and `selection.ts`.
+- **Storage and rules:** `store.ts` coordinates `store-bookings.ts`, `store-attempts.ts`, `store-desk.ts`, `store-manager.ts`, `store-quizzes.ts`, `withdraw.ts`, `idempotency.ts`, and `demo-date.ts`. Pure logic sits in `scoring.ts`, `stay.ts`, `triage.ts`, `desk-rows.ts`, `message.ts`, `evidence.ts`, `topics.ts`, `rule-registry.ts`, `learning.ts`, and `selection.ts`.
 - **AI pipeline:** `generation.ts` coordinates `generation-request.ts`, `generation-round.ts`, `generation-checks.ts`, `generation-question.ts`, `generation-store.ts`, `generation-public.ts`, `ai-clients.ts`, `provider-call.ts`, `deadline.ts`, `run-log.ts`, `rule-source.ts`, and `judge-rubrics.ts`.
 
 ## Routes and access control
@@ -93,7 +93,7 @@ To add a building, add one entry under `buildings` and its rules page as a file 
 6. **Extra round:** Runs at most once inside remaining budget minus 10s reserve if fewer than 5 survive, a `mustAsk` topic is missing, or a costly rule or retest fell out.
 7. **Rule IDs and selection:** `rule-registry.ts` keeps known IDs by deciding words, writer hint on the same sentence, or an edited sentence under the same heading and topic when the old sentence left the page (ambiguous cases get a new ID). `selection.ts` picks 5 to 8 questions protecting `losing-stay`, `lockout`, and `towing`, cheapest to costliest. Pulled questions stay blocked for that rule until its sentence changes.
 8. **Re-fetch and activate:** Re-fetch `rulesUrl` to reject mid-run edits. In a short transaction, either activate the new quiz or hold a `pending` draft for **Try again** or **Use them anyway** (`POST /manager/use`) if a `mustAsk` topic is missing.
-9. **Step logs:** `run-log.ts` writes one JSON line per step (no guest data, rules text, or keys), and **Questions** shows those steps in plain words.
+9. **Logs:** `run-log.ts` writes one JSON line per step (no guest data, rules text, or keys), and **Questions** shows those steps in plain words. A request that fails gets one line too, from `request-log.ts`: which page, what the visitor got, the error code, and where in the code it broke. A rules page that can't be read gets one as well. These lines never hold a guest link, a name, an answer, or the text of an error. Vercel keeps its own request log with full addresses for a short time. Missing pages and visits without a sign-in write nothing.
 
 29 December runs with the finished 0.3.0 engine: Harbor Lofts 3 of 3 sets (108 to 120 seconds, 30 to 34 cents); Pine Court 3 of 3 (61 to 68 seconds, 18 to 20 cents). Just before the last 0.3.0 repairs, ten strange pages yielded 6 live sets, 3 held drafts for missing `mustAsk`, and 1 intended refusal on a three-rule page ([0.2.0 and 0.3.0 runs side by side](docs/how-it-was-tested.md)).
 
