@@ -6,14 +6,16 @@
 @media (prefers-color-scheme: dark) { .staff-page { --band: #06171a; --wrong: #e2683f; --gap: #6a96d6; --rest: #2b4948; } }
 
 .band { background: var(--band); color: var(--band-ink); }
-.band > div { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 2rem; align-items: baseline; max-width: 80rem; margin: 0 auto; padding: 0.75rem 2rem 1.375rem; }
+.band > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 2rem; align-items: baseline; max-width: 80rem; margin: 0 auto; padding: 0.75rem 2rem 1.375rem; }
 .band nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-bottom: 0.75rem; font-size: 0.9375rem; }
 .band nav > * { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--band-soft); text-decoration: none; }
 .band nav a:hover { color: var(--band-ink); text-decoration: underline; }
 .band nav [aria-current] { color: var(--band-ink); font-weight: 650; box-shadow: inset 0 -2px #f79553; }
 .band :focus-visible { outline-color: var(--band-ink); }
 .band h1 { font-size: 2.125rem; font-weight: 560; }
-.band nav + nav, .sum { justify-self: end; }
+.band nav:first-child { flex: 1 0 auto; }
+.band nav + nav { max-width: 100%; }
+.band h1 { flex: 1 1 24rem; }
 .sum { font-size: 1.1875rem; font-weight: 550; }
 
 .staff { max-width: 80rem; margin: 0 auto; padding: 1.25rem 2rem 3rem; }
@@ -81,6 +83,11 @@
 .todo li { margin-top: 0.25rem; }
 .todo > p + p, .todo > ul + p { margin-top: 0.5rem; }
 .todo > form { margin-block: 0.75rem; }
+.todo .questions ol { margin-top: 0.25rem; }
+.todo .questions li { margin-top: 0.75rem; }
+.todo .made { font-weight: 650; }
+.todo details ul { padding-left: 1.375rem; list-style: disc; }
+.staff > .todo + .foot { margin-top: 1.5rem; }
 .todo .learn { margin-top: 0.25rem; padding-left: 1.375rem; list-style: disc; }
 .missed { margin-top: 1.25rem; padding: 0 1.75rem; background: var(--paper); border-radius: 0.875rem; }
 .heads, .missed > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 0.75rem 3rem; }
@@ -137,8 +144,8 @@
   .missed .figures { grid-column: 2; max-width: 22rem; }
 }
 @media (max-width: 44rem) {
-  .band nav + nav, .sum { justify-self: start; }
-  .band > div { grid-template-columns: 1fr; padding: 0.375rem 1.125rem 1.125rem; }
+  .band > div { padding: 0.375rem 1.125rem 1.125rem; }
+  .band nav:first-child, .band nav + nav, .band h1, .sum { flex: 1 1 100%; }
   .band nav { margin-bottom: 0; }
   .band h1 { margin-top: 0.5rem; font-size: 1.75rem; }
   .staff { padding: 1rem 0 2rem; }

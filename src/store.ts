@@ -7,6 +7,7 @@ import { recordedProvider, validateQuiz } from './quizzes.ts';
 import type { QuizProvider } from './quizzes.ts';
 import { normalizeAnswer, scoreQuiz } from './scoring.ts';
 import { ruleEvidence, needsCorrection, onPage, inReadingOrder } from './evidence.ts';
+import { guestMessage } from './message.ts';
 import { arrivalDay, dayInZone, addDays } from './dates.ts';
 import { readRules, sourceHash } from './rules.ts';
 import type { ActionState, Answers, Arrival, Attempt, DeskRow, Issue, Quiz } from './model.ts';
@@ -186,11 +187,7 @@ export class Store {
       if (state === 'none') {
         message = past ? `${hello} Please read the house rules: /rules/${buildingId}` : arrival.arrivalDate === date || !quiz || (quizPaused && !attempt) ? `${hello} Before you arrive, please read the house rules: /rules/${buildingId}` : `${hello} Here are ${quiz.questions.length} short questions about the house, so we can sort things out before you arrive ${arriving}: /guest/${arrival.token}`;
       } else if (issues.length) {
-        // Only what the page says now goes to a guest. If nothing is left, somebody writes the message.
-        const relevant = (state === 'settle' ? settleIssues : issues).filter(i => !i.knew).map(i => ({ question: i.question, quotes: ruleEvidence(i.question, i.result).filter(stands) })).filter(i => i.quotes.length);
-        const opening = state !== 'settle' ? 'Good to know for your stay' : past ? 'About your stay' : `Before you arrive ${arriving}`;
-        const closing = state !== 'settle' ? '' : relevant.every(i => i.question.everyone) ? 'Questions? Just reply here.' : past ? 'Please reply here and we will sort it out.' : 'Please reply here and we will sort it out before you come.';
-        if (relevant.length) message = `${hello} ${opening}:\n\n${relevant.map(i => `${i.question.condition}:\n${i.quotes.map(q => `"${q}"`).join('\n')}`).join('\n\n')}\n\nWe didn't ask about everything. All the house rules: /rules/${buildingId}\n\n${closing}`.trim();
+        message = guestMessage({ hello, arriving, past, rules: `/rules/${buildingId}`, settle: state === 'settle', issues: state === 'settle' ? settleIssues : issues, blank: attempt!.result!.questions.every(q => q.leftOpen), stands });
       }
       const rules = { changed: !!attempt && quiz!.rulesHash !== currentRules.hash, unreadSince: currentRules.cached ? currentRules.failedSince ?? null : null, readAt: currentRules.recordedAt };
       result.push({ arrival, attempt, quiz, state, issues, settleIssues, informationIssues, actions: { ...actions, initials: actions.settledBy || actions.sentBy }, reopened: reopened && issues.length > 0 && !actions.settledAt, message, rules, quizPaused });
@@ -284,7 +281,7 @@ export class Store {
         before: earlier.get(row.ruleId) ?? null, again: beforeAndSince([...byQuiz.get(row.ruleId)!.values()]), few: row.shown < config.smallSampleSize,
         didntKnow: row.wrong + row.incomplete + row.unsure + row.leftOpen };
     }).sort((a,b) => b.didntKnow-a.didntKnow || b.wrong-a.wrong || b.weight-a.weight || a.ruleId.localeCompare(b.ruleId));
-    return { rulesAvailable: !current.cached, rulesHash: current.hash, firstAttempts, earlierAttempts, totalArrivals: Number(counted.count),
+    return { rulesAvailable: !current.cached, rulesHash: current.hash, rulesReadAt: current.recordedAt, firstAttempts, earlierAttempts, totalArrivals: Number(counted.count),
       firstDay: counted.first, lastDay: counted.last, rules };
   }
 }

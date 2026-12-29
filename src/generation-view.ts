@@ -18,22 +18,37 @@ function nextPanel(current:Quiz|null,report:Report) {
   return `<p>${h(t('learn.next'))}</p><ul class="learn">${missed.map(l=>`<li>${h(l.subject)}: ${h(missedBy(l))}</li>`).join('')}</ul>`;
 }
 
-export function generationPanel(buildingId:string,ready:boolean,current:Quiz|null,run:GenerationRun|null,unavailableReason?:string|null,counts?:Report) {
+/** Why written questions aren't in the quiz, counted, in the manager's words. */
+function leftOut(report:Record<string,unknown>) {
+  const rejected=(Array.isArray(report.rejections)?report.rejections:[]) as {reasons:string[]}[],spare=Number(report.accepted??0)-Number(report.selected??0);
+  const why=(reasons:string[])=>{const all=reasons.join(' ');
+    return /same rule|already covered/.test(all)?'learn.out.same':/Not judged/.test(all)?'learn.out.unjudged':/^Option \d/.test(all)?'learn.out.unclear':/sentence|quote|number/.test(all)?'learn.out.quote':'learn.out.form';};
+  const counts=new Map<ReturnType<typeof why>,number>();for(const r of rejected) counts.set(why(r.reasons),(counts.get(why(r.reasons))??0)+1);
+  return [spare>0&&Number(report.selected)>0&&t('learn.out.spare',{x:spare,n:config.maxQuestions}),...[...counts].map(([key,x])=>t(key,{x}))].filter(Boolean).map(text=>`<li>${h(text)}</li>`).join('');
+}
+/** The questions new guests get, with the right answers: open as soon as somebody has made them. */
+const questionList=(quiz:Quiz,open:boolean)=>`<details class="questions"${open?' open':''}><summary>${h(t('learn.questions',{n:quiz.questions.length}))}</summary><ol>${quiz.questions.map(q=>`<li>${h(q.prompt)}<br><span class="quiet">${h(t('mgr.right'))}: ${h(q.options.filter(o=>q.correctOptionIds.includes(o.id)).map(o=>o.text).join(' / '))}</span></li>`).join('')}</ol></details>`;
+
+export function generationPanel(buildingId:string,ready:boolean,current:Quiz|null,run:GenerationRun|null,unavailableReason?:string|null,counts?:Report,justMade=false) {
   const b=getBuilding(buildingId), report=run?.report;
   const date=(value:string)=>new Intl.DateTimeFormat('en-US',{timeZone:b.timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
   const cost=report?.cost as {knownUsd?:number;complete?:boolean}|undefined;
-  const rejections=report?.rejections as {rule:string;reasons:string[]}[]|undefined;
+  const made=justMade&&run?.status==='active'&&run.quizId===current?.id,left=report?leftOut(report):'';
+  const rules=counts?.rulesAvailable&&counts.rulesReadAt&&current?`<p>${h(t(counts.rulesHash===current.rulesHash?'learn.rules.same':'learn.rules.changed',{read:date(counts.rulesReadAt)}))}</p>`:'';
+  const note=!run||run.status==='active'?(made?t('learn.made'):''):run.status==='running'?`A quiz is being made since ${date(run.startedAt)}.`:run.status==='expired'?`The attempt of ${date(run.startedAt)} ran out of time. Its quiz was not used.`:`${date(run.startedAt)}: ${String(report?.message??'The last attempt failed. No unchecked quiz was used.')}`;
   return `<section class="todo" id="quiz-making"><h2>Questions for new guests</h2><p>${h(ready?'Make a checked quiz from the current house rules. Guests who have started keep their own version.':unavailableReason??'Recorded mode. Live generation needs both AI services; guests use the checked recorded quizzes.')}</p>
     ${current?`<p>Current quiz made ${h(date(current.recordedAt))}. <a href="/rules/${h(b.id)}">Read the house rules</a>.</p>`:'<p>No checked quiz is ready for this house.</p>'}
+    ${rules}
     ${counts?.rulesAvailable&&ready?nextPanel(current,counts):''}
     <p>Up to ${config.generation.dailyLimit} quiz-making attempts per building per day. Online, at most ${config.hostedDailyQuizLimit} across all buildings per UTC day. Failed attempts count too.</p>
     ${ready?`<form method="post" action="/manager/quizzes"><input type="hidden" name="buildingId" value="${h(b.id)}"><button${run?.status==='running'?' disabled':''}>Make a new quiz</button></form>`:''}
     ${Array.isArray(report?.warnings)?report.warnings.map(w=>`<p role="status">${h(String(w))}</p>`).join(''):''}
-    ${run?`<p role="status">${h(run.status==='active'?'The new checked quiz is ready.':run.status==='running'?`A quiz is being made since ${date(run.startedAt)}.`:run.status==='expired'?'The last job expired. Its quiz was not activated.':String(report?.message??'The last attempt failed. No unchecked quiz was used.'))}</p>
-      <details><summary>How this quiz was checked</summary><p>Started ${h(date(run.startedAt))}; ${h(run.status)}.</p><p>Source address: ${h(String(report?.sourceUrl??b.rulesUrl))}</p>
-      <p>Rules version: ${h(String(report?.rulesHash??'not fetched'))}</p><p>${Number(report?.written??0)} written, ${Number(report?.accepted??0)} checked, ${Number(report?.selected??0)} selected${report?.strategy?`, chosen ${h(String(report.strategy))}`:''}. ${Math.round(Number(report?.durationMs??0)/1000)} seconds.</p>
+    ${note?`<p role="status"${made?' class="made"':''}>${h(note)}</p>`:''}
+    ${current?questionList(current,made):''}
+    ${run?`<details><summary>${h(t(run.status==='active'?'learn.how':'learn.how.last'))}</summary><p>Started ${h(date(run.startedAt))}, took ${Math.round(Number(report?.durationMs??0)/1000)} seconds. Rules read from ${h(String(report?.sourceUrl??b.rulesUrl))}</p>
+      <p>${h(t('learn.counts',{w:Number(report?.written??0),c:Number(report?.accepted??0),s:Number(report?.selected??0)}))}${report?.strategy?` Chosen ${h(String(report.strategy))}.`:''}</p>${left?`<ul>${left}</ul>`:''}
       <p>Known cost: $${Number(cost?.knownUsd??0).toFixed(4)}, including token-based estimates.${cost?.complete?'':' Some calls have no reported cost; this is a partial total.'}</p>
       <p>Writer: ${h(config.generation.writerModel)}. Checker: ${h(config.generation.judgeModel)}.</p>
       ${Array.isArray(report?.calls)?report.calls.filter(c=>c.error).map(c=>`<p>${h(c.service)} attempt ${Number(c.attempt)}: ${h(c.error.name)}${c.error.status?` (HTTP ${Number(c.error.status)})`:''}${c.error.code?` ${h(c.error.code)}`:''}${c.stopReason?`; stop reason ${h(c.stopReason)}`:''}.</p>`).join(''):''}
-      ${rejections?.length?`<ul>${rejections.map(r=>`<li>${h(r.rule)}: ${h(r.reasons.join(' '))}</li>`).join('')}</ul>`:''}</details>`:''}</section>`;
+      </details>`:''}</section>`;
 }

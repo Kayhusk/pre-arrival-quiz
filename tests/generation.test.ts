@@ -293,7 +293,7 @@ test('manager form and API use the same checked generation path; raw rules stay 
     const result=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(result.status,201);const posted=await result.text();assert.equal(JSON.parse(posted).status,'active');
     const latest=await fetch(base+'/api/buildings/harbor-lofts/quizzes');const listed=await latest.text();assert.equal(JSON.parse(listed).run.status,'active');
     for(const receipt of [posted,listed]) for(const secret of ['correctOptionIds','"checked"','"candidate"','"right":true']) assert(!receipt.includes(secret),secret);
-    const page=await (await fetch(base+'/manager?building=harbor-lofts')).text();assert(page.includes('8 written, 8 checked, 8 selected'));assert(page.includes('The new checked quiz is ready.'));
+    const page=await (await fetch(base+'/manager?building=harbor-lofts')).text();assert(page.includes('The AI wrote 8 questions, 8 passed the check, 8 are in the quiz.'));assert(!page.includes('Your new quiz is ready.'));
     x.clients.ready=()=>false;
     const disabled=await fetch(base+'/api/buildings/harbor-lofts/quizzes',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(disabled.status,503);
   } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await x.store.close();}
@@ -304,7 +304,9 @@ test('a page that changed and then went down: the desk keeps both facts, and com
   const x=await setup({fetcher:async()=>{calls++;if(down) throw new Error('network down');return new Response(page,{headers:{'content-type':'text/markdown'}});}});
   try {
     const arrival=await x.store.createArrival({buildingId:'harbor-lofts',guestName:'Van',arrivalDate:'2026-12-30'}),attempt=await x.store.start(arrival.token);
-    await x.store.submit(arrival.token,attempt.id,0,true);
+    // One answer, so that this isn't the message for somebody who answered nothing.
+    const last=(await x.store.quiz(attempt.quizId)).questions.find(q=>!q.beforeArrival)!;await x.store.save(arrival.token,attempt.id,0,{[last.id]:{optionIds:last.correctOptionIds,unsure:false}});
+    await x.store.submit(arrival.token,attempt.id,1,true);
     page=page.replace('taller than **2.0 m**','taller than **1.8 m**');await x.store.desk('harbor-lofts');down=true;
     const [row]=await x.store.desk('harbor-lofts'),html=deskPage('harbor-lofts',[row],'http://127.0.0.1:8813',x.store.now());
     assert(row.rules.changed&&row.rules.unreadSince&&row.quizPaused);

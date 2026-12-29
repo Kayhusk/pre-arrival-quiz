@@ -49,7 +49,7 @@ export const text = {
   'demo.note': 'Trial version. All guests and bookings are made up.',
   'home.text': 'Guests take this quiz before they arrive. Choose a building and try it as a guest, or see what the front desk and the manager see.',
   'try.text': 'This is a trial, not a real booking. Make up a name and choose an arrival date. A real guest gets this link in a message from {desk}.',
-  'try.problem.date': 'Choose a day from today to {day}.', 'try.problem.name': 'Write a short made-up name.',
+  'try.days': 'From today to {day}.', 'try.problem.date': 'Choose a day from today to {day}.', 'try.problem.name': 'Write a short made-up name.',
   'guest.start.for': '{name}, you arrive {day}.', 'guest.start.for.past': 'This quiz is for {name}.',
   'privacy.start': '{desk} sees your answers, to sort things out with you. The manager only sees totals for each rule. This won’t affect your booking or check-in.',
   'privacy': '{desk} can see your answers and saved score. Wrong picks lower the score. This won’t affect your booking or check-in. The manager sees results grouped by rule.',

@@ -62,7 +62,8 @@ export function registration(buildingId: string, now = new Date(), problem = '')
           <label for="name">Made-up name</label>
           <input class="field" id="name" name="guestName" maxlength="${config.guestNameLimit}" required autocomplete="off">
           <label for="date">Arrival date</label>
-          <input class="field" id="date" type="date" name="arrivalDate" min="${today}" max="${last}" required>
+          <input class="field" id="date" type="date" name="arrivalDate" min="${today}" max="${last}" aria-describedby="days" required>
+          <p class="quiet small" id="days">${h(t('try.days', { day: arrivalDay(last, today) }))}</p>
           <button class="main">Open guest page <span aria-hidden="true">→</span></button>
         </form>
       </div>

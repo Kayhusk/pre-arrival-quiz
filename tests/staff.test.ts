@@ -121,7 +121,7 @@ test('half past midnight in the house: yesterday stays on the page, open guests 
   try {
     const book = async (guestName: string, arrivalDate: string, take: boolean) => {
       const arrival = await store.createArrival({ buildingId: 'harbor-lofts', guestName, arrivalDate });
-      if (take) { const attempt = await store.start(arrival.token); await store.submit(arrival.token, attempt.id, 0, true); }
+      if (take) { const attempt = await store.start(arrival.token), last = (await store.quiz(attempt.quizId)).questions.find(q => !q.beforeArrival)!; await store.save(arrival.token, attempt.id, 0, { [last.id]: { optionIds: last.correctOptionIds, unsure: false } }); await store.submit(arrival.token, attempt.id, 1, true); }
     };
     await book('Late No Quiz', '2026-12-29', false); await book('Late Van', '2026-12-29', true); await book('Due Today', '2026-12-30', true);
     const render = async () => deskPage('harbor-lofts', await store.desk('harbor-lofts'), 'http://127.0.0.1:8813', now);
@@ -144,7 +144,7 @@ test('equal numbers on the manager page: the wrong belief comes before the gap',
     const report = await store.manager('harbor-lofts');
     assert.deepEqual(report.rules.slice(0, 2).map(r => [r.didntKnow, r.wrong]), [[1, 1], [1, 0]]);
     const page = managerPage('harbor-lofts', report);
-    assert(page.includes('1 guest so far. Wait for 10 before you change anything.'));
+    assert(page.includes('1 guest so far, too few to go by. Wait for 10 before you rewrite a rule.'));
     assert(page.includes('Counted: every arrival on'));
   } finally { await store.close(); }
 });

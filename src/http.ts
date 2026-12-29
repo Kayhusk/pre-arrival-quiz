@@ -210,12 +210,12 @@ export function handler(store: Store, origin: string) {
       if (method === 'GET' && path === '/manager') {
         const id = url.searchParams.get('building') ?? config.buildings[0].id;
         const report=await store.manager(id),current=await store.currentQuiz(id).catch(()=>null),page=staff.managerPage(id,report,store.now(),current);
-        const panel=store.generation?generationPanel(id,store.generation.ready(),current,await store.generation.jobs.latest(id),store.generation.unavailableReason(),report):'';
-        html(res,page.replace('</main>',panel+'</main>'));return;
+        const panel=store.generation?generationPanel(id,store.generation.ready(),current,await store.generation.jobs.latest(id),store.generation.unavailableReason(),report,url.searchParams.get('made')==='1'):'';
+        html(res,page.replace('<footer class="foot">',()=>panel+'<footer class="foot">'));return;
       }
       if(method==='POST'&&path==='/manager/quizzes'&&store.generation) {
         const data=await formBody(req),id=getBuilding(data.get('buildingId')??'').id;
-        await store.generation.make(id);redirect(res,`/manager?building=${id}#quiz-making`);return;
+        const result=await store.generation.make(id);redirect(res,`/manager?building=${id}${result.status==='active'?'&made=1':''}#quiz-making`);return;
       }
       if (method === 'POST' && path === '/desk/actions') {
         const data = await formBody(req); const buildingId = data.get('buildingId') ?? ''; getBuilding(buildingId);
