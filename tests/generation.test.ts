@@ -46,7 +46,7 @@ function fake(c=candidates()) {
 }
 async function setup(options:{fetcher?:typeof fetch;clients?:AiClients;now?:()=>Date}={}) {
   const store=new Store('memory://',undefined,options.now??clock);await store.init();
-  const source=new RuleSource(store.db,'http://127.0.0.1:8813',{now:options.now??clock,fetcher:options.fetcher??(async(input)=>new Response(readRules(String(input).split('/').at(-1)!),{headers:{'content-type':'text/markdown'}})) as typeof fetch});
+  const source=new RuleSource(store.db,'http://127.0.0.1:8813',{now:options.now??clock,fetcher:options.fetcher??(async(input)=>new Response(readRules(config.buildings.find(b=>new URL(b.rulesUrl,'http://127.0.0.1:8813').href===String(input))!.id),{headers:{'content-type':'text/markdown'}})) as typeof fetch});
   const stubs=fake();
   const jobs=new GenerationStore(store.db,options.now??clock);
   const generation=new QuizGeneration(jobs,source,options.clients??stubs.clients,options.now??clock);
