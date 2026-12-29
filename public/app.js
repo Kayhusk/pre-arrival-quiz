@@ -3,6 +3,18 @@ window.addEventListener('pageshow', event => {
   if (event.persisted) window.location.reload();
 });
 
+// Ticks that weren't sent yet survive the browser's Back: this tab keeps them until the question is sent.
+const asked = document.querySelector('form[action$="/answer"]');
+if (asked) {
+  const key = asked.action + ' ' + asked.elements.questionId.value, boxes = [...asked.querySelectorAll('input[type="checkbox"]')];
+  try {
+    const kept = sessionStorage.getItem(key);
+    if (kept !== null) boxes.forEach(box => { box.checked = kept.split(' ').includes(box.value); });
+    asked.addEventListener('change', () => sessionStorage.setItem(key, boxes.filter(box => box.checked).map(box => box.value).join(' ')));
+    asked.addEventListener('submit', () => sessionStorage.removeItem(key));
+  } catch { /* No storage: only ticks that were sent are kept. */ }
+}
+
 // Unsure suspends the score for these picks; it keeps them for changing your mind.
 const unsure = document.querySelector('input[name="notSure"]');
 const options = [...document.querySelectorAll('input[name="optionIds"]')];

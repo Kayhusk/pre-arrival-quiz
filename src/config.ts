@@ -5,18 +5,18 @@ export type Settings = {
   hostedAccess: 'code'|'open'; hostedDailyQuizLimit: number;
   minQuestions: number; maxQuestions: number; maxCorrectOptions: number;
   bodyLimitBytes: number; guestNameLimit: number; smallSampleSize: number; arrivalWindowDays: number;
-  recordedRevision: number; flagShare: number; soonDays: number; pastDays: number; messageLineLength: number; subjects: Record<string,string[]>; buildings: Building[];
+  recordedRevision: number; flagShare: number; soonDays: number; pastDays: number; /** More headings than this are folded on the result page. */ partsShown: number; messageLineLength: number; subjects: Record<string,string[]>; buildings: Building[];
   postgres: { maxConnections: number; connectionTimeoutMs: number; idleTimeoutMs: number };
   demoTimeoutMs: number;
   testCalendar: {days:number[];months:number[]};
   /** Page views share one reading of the rules address for this long. Making a quiz always reads it again. */
   rulesMemorySeconds: number;
-  selection: { requiredTopics: string[]; costlyConsequences: string[] };
+  selection: { requiredTopics: string[]; costlyConsequences: string[]; protectedConsequences: string[] };
   generation: GenerationSettings;
 };
 export type GenerationSettings = {
-  totalTimeoutMs: number; leaseGraceMs: number; sourceTimeoutMs: number; writerTimeoutMs: number; judgeTimeoutMs: number;
-  sourceLimitBytes: number; dailyLimit: number; candidateCount: number; refillExtra: number; /** At most this many often missed rules are asked about again in one quiz. */ learnRules: number; maxTokens: number; writerAttempts: number; judgeAttempts: number; refillConsequences: string[];
+  totalTimeoutMs: number; leaseGraceMs: number; sourceTimeoutMs: number; writerTimeoutMs: number; judgeTimeoutMs: number; refillTimeoutMs:number; activationReserveMs:number;
+  sourceLimitBytes: number; dailyLimit: number; candidateCount: number; refillExtra: number; /** At most this many often missed rules are asked about again in one quiz. */ learnRules: number; maxTokens: number; writerAttempts: number; judgeAttempts: number;
   writerModel: string; writerEffort: 'medium'; judgeModel: string; gatewayUrl: string;
   relationThreshold: number; beforeArrivalThreshold: number; judgeConcurrency: number;
   writerInputUsdPerMillion: number; writerOutputUsdPerMillion: number; priceSource: string;
@@ -31,20 +31,20 @@ export function checkedSettings(input: unknown): Settings {
   }
   if(!['code','open'].includes(value.hostedAccess)) throw new Error('Hosted access must be code or open, explicitly in config.json.');
   if(!Number.isSafeInteger(value.hostedDailyQuizLimit)||value.hostedDailyQuizLimit<=0) throw new Error('A positive hosted daily quiz limit is required.');
-  for (const key of ['port','maxPoints','weightRatio','minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','flagShare','soonDays','pastDays','messageLineLength'] as const) if (!Number.isFinite(value[key]) || value[key] <= 0) throw new Error(`Invalid settings: ${key}`);
+  for (const key of ['port','maxPoints','weightRatio','minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','flagShare','soonDays','pastDays','partsShown','messageLineLength'] as const) if (!Number.isFinite(value[key]) || value[key] <= 0) throw new Error(`Invalid settings: ${key}`);
   if (value.minQuestions > value.maxQuestions || value.maxCorrectOptions >= 4 || value.port < 1024 || value.port > 65535 || !Number.isInteger(value.port) || value.flagShare > 1) throw new Error('Invalid settings bounds.');
-  for (const key of ['minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','soonDays','pastDays','messageLineLength'] as const) if (!Number.isSafeInteger(value[key])) throw new Error(`Invalid integer setting: ${key}`);
+  for (const key of ['minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','soonDays','pastDays','partsShown','messageLineLength'] as const) if (!Number.isSafeInteger(value[key])) throw new Error(`Invalid integer setting: ${key}`);
   if(!Number.isSafeInteger(value.demoTimeoutMs)||value.demoTimeoutMs<=0) throw new Error('Invalid demo timeout.');
   if(!value.testCalendar||Object.values(value.testCalendar).some(values=>!Array.isArray(values)||!values.length||values.some((n:unknown)=>typeof n!=='number'||!Number.isSafeInteger(n)||n<=0))) throw new Error('Invalid calendar checks.');
   if(!Number.isSafeInteger(value.rulesMemorySeconds)||value.rulesMemorySeconds<=0) throw new Error('Invalid setting: rulesMemorySeconds');
-  if (!value.selection || ['requiredTopics','costlyConsequences'].some(key=>!Array.isArray(value.selection[key as keyof typeof value.selection]) || value.selection[key as keyof typeof value.selection].some(v=>typeof v!=='string'||!v))) throw new Error('Invalid candidate selection settings.');
+  if (!value.selection || ['requiredTopics','costlyConsequences','protectedConsequences'].some(key=>!Array.isArray(value.selection[key as keyof typeof value.selection]) || value.selection[key as keyof typeof value.selection].some(v=>typeof v!=='string'||!v))) throw new Error('Invalid candidate selection settings.');
   if (typeof value.host !== 'string' || typeof value.dataDir !== 'string' || !value.dataDir || !value.subjects || typeof value.subjects !== 'object') throw new Error('Invalid runtime settings.');
   if (!Array.isArray(value.buildings) || !value.buildings.length || new Set(value.buildings.map(b => b.id)).size !== value.buildings.length) throw new Error('Buildings must have unique IDs.');
   if (!value.postgres || Object.values(value.postgres).some(n=>!Number.isInteger(n)||n<=0)) throw new Error('Invalid PostgreSQL settings.');
   const g=value.generation;
   if(!g) throw new Error('Generation settings are required.');
-  for(const key of ['totalTimeoutMs','leaseGraceMs','sourceTimeoutMs','writerTimeoutMs','judgeTimeoutMs','sourceLimitBytes','dailyLimit','candidateCount','refillExtra','learnRules','maxTokens','judgeConcurrency','writerAttempts','judgeAttempts'] as const) if(!Number.isSafeInteger(g[key])||g[key]<=0) throw new Error(`Invalid generation setting: ${key}`);
-  if(!Array.isArray(g.refillConsequences)||g.refillConsequences.some(c=>!['losing-stay','lockout','towing','money','none'].includes(c))) throw new Error('Invalid recovery consequences.');
+  for(const key of ['totalTimeoutMs','leaseGraceMs','sourceTimeoutMs','writerTimeoutMs','judgeTimeoutMs','refillTimeoutMs','activationReserveMs','sourceLimitBytes','dailyLimit','candidateCount','refillExtra','learnRules','maxTokens','judgeConcurrency','writerAttempts','judgeAttempts'] as const) if(!Number.isSafeInteger(g[key])||g[key]<=0) throw new Error(`Invalid generation setting: ${key}`);
+  if(g.activationReserveMs>=g.totalTimeoutMs||g.refillTimeoutMs>g.totalTimeoutMs) throw new Error('Invalid refill deadline.');
   for(const key of ['relationThreshold','beforeArrivalThreshold'] as const) if(!Number.isFinite(g[key])||g[key]<=0||g[key]>1) throw new Error(`Invalid generation threshold: ${key}`);
   for(const key of ['writerInputUsdPerMillion','writerOutputUsdPerMillion'] as const) if(!Number.isFinite(g[key])||g[key]<0) throw new Error('Invalid generation price.');
   if(!g.writerModel||!g.judgeModel||g.writerEffort!=='medium'||g.writerTimeoutMs>g.totalTimeoutMs||g.judgeTimeoutMs>g.totalTimeoutMs||g.candidateCount<value.minQuestions||!g.priceSource||new URL(g.gatewayUrl).protocol!=='https:') throw new Error('Invalid generation bounds.');

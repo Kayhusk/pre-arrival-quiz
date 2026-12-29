@@ -2,8 +2,8 @@ import { subjectImage } from './subjects.ts';
 import { config, getBuilding, type Building } from './config.ts';
 import { normalizeQuote } from './quizzes.ts';
 import { t } from './text.ts';
-import { ruleEvidence, needsCorrection, onPage } from './evidence.ts';
-import MarkdownIt from 'markdown-it';
+import { ruleEvidence, needsCorrection, onPage, inReadingOrder } from './evidence.ts';
+import { renderRules, partsNotTold } from './rules-page.ts';
 import { isOpen } from './model.ts';
 import type { Arrival, Attempt, Question, Quiz } from './model.ts';
 import { addDays, arrivalDay, dayInZone, readAt, shortDay } from './dates.ts';
@@ -70,9 +70,8 @@ export function registration(buildingId: string, now = new Date(), problem = '')
     <nav aria-label="Staff at ${h(b.name)}">${staffLinks(b)}</nav>`, 'booking');
 }
 
-const markdown = new MarkdownIt({html:false,linkify:false}).disable('image');
 export function rulesPage(buildingId: string, source: string, back: string, cachedAt: string|null=null) {
-  return layout(getBuilding(buildingId).name,`<p><a class="rules-link" href="${h(back)}">Back to your page</a></p>${cachedAt?`<p class="notice">${h(t('rules.unread', { date: readAt(cachedAt, getBuilding(buildingId).timeZone) }))}</p>`:''}<article class="house-rules">${markdown.render(source)}</article><p><a class="rules-link" href="${h(back)}">Back to your page</a></p>`);
+  return layout(getBuilding(buildingId).name,`<p><a class="rules-link" href="${h(back)}">Back to your page</a></p>${cachedAt?`<p class="notice">${h(t('rules.unread', { date: readAt(cachedAt, getBuilding(buildingId).timeZone) }))}</p>`:''}<article class="house-rules">${renderRules(source)}</article><p><a class="rules-link" href="${h(back)}">Back to your page</a></p>`);
 }
 function sentenceStart(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -175,9 +174,7 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
   const results = new Map(attempt.result!.questions.map(r => [r.questionId, r]));
   const missed = quiz.questions.filter(q => needsCorrection(results.get(q.id)!));
   const known = quiz.questions.filter(q => !missed.includes(q));
-  const weight = (q: Question) => quiz.weights[quiz.questions.indexOf(q)];
-  const costliest = (a: Question, c: Question) => weight(c) - weight(a);
-  const before = [...missed.toSorted(costliest), ...known.toSorted(costliest)].filter(q => q.beforeArrival);
+  const before = [missed, known].flatMap(list => inReadingOrder(quiz, list.filter(q => q.beforeArrival)));
   const later = missed.filter(q => !q.beforeArrival);
   const learned = known.filter(q => !q.beforeArrival);
   const section = (q: Question) => {
@@ -188,8 +185,9 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
     const status = isKnown ? 'guest.done.correct' : result.unsure ? 'guest.done.unsure'
       : result.leftOpen ? 'guest.done.skipped' : result.score > 0 ? (result.wrongOptionIds.length ? 'guest.done.mixed' : 'guest.done.incomplete') : 'guest.done.review';
     const evidence = ruleEvidence(q,result), gone = evidence.some(e => !stands(e));
+    const partly = status === 'guest.done.incomplete', more = q.options.filter(o => result.missedOptionIds.includes(o.id)).map(o => o.text).join(', ');
     return `<article class="answer">
-      <p class="status ${isKnown ? 'known' : 'review'}">${h(t(status))}</p>
+      <p class="status ${isKnown ? 'known' : partly ? 'partly' : 'review'}">${h(t(status, { option: more }))}</p>
       <h3>${h(q.beforeArrival ? q.condition : q.prompt)}</h3>
       ${evidence.filter(stands).map(quote).join('')}
       ${gone ? `<p>${h(t(evidence.some(stands) ? 'guest.rule.part' : 'guest.rule.gone'))} <a href="${rules}">${h(t('guest.done.current'))}</a></p>` : ''}
@@ -205,15 +203,25 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
   const by = arrival.arrivalDate > today ? t('guest.done.by', { day: shortDay(arrival.arrivalDate, today) }) : t('guest.done.by.today');
   const everyone = before.filter(q => q.everyone), perhaps = before.filter(q => !q.everyone);
   const next = `<p class="contact">${h([t('guest.done.next', {desk:b.desk, by}), b.deskContact ? '' : t('guest.done.reply')].filter(Boolean).join(' '))}</p>${b.deskContact ? `<a class="button" href="${h(b.deskContact)}">${h(t('guest.done.call', {desk:b.desk}))}</a>` : ''}`, none = `<p>${h(t('guest.done.none', {desk:sentenceStart(b.desk)}))}</p>`;
+  // The page never promises more than it told: every heading with a rule that doesn't stand above is named.
+  const parts = partsNotTold(current.rulesText, quiz.questions.flatMap(q => [...(q.contextQuotes ?? []), ...q.quotes]));
+  const links = (label: 'guest.done.unasked.all' | 'guest.done.unasked.some', list: typeof parts) => {
+    const items = `<ul class="parts">${list.map(p => `<li><a href="${rules}#${p.id}">${h(p.title)}</a></li>`).join('')}</ul>`;
+    return !list.length ? '' : list.length > config.partsShown ? `<details><summary>${h(t(label))} ${h(t('guest.done.unasked.many', { x: list.length }))}</summary>${items}</details>` : `<p>${h(t(label))}</p>${items}`;
+  };
+  const unasked = `<section class="section"><h2>${h(t('guest.done.unasked'))}</h2><p>${h(t('guest.done.unasked.text', { n: quiz.questions.length, desk: b.desk }))}</p>
+      ${links('guest.done.unasked.all', parts.filter(p => !p.some))}${links('guest.done.unasked.some', parts.filter(p => p.some))}
+      <a class="rules-link" href="${rules}">${h(t('guest.done.rules'))}</a></section>`;
   const news = changed ? `<p class="notice">${h(t(quiz.questions.some(q => ruleEvidence(q, results.get(q.id)!).some(e => !stands(e))) ? 'guest.changed.some' : 'guest.changed'))}</p>` : '';
   return layout('Your answers', `${header}${news}
     ${!missed.length ? `<p>${h(t('guest.done.allright'))}</p>` : ''}
     ${before.length ? `<section class="section before"><h2>${h(t('guest.done.before'))}</h2>
       ${everyone.length ? `<p class="contact">${h(t('guest.done.everyone'))}</p>${everyone.map(section).join('')}` : ''}
       ${perhaps.length ? `${next}${perhaps.map(section).join('')}${none}` : ''}</section>` : ''}
+    ${unasked}
     ${later.length ? `<section class="section"><h2>${h(t('guest.done.know'))}</h2>${later.map(section).join('')}</section>` : ''}
-    ${learned.length ? `<details><summary>${h(t('guest.done.right',{r:learned.length}))}</summary>${learned.map(section).join('')}</details>` : ''}
-    <a class="rules-link" href="${rules}">${h(t('guest.done.rules'))}</a>${reopen}`);
+    ${learned.length ? `<details><summary>${h(t(learned.length < known.length ? 'guest.done.right.other' : 'guest.done.right',{r:learned.length}))}</summary>${learned.map(section).join('')}</details>` : ''}
+    ${reopen}`);
 }
 
 export function errorPage(message: string, back = '/') {

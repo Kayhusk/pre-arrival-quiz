@@ -43,7 +43,7 @@ Open http://127.0.0.1:8813, pick a building, make up a name. For nine made-up gu
 
 **Choosing the questions**
 
-- Five to eight, with parking, noise, check-in and deposits whenever the page has checked questions about them, then what costs a guest most.
+- Five to eight: required topics first, then rules whose mistake costs the stay, a lockout or towing, then up to three learned rules, then everything else by cost.
 - Whether something has to be settled before arrival belongs to the rule. The app never guesses it about a guest.
 - If the rules page changes, new guests wait for a new quiz. The front desk keeps its list and sees which rules are no longer on the page.
 - The manager compares answers to an earlier question with answers to the new one. Once ten guests have answered the new question, those newer answers decide whether to ask again. These are different guests and questions; the comparison does not prove what caused a change.

@@ -225,7 +225,7 @@ test('every page reads the same clock, and a wrong booking goes back to the form
     const desk = await page('/desk?building=pine-court'); assert(desk.includes('<h2>Tomorrow') && desk.includes('before you arrive tomorrow, Tue, Mar 2'));
     assert((await page('/manager?building=pine-court')).includes('every arrival on Tue, Mar 2.'));
     await instance.store.submit(token,attempt.id,0,true);
-    assert((await page(`${link}/attempts/${attempt.id}`)).includes('Tell the concierge before you arrive on Tue, Mar 2.'));
+    assert((await page(`${link}/attempts/${attempt.id}`)).includes('tell the concierge what you plan to do, before you arrive on Tue, Mar 2.'));
     assert.equal((await fetch(instance.base+'/arrivals',form(new URLSearchParams({buildingId:'nowhere',guestName:'Ana',arrivalDate:'2027-03-02'})))).status,404);
   } finally { await instance.close(); }
 });

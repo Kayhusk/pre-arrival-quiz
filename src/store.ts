@@ -6,7 +6,7 @@ import { AppError, config, getBuilding } from './config.ts';
 import { recordedProvider, validateQuiz } from './quizzes.ts';
 import type { QuizProvider } from './quizzes.ts';
 import { normalizeAnswer, scoreQuiz } from './scoring.ts';
-import { ruleEvidence, needsCorrection, onPage } from './evidence.ts';
+import { ruleEvidence, needsCorrection, onPage, inReadingOrder } from './evidence.ts';
 import { arrivalDay, dayInZone, addDays } from './dates.ts';
 import { readRules, sourceHash } from './rules.ts';
 import type { ActionState, Answers, Arrival, Attempt, DeskRow, Issue, Quiz } from './model.ts';
@@ -176,7 +176,8 @@ export class Store {
         const question = quiz!.questions.find(q => q.id === result.questionId)!;
         return { question, result, gone: ruleEvidence(question, result).filter(q => !stands(q)), knew: !needsCorrection(result) };
       }).filter(i => !i.knew || i.gone.length);
-      issues.sort((a,b) => quiz!.weights[quiz!.questions.indexOf(b.question)] - quiz!.weights[quiz!.questions.indexOf(a.question)]);
+      const order = quiz ? inReadingOrder(quiz, issues.map(i => i.question)) : [];
+      issues.sort((a,b) => order.indexOf(a.question) - order.indexOf(b.question));
       const settleIssues = issues.filter(i=>i.question.beforeArrival), informationIssues = issues.filter(i=>!i.question.beforeArrival);
       const state = !attempt?.submittedAt ? 'none' : issues.some(i => i.question.beforeArrival) ? 'settle' : issues.length ? 'mention' : 'ok';
       const date = today ?? dayInZone(building.timeZone, this.now());
@@ -189,7 +190,7 @@ export class Store {
         const relevant = (state === 'settle' ? settleIssues : issues).filter(i => !i.knew).map(i => ({ question: i.question, quotes: ruleEvidence(i.question, i.result).filter(stands) })).filter(i => i.quotes.length);
         const opening = state !== 'settle' ? 'Good to know for your stay' : past ? 'About your stay' : `Before you arrive ${arriving}`;
         const closing = state !== 'settle' ? '' : relevant.every(i => i.question.everyone) ? 'Questions? Just reply here.' : past ? 'Please reply here and we will sort it out.' : 'Please reply here and we will sort it out before you come.';
-        if (relevant.length) message = `${hello} ${opening}:\n\n${relevant.map(i => `${i.question.condition}:\n${i.quotes.map(q => `"${q}"`).join('\n')}`).join('\n\n')}\n\n${closing}`.trim();
+        if (relevant.length) message = `${hello} ${opening}:\n\n${relevant.map(i => `${i.question.condition}:\n${i.quotes.map(q => `"${q}"`).join('\n')}`).join('\n\n')}\n\nWe didn't ask about everything. All the house rules: /rules/${buildingId}\n\n${closing}`.trim();
       }
       const rules = { changed: !!attempt && quiz!.rulesHash !== currentRules.hash, unreadSince: currentRules.cached ? currentRules.failedSince ?? null : null, readAt: currentRules.recordedAt };
       result.push({ arrival, attempt, quiz, state, issues, settleIssues, informationIssues, actions: { ...actions, initials: actions.settledBy || actions.sentBy }, reopened: reopened && issues.length > 0 && !actions.settledAt, message, rules, quizPaused });

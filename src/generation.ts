@@ -15,6 +15,7 @@ import {assignRuleIds,sameRule} from './rule-identity.ts';
 import {askAgain,missedRules,type Learned} from './learning.ts';
 import type {Store} from './store.ts';
 import {providerCall,type CallRecord} from './provider-call.ts';
+import {partsNotTold} from './rules-page.ts';
 
 const flat=(s:string)=>normalizeQuote(s).replaceAll('*','').toLowerCase();
 export const numbers=(s:string)=>[...flat(s).matchAll(/\$?\d+(?::\d\d)?(?:\.\d+)?/g)].map(m=>m[0].replace('$','').replace(/:00$/,''));
@@ -53,7 +54,7 @@ export class QuizGeneration {
   unavailableReason() {return this.clients.unavailableReason?.()??'Live generation needs both AI services. The checked recorded quizzes remain available.';}
   async make(buildingId:string) {
     if(!this.ready()) throw new AppError(503,'recorded_mode',this.unavailableReason());
-    const id=await this.jobs.reserve(buildingId),started=this.now().getTime();
+    const id=await this.jobs.reserve(buildingId),started=this.now().getTime(),ticking=performance.now();
     const {getBuilding}=await import('./config.ts');
     const report:GenerationReport={sourceUrl:new URL(getBuilding(buildingId).rulesUrl,this.source.origin).href,settings:{...quizSettings(),generation:structuredClone(config.generation),hostedDailyQuizLimit:config.hostedDailyQuizLimit},written:0,accepted:0,selected:0,rejections:[],calls:[],durationMs:0,cost:{knownUsd:0,complete:true,kind:'contains-estimates'}};
     const update=()=>{report.durationMs=this.now().getTime()-started;report.cost.knownUsd=report.calls.reduce((s,c)=>s+(c.usage.costUsd??0),0);report.cost.complete=report.calls.every(c=>c.usage.costUsd!==null);};
@@ -75,15 +76,22 @@ export class QuizGeneration {
         const named=()=>assignRuleIds(checked.map(c=>c.question),rules.text,history);
         const notAsked=()=>{const ids=new Set(again.length?named().map(q=>q.ruleId):[]);return again.filter(a=>!ids.has(a.rule));};
         const missing=()=>required.filter(topic=>!checked.some(c=>c.question.topics?.includes(topic)));
-        const recovery=()=>report.rejections.flatMap(r=>{
+        const recovery=()=>{
+          const untouched=new Set(partsNotTold(rules.text,checked.flatMap(c=>c.candidate.sentences)).filter(part=>!part.some).map(part=>flat(part.title)));
+          const cost=(candidate:Candidate)=>Math.max(0,...candidate.consequences.map(kind=>config.generation.consequenceCosts[kind]??0));
+          return report.rejections.flatMap(r=>{
           const parsed=candidateSchema.safeParse(r.candidate);if(!parsed.success) return [];
           const candidate=parsed.data;
-          if(!candidate.consequences.some(c=>config.generation.refillConsequences.includes(c))||checked.some(c=>sameRule(c.question,toQuestion(candidate,false),rules.text))) return [];
+          if(!r.reasons.some(reason=>/^Option \d+:/.test(reason))||checked.some(c=>sameRule(c.question,toQuestion(candidate,false),rules.text))) return [];
+          const neighbors=checked.filter(c=>flat(c.candidate.section)===flat(candidate.section));
+          if(!untouched.has(flat(candidate.section))&&cost(candidate)<=Math.max(0,...neighbors.map(c=>cost(c.candidate)))) return [];
           return [{rule:candidate.rule,reasons:r.reasons.map(reason=>{
             const option=reason.match(/^Option (\d+):/);return option?`${reason} Unclear option: ${candidate.options[Number(option[1])-1]?.text??''}`:reason;
           })}];
-        }).filter((r,i,all)=>all.findIndex(other=>other.rule===r.rule)===i);
+          }).filter((r,i,all)=>all.findIndex(other=>other.rule===r.rule)===i);
+        };
         for(let round=0;round<2;round++) {
+          const runRound=async(signal:AbortSignal)=>{
           const recover=recovery();
           const count=round===0?config.generation.candidateCount:Math.max(config.minQuestions-checked.length,missing().length,recover.length,notAsked().length,1)+config.generation.refillExtra;
           const writer=await providerCall('writer',report.calls,signal,s=>this.clients.write(rules.text,count,checked.map(c=>c.candidate.rule),missing(),s,recover,notAsked()),value=>{
@@ -132,10 +140,21 @@ export class QuizGeneration {
             }
             signal.throwIfAborted();report.accepted=checked.length;update(); await this.jobs.checkpoint(id,report);
           }
+          };
+          if(round>0&&checked.length>=config.minQuestions) {
+            const available=config.generation.totalTimeoutMs-(performance.now()-ticking)-config.generation.activationReserveMs;
+            if(available<=0) {report.warnings=[...(report.warnings??[]),'Skipped the extra round to keep enough time to activate the checked quiz.'];break;}
+            try {await bounded(runRound,Math.min(config.generation.refillTimeoutMs,available),signal);}
+            catch(error) {
+              if(signal.aborted) throw error;
+              report.warnings=[...(report.warnings??[]),`The extra round did not finish. Kept ${checked.length} checked questions.`];
+              break;
+            }
+          } else await runRound(signal);
           if(checked.length>=config.minQuestions&&!missing().length&&!recovery().length&&!notAsked().length) break;
         }
         if(checked.length<config.minQuestions) throw new AppError(502,'not_enough_checked','Too few rules for a quiz: fewer than five distinct rules passed checking. Read the house rules instead.');
-        report.warnings=missing().map(topic=>`No checked question about ${topic}. Read that part of the rules with the guest.`);
+        report.warnings=[...(report.warnings??[]),...missing().map(topic=>`No checked question about ${topic}. Read that part of the rules with the guest.`)];
         const questions=chooseCandidates(named(),config.maxQuestions,true,again.map(a=>a.rule));
         // The same question once more would only repeat the old number.
         for(const [i,a] of again.entries()) learned[i].asked=questions.some(q=>q.ruleId===a.rule&&!a.earlier_questions.some(p=>flat(p)===flat(q.prompt)));

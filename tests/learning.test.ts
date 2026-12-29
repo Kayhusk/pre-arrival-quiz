@@ -38,9 +38,9 @@ async function setup() {
   store.rulesReader=id=>source.recent(id);
   store.generation=new QuizGeneration(new GenerationStore(store.db,now),source,clients,now,id=>store.manager(id));
   /** `wrong` of `all` guests pick the same wrong option about parking. */
-  const guests=async(wrong:number,all:number,pick=0)=>{for(let i=0;i<all;i++) {
+  const guests=async(wrong:number,all:number,pick=0,rule=parking.ruleId)=>{for(let i=0;i<all;i++) {
     const a=await store.createArrival({buildingId:house,guestName:`Zebulon ${i}`,arrivalDate:'2026-12-30'}),s=await store.start(a.token),quiz=await store.quiz(s.quizId);
-    const answers=Object.fromEntries(quiz.questions.map(q=>[q.id,{unsure:false,optionIds:q.ruleId===parking.ruleId&&i<wrong?[q.options.filter(o=>!q.correctOptionIds.includes(o.id)).sort((m,n)=>m.text.localeCompare(n.text))[pick].id]:q.correctOptionIds}]));
+    const answers=Object.fromEntries(quiz.questions.map(q=>[q.id,{unsure:false,optionIds:q.ruleId===rule&&i<wrong?[q.options.filter(o=>!q.correctOptionIds.includes(o.id)).sort((m,n)=>m.text.localeCompare(n.text))[pick].id]:q.correctOptionIds}]));
     const saved=await store.save(a.token,s.id,0,answers);await store.submit(a.token,s.id,saved.revision);
   }};
   const make=async()=>{time+=60_000;const result=await store.generation!.make(house);time+=60_000;return result;};
@@ -98,6 +98,28 @@ test('below the limits nothing is learned and the writer gets the same request a
   } finally {await x.store.close();}
 });
 
+test('a failed optional learning round keeps the seven questions already checked',async()=>{
+  const x=await setup(),gym=recorded.questions.find(q=>q.id==='gym')!;
+  try {
+    await x.guests(12,12,0,gym.ruleId);x.refuse=gym.prompt;
+    x.write=()=>{if(x.asked.length>1) throw new Error('Writer disconnected');return written();};
+    const result=await x.make();assert.equal(result.status,'active');assert.equal(result.report.accepted,7);
+    assert(result.report.warnings?.some(w=>w.includes('extra round')));
+  } finally {await x.store.close();}
+});
+
+test('an optional learning round has a shorter deadline and leaves time to activate checked questions',async()=>{
+  const x=await setup(),gym=recorded.questions.find(q=>q.id==='gym')!;
+  const prior={totalTimeoutMs:config.generation.totalTimeoutMs,refillTimeoutMs:config.generation.refillTimeoutMs,activationReserveMs:config.generation.activationReserveMs};
+  try {
+    await x.guests(12,12,0,gym.ruleId);x.refuse=gym.prompt;
+    config.generation.totalTimeoutMs=2000;config.generation.refillTimeoutMs=20;config.generation.activationReserveMs=100;
+    const write=x.store.generation!.clients.write;
+    x.store.generation!.clients.write=async(...args)=>x.asked.length?new Promise(()=>{}):write(...args);
+    const result=await x.make();assert.equal(result.status,'active');assert.equal(result.report.accepted,7);assert(result.report.warnings?.some(w=>w.includes('extra round')));
+  } finally {Object.assign(config.generation,prior);await x.store.close();}
+});
+
 test('a rule that cannot be asked again gets one more try, and then the manager reads so; nothing unchecked gets in',async()=>{
   const x=await setup();
   try {
@@ -133,4 +155,12 @@ test('at most three rules, the most missed first, and never in place of a requir
 test('21 of 30 triggers both learning and the notice threshold, while 20 of 30 does not',()=>{
   const row=(didntKnow:number)=>({ruleId:'parking',quotes:['Book a spot.'],section:'Parking',shown:30,didntKnow,mostCommonWrongPick:null,again:null});
   assert.equal(config.flagShare,0.7);assert.equal(missedRules([row(21)]).length,1);assert.equal(missedRules([row(20)]).length,0);
+});
+
+test('eight places protect the stay, lock and car before a learned rule without cost',()=>{
+  const template=recorded.questions[0];
+  const costly=Array.from({length:8},(_,i)=>({...template,id:'severe-'+i,ruleId:'severe-'+i,topics:i<4?[config.selection.requiredTopics[i]]:['other'],consequences:['losing-stay','lockout','towing'][i%3]?[['losing-stay','lockout','towing'][i%3]]:[]}));
+  const learned={...template,id:'learned',ruleId:'learned',topics:['other'],consequences:['none']};
+  const chosen=chooseCandidates([learned,...costly],8,true,['learned']);assert.equal(chosen.length,8);assert(chosen.every(q=>q.ruleId!=='learned'));
+  for(const topic of config.selection.requiredTopics) assert(chosen.some(q=>q.topics?.includes(topic)));
 });

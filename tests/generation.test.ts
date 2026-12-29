@@ -175,6 +175,17 @@ test('a rejected lockout question forces a refill even with enough questions and
   finally {await x.store.close();}
 });
 
+test('refill restores an uncovered heading or a costlier rule in a covered heading, without a special recovery list',async()=>{
+  for(const rule of ['gym-hours','door-code']) {
+    const c=candidates();c.forEach(q=>q.topics=['parking','noise','check-in','deposits']);const target=c.find(q=>q.rule===rule)!;
+    const stubs=fake(c),relation=stubs.clients.relation;let unclear=true;
+    stubs.clients.relation=async(...args)=>{if(args[1]===target.question&&unclear){unclear=false;return answer('says_nothing');}return relation(...args);};
+    const x=await setup({clients:stubs.clients});
+    try {const result=await x.generation.make('harbor-lofts');assert.equal(result.status,'active',`${rule}: ${result.report.error??''}`);assert.equal(stubs.calls.writes.length,2,rule);assert.equal(result.report.accepted,8);}
+    finally {await x.store.close();}
+  }
+});
+
 test('missing required topics warn staff after a refill and duplicate supporting sentences never inflate rule count',async()=>{
   const c=candidates();c.forEach(q=>q.topics=['other']);const stubs=fake(c);
   const x=await setup({clients:stubs.clients});
