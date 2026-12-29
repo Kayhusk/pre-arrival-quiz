@@ -2,6 +2,7 @@ import { subjectImage } from './subjects.ts';
 import { config, getBuilding } from './config.ts';
 import { normalizeQuote } from './quizzes.ts';
 import { t } from './text.ts';
+import { ruleEvidence, needsCorrection } from './evidence.ts';
 import type { Arrival, Attempt, Question, Quiz } from './model.ts';
 
 export const h = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
@@ -95,10 +96,6 @@ export function openQuestions(arrival: Arrival, attempt: Attempt, quiz: Quiz) {
     <p class="quiet small">${h(t('guest.q.sendnote'))}</p>`);
 }
 
-function evidenceFor(question: Question, ids: string[]): string[] {
-  return [...new Set([...(question.contextQuotes ?? []), ...question.options.filter(o => ids.includes(o.id)).map(o => normalizeQuote(o.quote))])];
-}
-
 export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, current: Quiz) {
   const b = getBuilding(arrival.buildingId);
   const rules = `/rules/${h(b.id)}`;
@@ -114,7 +111,7 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
   }
 
   const results = new Map(attempt.result!.questions.map(r => [r.questionId, r]));
-  const missed = quiz.questions.filter(q => results.get(q.id)!.score < config.maxPoints);
+  const missed = quiz.questions.filter(q => needsCorrection(results.get(q.id)!));
   const known = quiz.questions.filter(q => !missed.includes(q));
   const before = [...missed, ...known].filter(q => q.beforeArrival);
   const later = missed.filter(q => !q.beforeArrival);
@@ -125,8 +122,8 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
     const wrong = q.options.filter(o => result.wrongOptionIds.includes(o.id));
     const isKnown = known.includes(q);
     const status = isKnown ? 'guest.done.correct' : result.unsure ? 'guest.done.unsure'
-      : result.leftOpen ? 'guest.done.skipped' : wrong.length ? 'guest.done.review' : 'guest.done.incomplete';
-    const evidence = evidenceFor(q,[...q.correctOptionIds, ...result.wrongOptionIds]);
+      : result.leftOpen ? 'guest.done.skipped' : result.score > 0 ? 'guest.done.incomplete' : 'guest.done.review';
+    const evidence = ruleEvidence(q,result);
     return `<article class="answer">
       <p class="status ${isKnown ? 'known' : 'review'}">${h(t(status))}</p>
       <h3>${h(q.beforeArrival ? q.condition : q.prompt)}</h3>

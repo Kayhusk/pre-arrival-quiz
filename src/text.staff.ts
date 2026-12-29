@@ -27,7 +27,7 @@ export const staffText = {
   'mgr.few': 'Only {g} so far. Too few to act on.', 'mgr.empty': 'No guest has sent answers yet.',
   'mgr.row': "guests who were asked didn't get this right", 'mgr.row.one': "guest who was asked didn't get this right",
   'mgr.split.wrong': '{w} picked something wrong', 'mgr.split.unsure.one': "1 wasn't sure", 'mgr.split.unsure': "{u} weren't sure",
-  'mgr.split.open': '{o} left it open', 'mgr.pick': 'Most common wrong pick: “{option}”.',
+  'mgr.split.open': '{o} left it open', 'mgr.split.incomplete': '{n} missed part of it', 'mgr.pick': 'Most common wrong pick: “{option}”.',
   'mgr.flag': 'Almost nobody gets this right. Check the question first.', 'mgr.known': 'Every guest knew these ({x})',
   'mgr.todo': 'What to do',
   'mgr.todo.1': 'Read the question beside its rule. Is the question fair? If not, don\'t go by this number.',

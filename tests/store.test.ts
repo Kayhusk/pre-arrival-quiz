@@ -4,8 +4,36 @@ import { mkdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { Store } from '../src/store.ts';
 import type { Quiz } from '../src/model.ts';
+import { resultPage, h } from '../src/views.ts';
+import { deskPage, managerPage } from '../src/staff.ts';
 
 const allRight = (quiz: Quiz) => Object.fromEntries(quiz.questions.map(q => [q.id, { optionIds: q.correctOptionIds, unsure: false }]));
+
+test('manager distinguishes missed right options; all three surfaces keep arrival context and friendly dates', async () => {
+  const store = new Store(); await store.init();
+  try {
+    const arrival = await store.createArrival({buildingId:'pine-court',guestName:'Late demo',arrivalDate:'2026-12-30'});
+    const attempt = await store.start(arrival.token), quiz = await store.quiz(attempt.quizId);
+    const answers = allRight(quiz);
+    const deposit = quiz.questions.find(q=>q.id==='deposit')!;
+    assert.equal(deposit.correctOptionIds.length,2);
+    answers.deposit = {optionIds:deposit.correctOptionIds.slice(0,1),unsure:false};
+    delete answers.arrival;
+    const saved = await store.save(arrival.token,attempt.id,0,answers);
+    const sent = await store.submit(arrival.token,attempt.id,saved.revision,true);
+    const report = await store.manager('pine-court'), rule = report.rules.find(r=>r.ruleId===deposit.ruleId)!;
+    assert.equal(rule.wrong,0);
+    assert.equal(rule.incomplete,1);
+    assert.equal(rule.didntKnow,1);
+    assert(managerPage('pine-court',report).includes('1 missed part of it'));
+    const rows = await store.desk('pine-court','2026-12-29');
+    assert(rows[0].message.includes('tomorrow, Wed, Dec 30'));
+    assert(rows[0].message.includes('\n'));
+    const guest = resultPage(arrival,sent,quiz,quiz), desk = deskPage('pine-court',rows,'http://127.0.0.1:8813');
+    const context = 'If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM.';
+    for (const surface of [guest,desk,rows[0].message]) assert(surface.includes(h(context)),context);
+  } finally { await store.close(); }
+});
 
 test('both buildings: draft reload, uncertainty, immutable submit and repeated send', async () => {
   const store = new Store(); await store.init();

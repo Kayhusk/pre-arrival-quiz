@@ -218,6 +218,9 @@ button:disabled {opacity:.65;cursor:wait}
 @media(max-width:22rem) {
   .guest .steps {gap:.45rem}
   .guest button {padding-inline:.7rem}
+  .guest .count + form, .guest form .steps {margin-top:.625rem}
+  .guest .option {padding-block:.48rem; min-height:3rem}
+  #how {margin-bottom:.625rem}
 }
 @media(prefers-reduced-motion:no-preference) {
   .option,.guest button {transition:background-color .18s ease-out,filter .18s ease-out}

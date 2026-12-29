@@ -14,4 +14,4 @@ The desk initially mixed gym hours with things to arrange before arrival. I spli
 
 After debating retakes I chose one locked try per guest link. Reopening keeps the answers readable; a second try is rejected by the server. Numbered migrations and a database interface keep the storage replaceable without changing scoring or routes. A quiz records only its quiz settings, not host, port or changing page copy.
 
-Node's own HTTP/forms/test features avoid a framework, runtime settings live in config, behavioral tests precede completion claims. No live AI call belongs to step 1.
+The second walk found that I counted a missed right option as a wrong pick, and selected evidence differently for the result, desk and copied message. I separated missed-only answers and gave all three one evidence function, including the check-in context. This step makes no live AI calls.

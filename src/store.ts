@@ -6,6 +6,8 @@ import { AppError, config, getBuilding } from './config.ts';
 import { recordedProvider, validateQuiz } from './quizzes.ts';
 import type { QuizProvider } from './quizzes.ts';
 import { normalizeAnswer, scoreQuiz } from './scoring.ts';
+import { ruleEvidence, needsCorrection } from './evidence.ts';
+import { arrivalDay, dayInZone } from './dates.ts';
 import type { ActionState, Answers, Arrival, Attempt, DeskRow, Issue, Quiz } from './model.ts';
 
 
@@ -16,8 +18,8 @@ const arrivalColumns = `id, building_id AS "buildingId", guest_name AS "guestNam
 export class Store {
   db: Database;
   constructor(database: string | Database = 'memory://') { this.db = typeof database === 'string' ? new PGlite(database) : database; }
-  async init(provider: QuizProvider = recordedProvider) {
-    await migrate(this.db);
+  async init(provider: QuizProvider = recordedProvider, options = { migrations: true }) {
+    if (options.migrations) await migrate(this.db);
     for (const quiz of await provider.loadCheckedQuizzes()) {
       validateQuiz(quiz);
       await this.db.transaction(async tx => {
@@ -113,22 +115,22 @@ export class Store {
     for (const arrival of rows.rows) {
       const attempt = await this.latest(arrival.id);
       const quiz = attempt ? await this.quiz(attempt.quizId) : currentQuiz;
-      const issues: Issue[] = (attempt?.result?.questions ?? []).filter(q => q.score < config.maxPoints).map(r => ({ question: quiz.questions.find(q => q.id === r.questionId)!, result: r }));
+      const issues: Issue[] = (attempt?.result?.questions ?? []).filter(needsCorrection).map(r => ({ question: quiz.questions.find(q => q.id === r.questionId)!, result: r }));
       issues.sort((a,b) => quiz.weights[quiz.questions.indexOf(b.question)] - quiz.weights[quiz.questions.indexOf(a.question)]);
       const settleIssues = issues.filter(i=>i.question.beforeArrival), informationIssues = issues.filter(i=>!i.question.beforeArrival);
       const state = !attempt?.submittedAt ? 'none' : issues.some(i => i.question.beforeArrival) ? 'settle' : issues.length ? 'mention' : 'ok';
       const context = attempt?.submittedAt ? attempt.id : 'no-quiz';
       const actions = (await this.db.query<ActionState & { sentBy: string; settledBy: string }>('SELECT message_sent_at::text AS "messageSentAt",settled_at::text AS "settledAt",sent_by AS "sentBy",settled_by AS "settledBy" FROM desk_actions WHERE arrival_id=$1 AND context=$2', [arrival.id, context])).rows[0] ?? { messageSentAt: null, settledAt: null, sentBy: '', settledBy: '' };
       const previous = await this.db.query('SELECT 1 FROM desk_actions WHERE arrival_id=$1 AND context<>$2 AND settled_at IS NOT NULL LIMIT 1', [arrival.id, context]);
-      const date = today ?? new Intl.DateTimeFormat('en-CA', { timeZone: building.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const date = today ?? dayInZone(building.timeZone);
+      const arriving = arrivalDay(arrival.arrivalDate, date);
       let message = '';
       if (state === 'none') {
-        message = arrival.arrivalDate <= date ? `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. Before you arrive, please read the house rules: /rules/${buildingId}` : `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. Here are ${quiz.questions.length} short questions about the house, so we can sort things out before you arrive on ${arrival.arrivalDate}: /guest/${arrival.token}`;
+        message = arrival.arrivalDate <= date ? `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. Before you arrive, please read the house rules: /rules/${buildingId}` : `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. Here are ${quiz.questions.length} short questions about the house, so we can sort things out before you arrive ${arriving}: /guest/${arrival.token}`;
       } else if (issues.length) {
         const relevant = state === 'settle' ? settleIssues : issues;
-        message = `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. ${state === 'settle' ? `Before you arrive on ${arrival.arrivalDate}` : 'Good to know for your stay'}:\n${relevant.map(i => {
-          const ids = [...i.result.wrongOptionIds,...i.result.missedOptionIds];
-          const quotes = [...new Set([...(i.question.contextQuotes ?? []),...i.question.options.filter(o=>ids.includes(o.id)).map(o=>o.quote)].map(q=>q.replaceAll('**','')))];
+        message = `Hi ${arrival.guestName}, this is ${building.desk} at ${building.name}. ${state === 'settle' ? `Before you arrive ${arriving}` : 'Good to know for your stay'}:\n${relevant.map(i => {
+          const quotes = ruleEvidence(i.question, i.result);
           return `${i.question.condition}:\n${quotes.map(q=>`"${q}"`).join('\n')}`;
         }).join('\n')}\n${state === 'settle' ? 'Please reply here and we will sort it out before you come.' : ''}`.trim();
       }
@@ -153,7 +155,7 @@ export class Store {
   async manager(buildingId: string) {
     getBuilding(buildingId);
     const attempts = await this.db.query<Attempt>(`SELECT ${attemptColumns} FROM attempts WHERE number=1 AND submitted_at IS NOT NULL AND arrival_id IN (SELECT id FROM arrivals WHERE building_id=$1)`, [buildingId]);
-    const byRule = new Map<string, { ruleId: string; prompt: string; quotes: string[]; shown: number; wrong: number; unsure: number; leftOpen: number; picks: Record<string, number> }>();
+    const byRule = new Map<string, { ruleId: string; prompt: string; quotes: string[]; shown: number; wrong: number; incomplete: number; unsure: number; leftOpen: number; picks: Record<string, number> }>();
     for (const attempt of attempts.rows) {
       const quiz = await this.quiz(attempt.quizId);
       const seen = new Set<string>();
@@ -161,16 +163,17 @@ export class Store {
         if (seen.has(question.ruleId)) continue;
         seen.add(question.ruleId);
         const scored = attempt.result!.questions.find(q => q.questionId === question.id)!;
-        const row = byRule.get(question.ruleId) ?? { ruleId: question.ruleId, prompt: question.prompt, quotes: question.quotes, shown: 0, wrong: 0, unsure: 0, leftOpen: 0, picks: {} };
+        const row = byRule.get(question.ruleId) ?? { ruleId: question.ruleId, prompt: question.prompt, quotes: ruleEvidence(question), shown: 0, wrong: 0, incomplete: 0, unsure: 0, leftOpen: 0, picks: {} };
         row.shown++;
         if (scored.unsure) row.unsure++;
         else if (scored.leftOpen) row.leftOpen++;
-        else if (scored.score < config.maxPoints) row.wrong++;
+        else if (scored.wrongOptionIds.length) row.wrong++;
+        else if (scored.missedOptionIds.length) row.incomplete++;
         for (const id of scored.wrongOptionIds) { const text = question.options.find(o => o.id === id)!.text; row.picks[text] = (row.picks[text] ?? 0) + 1; }
         byRule.set(question.ruleId, row);
       }
     }
     const totalArrivals = Number((await this.db.query<{count:string}>('SELECT count(*) FROM arrivals WHERE building_id=$1',[buildingId])).rows[0].count);
-    return { firstAttempts: attempts.rows.length, totalArrivals, rules: [...byRule.values()].map(row => ({ ...row, didntKnow: row.wrong+row.unsure+row.leftOpen, mostCommonWrongPick: Object.entries(row.picks).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null, few: row.shown < config.smallSampleSize })).sort((a,b) => b.didntKnow/b.shown - a.didntKnow/a.shown) };
+    return { firstAttempts: attempts.rows.length, totalArrivals, rules: [...byRule.values()].map(row => ({ ...row, didntKnow: row.wrong+row.incomplete+row.unsure+row.leftOpen, mostCommonWrongPick: Object.entries(row.picks).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null, few: row.shown < config.smallSampleSize })).sort((a,b) => b.didntKnow-a.didntKnow || b.shown-a.shown || a.ruleId.localeCompare(b.ruleId)) };
   }
 }

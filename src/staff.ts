@@ -3,6 +3,8 @@ import { normalizeQuote } from './quizzes.ts';
 import { t } from './text.ts';
 import { h } from './views.ts';
 import { subjectImage } from './subjects.ts';
+import { ruleEvidence } from './evidence.ts';
+import { dayInZone, addDays, shortDay } from './dates.ts';
 import type { DeskRow, Issue } from './model.ts';
 import type { Store } from './store.ts';
 
@@ -11,21 +13,16 @@ const hidden = (name: string, value: unknown) => `<input type="hidden" name="${h
 const unique = (items: string[]) => [...new Set(items)];
 
 /** The sentences that correct this guest: one per wrong pick and per missed right option. */
-const corrections = ({ question, result }: Issue) => {
-  const ids = [...result.wrongOptionIds, ...result.missedOptionIds];
-  return unique(question.options.filter(o => ids.includes(o.id)).map(o => o.quote));
-};
+const corrections = ({ question, result }: Issue) => ruleEvidence(question, result);
 
 /** A rule to act on: when it applies, then its sentences. The same as in the ready text and on the guest's result. */
-const toSettle = ({ question }: Issue) => `<div class="case"><p>${h(question.condition)}:</p>${unique([...(question.contextQuotes ?? []), ...question.quotes]).map(rule).join('')}</div>`;
+const toSettle = (issue: Issue) => `<div class="case"><p>${h(issue.question.condition)}:</p>${corrections(issue).map(rule).join('')}</div>`;
 
 function clock(timeZone: string) {
-  const iso = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
-  const plain = (day: string) => new Date(`${day}T12:00:00Z`);
-  const today = iso(new Date());
-  const inDays = (n: number) => new Date(plain(today).getTime() + n * 86_400_000).toISOString().slice(0, 10);
+  const today = dayInZone(timeZone);
+  const inDays = (n: number) => addDays(today,n);
   const tomorrow = inDays(1);
-  const short = (day: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(plain(day));
+  const short = shortDay;
   return {
     today, soon: inDays(config.soonDays),
     day: (day: string) => day === today ? t('desk.day.today') : day === tomorrow ? t('desk.day.tomorrow') : short(day),
@@ -55,7 +52,7 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string)
   const form = (row: DeskRow, buttons: string) => `<form method="post" action="/desk/actions">${hidden('buildingId', b.id)}${hidden('arrivalId', row.arrival.id)}${hidden('attemptId', row.attempt?.submittedAt ? row.attempt.id : '')}${buttons}</form>`;
   const copy = (row: DeskRow, label: string, style = '') => `<button type="button"${style && ` class="${style}"`} data-copy="m-${h(row.arrival.id)}" aria-label="${h(`${label}, ${row.arrival.guestName}`)}" hidden>${h(label)}</button>`;
   const message = (row: DeskRow) => `<details><summary>${h(t('desk.show'))}</summary><textarea class="field message" id="m-${h(row.arrival.id)}" readonly aria-label="Message to ${h(row.arrival.guestName)}">${h(row.message.replaceAll('/guest/', `${origin}/guest/`).replaceAll('/rules/', `${origin}/rules/`))}</textarea></details>`;
-  const more = (issues: Issue[]) => issues.map(i => `<details><summary>${h(t('desk.more', { section: i.question.section }))}</summary>${corrections(i).map(rule).join('')}</details>`).join('');
+  const more = (issues: Issue[]) => issues.map(i => `<details><summary>${h(t('desk.more', { section: i.question.prompt }))}</summary>${corrections(i).map(rule).join('')}</details>`).join('');
   const answers = (row: DeskRow) => row.attempt?.result ? `<details><summary>${h(t('desk.details'))}</summary><p>${h(t('desk.det.score', { s: row.attempt.result.finalScore.toFixed(1) }))}</p><dl class="facts">${row.issues.map(({ question, result }) => {
     const option = (id: string) => question.options.find(o => o.id === id)!.text;
     const lines = result.unsure ? [t('desk.det.unsure')] : result.leftOpen ? [t('desk.det.open')] : [...result.wrongOptionIds.map(id => t('desk.det.wrong', { option: option(id) })), ...result.missedOptionIds.map(id => t('desk.det.missed', { option: option(id) }))];
@@ -69,7 +66,7 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string)
       first.map(toSettle).join(''),
       sent ? `<p>${h(t('desk.sentby', { time: when.time(sent) }))}</p>${form(row, button(row, 'settled', t('desk.settle'), 'main') + button(row, 'undo', t('desk.undo'), 'plain'))}`
         : copy(row, t('desk.copy'), 'main') + form(row, button(row, 'sent', t('desk.sent')) + button(row, 'settled', t('desk.settle'))),
-      message(row) + rest.map(i => `<details><summary>${h(t('desk.more.settle', { section: i.question.section }))}</summary>${toSettle(i)}</details>`).join('') + more(row.informationIssues) + answers(row));
+      message(row) + rest.map(i => `<details><summary>${h(t('desk.more.settle', { section: i.question.condition }))}</summary>${toSettle(i)}</details>`).join('') + more(row.informationIssues) + answers(row));
   };
   const noneLine = (row: DeskRow) => {
     const today = row.arrival.arrivalDate === when.today, sent = row.actions.messageSentAt;
@@ -103,7 +100,7 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
   const b = getBuilding(buildingId), few = report.firstAttempts < config.smallSampleSize;
   const rules = report.rules.filter(r => r.didntKnow), known = report.rules.filter(r => !r.didntKnow);
   const split = (r: typeof rules[number]) => [
-    r.wrong && t('mgr.split.wrong', { w: r.wrong }), r.unsure && (r.unsure === 1 ? t('mgr.split.unsure.one') : t('mgr.split.unsure', { u: r.unsure })), r.leftOpen && t('mgr.split.open', { o: r.leftOpen }),
+    r.wrong && t('mgr.split.wrong', { w: r.wrong }), r.incomplete && t('mgr.split.incomplete', { n: r.incomplete }), r.unsure && (r.unsure === 1 ? t('mgr.split.unsure.one') : t('mgr.split.unsure', { u: r.unsure })), r.leftOpen && t('mgr.split.open', { o: r.leftOpen }),
   ].filter(Boolean).join(', ');
   const row = (r: typeof rules[number]) => `<li>${subjectImage(r, 56)}<p class="count"><strong>${r.didntKnow} of ${r.shown}</strong> ${h(t(r.shown === 1 ? 'mgr.row.one' : 'mgr.row'))}</p><div class="about"><h2>${h(r.prompt)}</h2>${!few && r.didntKnow / r.shown >= config.flagShare ? `<p class="notice">${h(t('mgr.flag'))}</p>` : ''}${r.quotes.map(rule).join('')}<p>${h(split(r))}.${r.mostCommonWrongPick ? ` ${h(t('mgr.pick', { option: r.mostCommonWrongPick }))}` : ''}</p></div></li>`;
   const advice = few ? `<p class="notice">${h(t('mgr.few', { g: report.firstAttempts === 1 ? '1 guest' : `${report.firstAttempts} guests` }))}</p>`
