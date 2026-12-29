@@ -144,12 +144,13 @@ export function questionPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, ind
 }
 
 /** The page before sending: what is still open, or that nothing is. */
-export function checkPage(arrival: Arrival, attempt: Attempt, quiz: Quiz) {
+export function checkPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, elsewhere=false) {
   const open = quiz.questions.filter(q => isOpen(attempt, q.id)), first = quiz.questions.indexOf(open[0]);
   const b = getBuilding(arrival.buildingId), path = root(arrival.token, attempt.id);
   const title = !open.length ? t('guest.open.title.none') : open.length === 1 ? t('guest.open.title.one') : t('guest.open.title.many', {m:open.length});
   return layout('Before sending', `
     <h1>${h(title)}</h1>
+    ${elsewhere?`<p role="status">${h(t('guest.open.changed'))}</p>`:''}
     ${open.length ? `<ul class="open-list">${open.map(q => `<li>${h(q.prompt)}</li>`).join('')}</ul>
     <p>${h(t('guest.open.text', {desk:sentenceStart(b.desk)}))}</p>` : ''}
     <a class="button" href="${path}?q=${open.length ? `${first}&amp;open=1` : 0}">${h(t(!open.length ? 'guest.open.again' : open.length === 1 ? 'guest.open.answer' : 'guest.open.answer.many'))}</a>

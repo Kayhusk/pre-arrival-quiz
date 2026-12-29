@@ -16,6 +16,7 @@
   "arrivalWindowDays": 14,
   "recordedRevision": 6,
   "demoTimeoutMs": 10000,
+  "testCalendar": {"days": [2, 7], "months": [6]},
   "rulesMemorySeconds": 30,
   "generation": {
     "totalTimeoutMs": 240000,

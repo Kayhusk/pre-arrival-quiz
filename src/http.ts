@@ -168,7 +168,7 @@ export function handler(store: Store, origin: string) {
         }
         // Every sent form is answered with a redirect, so the browser's Back never meets a sent form.
         if (method === 'GET' && match[4] === 'check') {
-          if (attempt.submittedAt) redirect(res, base); else html(res, views.checkPage(arrival, attempt, quiz));
+          if (attempt.submittedAt) redirect(res, base); else html(res, views.checkPage(arrival, attempt, quiz, url.searchParams.get('note') === 'elsewhere'));
           return;
         }
         if (method === 'POST' && (match[4] === 'answer' || match[4] === 'submit')) {
@@ -197,8 +197,12 @@ export function handler(store: Store, origin: string) {
             redirect(res, next < 0 ? `${base}/check` : `${base}?q=${next}&open=1`); return;
           }
           if (go !== 'send') { redirect(res, `${base}?q=${Math.max(0, Math.min(quiz.questions.length-1, index+(go === 'back' ? -1 : 1)))}`); return; }
-          try { await store.submit(token, id, attempt.revision, data.get('confirmUnanswered') === '1'); redirect(res, base); }
-          catch (error) { if (error instanceof AppError && error.code === 'unanswered') redirect(res, `${base}/check`); else throw error; }
+          try { await store.submit(token, id, match[4] === 'submit' ? revision(data.get('revision')) : attempt.revision, data.get('confirmUnanswered') === '1'); redirect(res, base); }
+          catch (error) {
+            if (error instanceof AppError && error.code === 'stale_revision') redirect(res, `${base}/check?note=elsewhere`);
+            else if (error instanceof AppError && error.code === 'unanswered') redirect(res, `${base}/check`);
+            else throw error;
+          }
           return;
         }
       }

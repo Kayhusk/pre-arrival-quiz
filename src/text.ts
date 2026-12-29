@@ -13,6 +13,7 @@ export const text = {
   'guest.open.title.one': 'One question is still open', 'guest.open.title.many': '{m} questions are still open',
   'guest.open.text': "You can skip questions. {desk} will see what you skipped.",
   'guest.open.title.none': 'All questions are answered', 'guest.open.again': 'Look at them again',
+  'guest.open.changed': 'Your answers changed on another page. Check the saved answers before sending.',
   'guest.open.answer': 'Go to the question', 'guest.open.answer.many': 'Go to the first one',
   'guest.q.elsewhere': 'This question was changed on another page. Check it and go on.', 'guest.open.send': 'Send my answers',
   'guest.done.title': 'Thanks, {name}', 'guest.done.sent': '{desk} got your answers on {date}.',

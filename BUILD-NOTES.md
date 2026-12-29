@@ -29,7 +29,7 @@ Current official docs checked: [Node Functions and TypeScript](https://vercel.co
 
 ## Checks and repairs
 
-The recorded app was checked through both buildings, booking to result to desk and manager. Tests cover every option combination, weighted scoring, saved revisions, repeated submission, persistence, stale desk actions, one-step undo and synthetic seeding. Local Chromium walks at 390 px and 320 px checked forms, browser Back, corrections and page width. Calendar checks use later dates.
+The recorded app was checked through both buildings, booking to result to desk and manager. Tests cover every option combination, weighted scoring, saved revisions, repeated submission, persistence, stale desk actions, one-step undo and synthetic seeding. Local Chromium walks at 390 px and 320 px checked forms, browser Back, corrections and page width. Calendar checks run two days, one week and six months after the day of the run, with offsets in config.json. A stale page before sending redirects to a fresh check page rather than submitting newer, unseen answers.
 
 Real browser testing found that Referrer-Policy no-referrer made same-origin form submissions send Origin: null. The policy is now same-origin; foreign and null origins remain rejected. A shared clock fixes booking, page and message dates after midnight and across year boundaries.
 

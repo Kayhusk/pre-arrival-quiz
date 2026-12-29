@@ -8,6 +8,7 @@ export type Settings = {
   recordedRevision: number; flagShare: number; soonDays: number; pastDays: number; messageLineLength: number; subjects: Record<string,string[]>; buildings: Building[];
   postgres: { maxConnections: number; connectionTimeoutMs: number; idleTimeoutMs: number };
   demoTimeoutMs: number;
+  testCalendar: {days:number[];months:number[]};
   /** Page views share one reading of the rules address for this long. Making a quiz always reads it again. */
   rulesMemorySeconds: number;
   selection: { requiredTopics: string[]; costlyConsequences: string[] };
@@ -34,6 +35,7 @@ export function checkedSettings(input: unknown): Settings {
   if (value.minQuestions > value.maxQuestions || value.maxCorrectOptions >= 4 || value.port < 1024 || value.port > 65535 || !Number.isInteger(value.port) || value.flagShare > 1) throw new Error('Invalid settings bounds.');
   for (const key of ['minQuestions','maxQuestions','maxCorrectOptions','bodyLimitBytes','guestNameLimit','smallSampleSize','arrivalWindowDays','recordedRevision','soonDays','pastDays','messageLineLength'] as const) if (!Number.isSafeInteger(value[key])) throw new Error(`Invalid integer setting: ${key}`);
   if(!Number.isSafeInteger(value.demoTimeoutMs)||value.demoTimeoutMs<=0) throw new Error('Invalid demo timeout.');
+  if(!value.testCalendar||Object.values(value.testCalendar).some(values=>!Array.isArray(values)||!values.length||values.some((n:unknown)=>typeof n!=='number'||!Number.isSafeInteger(n)||n<=0))) throw new Error('Invalid calendar checks.');
   if(!Number.isSafeInteger(value.rulesMemorySeconds)||value.rulesMemorySeconds<=0) throw new Error('Invalid setting: rulesMemorySeconds');
   if (!value.selection || ['requiredTopics','costlyConsequences'].some(key=>!Array.isArray(value.selection[key as keyof typeof value.selection]) || value.selection[key as keyof typeof value.selection].some(v=>typeof v!=='string'||!v))) throw new Error('Invalid candidate selection settings.');
   if (typeof value.host !== 'string' || typeof value.dataDir !== 'string' || !value.dataDir || !value.subjects || typeof value.subjects !== 'object') throw new Error('Invalid runtime settings.');

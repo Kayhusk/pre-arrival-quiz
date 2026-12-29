@@ -101,6 +101,12 @@ test('malformed paths cannot kill the server; stale forms stay linked to their o
     const stale=await fetch(instance.base+path+'/answer',form(changed)); assert.equal(stale.status,303); assert.equal(stale.headers.get('location'),path+'?q=0&note=elsewhere');
     const savedQuestion=await (await fetch(instance.base+stale.headers.get('location'))).text(); assert(savedQuestion.includes('This question was changed on another page. Check it and go on.')); assert(savedQuestion.includes('Question 1 of 8'));
     const saved=await instance.store.attempt(arrival.token,attempt.id);
+    const oldCheck=await fetch(instance.base+path+'/submit',form(new URLSearchParams({revision:'0',confirmUnanswered:'1'})));
+    assert.equal(oldCheck.status,303);assert.equal(oldCheck.headers.get('location'),path+'/check?note=elsewhere');
+    assert.equal((await instance.store.attempt(arrival.token,attempt.id)).submittedAt,null);
+    const refreshedCheck=await (await fetch(instance.base+oldCheck.headers.get('location'))).text();
+    assert(refreshedCheck.includes('Your answers changed on another page. Check the saved answers before sending.'));
+    assert(refreshedCheck.includes(`name="revision" value="${saved.revision}"`));
     await instance.store.submit(arrival.token,attempt.id,saved.revision,true);
     const locked=await fetch(instance.base+path+'/answer',form(data));
     assert.equal(locked.status,303); assert.equal(locked.headers.get('location'),path+'?note=late');
