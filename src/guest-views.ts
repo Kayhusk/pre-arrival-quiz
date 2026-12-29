@@ -8,7 +8,7 @@ import { appliesTo, isYes, stayQuestions, topicsOf } from './stay.ts';
 import { isHalf, isMissed } from './triage.ts';
 import type { StayAnswer, Topic } from './stay.ts';
 import type { Reply } from './triage.ts';
-import { partAbout, partsNotTold } from './rules-page.ts';
+import { partAbout, partsNotTold, rulesAbout } from './rules-page.ts';
 import { isOpen } from './model.ts';
 import type { Arrival, Attempt, Question, Quiz } from './model.ts';
 import { requestId } from './idempotency.ts';
@@ -118,16 +118,19 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
   /** Every button is a form with its own key, so that the browser's Back can still lead to the other one. */
   const press = (topic: string, value: string, label: string, style = '') => `<form method="post" action="${path}/reply">${hidden('topic', topic)}${hidden('requestId', requestId())}<button${style && ` class="${style}"`} name="reply" value="${value}">${h(label)}</button></form>`;
   const reply = (...parts: string[]) => `<div class="reply">${parts.join('')}</div>`;
-  const placed = new Set<Question>();
+  const placed = new Set<Question>(), toldHere: string[] = [];
   /** What the guest told us about comes first: its rules, and whether they work for this guest. */
   const mine = Object.entries(stay).filter(([, said]) => said.answer !== 'no').map(([id, said]) => {
     const rules = inReadingOrder(quiz, quiz.questions.filter(q => !placed.has(q) && topicsOf(q, topics).includes(id) && (!right(q) || (isYes(said.answer) && q.beforeArrival)) && appliesTo(q, attempt.stay, topics) === (isYes(said.answer) ? 'yes' : 'maybe')));
-    // Somebody who isn't sure yet, or arrives late, only gets a card if there is a rule to read.
-    if (!rules.length && (!isYes(said.answer) || topics.find(topic => topic.id === id)?.stay?.onlyAdds || quiz.questions.some(q => topicsOf(q, topics).includes(id)))) return '';
+    // Somebody who isn't sure yet only gets a card if there is a question to go back to.
+    if (!rules.length && (!isYes(said.answer) || quiz.questions.some(q => topicsOf(q, topics).includes(id)))) return '';
+    // No question was about it: the guest reads here what the house says, before we ask whether it works.
+    const words = topics.find(topic => topic.id === id)?.words ?? [id], says = rules.length ? [] : rulesAbout(current.rulesText, words);
+    toldHere.push(...says);
     rules.forEach(q => placed.add(q));
     const answered = replies[id], arrange = rules.some(q => q.beforeArrival && isMissed(of(q)));
     return `<section class="topic" id="topic-${h(id)}"><h3>${h(said.says)}</h3>
-      ${answers(rules) || `<p>${h(t('guest.done.unasked.topic'))} <a href="${link}#${partAbout(current.rulesText, topics.find(topic => topic.id === id)?.words ?? [id])}">${h(t('guest.done.unasked.link'))}</a></p>`}
+      ${answers(rules) || (says.length ? `<div class="block"><p class="quiet">${h(t('guest.done.unasked.topic'))}</p>${says.map(quote).join('')}</div>` : `<p>${h(t('guest.done.unasked.topic'))} <a href="${link}#${partAbout(current.rulesText, words)}">${h(t('guest.done.unasked.link'))}</a></p>`)}
       ${answered ? reply(`<p role="status">${h(t(answered === 'help' ? 'guest.reply.help.said' : arrange ? 'guest.reply.works.arrange' : 'guest.reply.works.said', { desk }))}</p>`, press(id, '', t('guest.reply.change'), 'plain'))
         : `<p class="ask">${h(t('guest.reply.ask'))}</p>${reply(press(id, 'works', t('guest.reply.works')), press(id, 'help', t('guest.reply.help')))}`}</section>`;
   }).join('');
@@ -135,7 +138,7 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
   const before = inReadingOrder(quiz, missed.filter(q => q.beforeArrival)), later = inReadingOrder(quiz, missed.filter(q => !q.beforeArrival));
 
   // The page never promises more than it told: every heading with a rule that no question carried is named.
-  const parts = partsNotTold(current.rulesText, quiz.questions.flatMap(q => [...(q.contextQuotes ?? []), ...q.quotes]));
+  const parts = partsNotTold(current.rulesText, [...quiz.questions.flatMap(q => [...(q.contextQuotes ?? []), ...q.quotes]), ...toldHere]);
   const links = (label: 'guest.done.unasked.all' | 'guest.done.unasked.some', some: typeof parts) => {
     const items = `<ul class="parts">${some.map(p => `<li><a href="${link}#${p.id}">${h(p.title)}</a></li>`).join('')}</ul>`;
     return !some.length ? '' : some.length > config.partsShown ? `<details><summary>${h(t(label))} ${h(t('guest.done.unasked.many', { x: some.length }))}</summary>${items}</details>` : `<p>${h(t(label))}</p>${items}`;

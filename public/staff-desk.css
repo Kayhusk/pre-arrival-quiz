@@ -14,6 +14,7 @@
 .gone p { font-size: 0.9375rem; font-weight: 600; }
 .gone .says { opacity: 0.85; }
 .belief.knew { color: var(--soft); }
+.unasked .says + .says { font-weight: 560; }
 .did { grid-column: 1 / -1; padding: 0.625rem 0.875rem; margin-bottom: 0.75rem; background: var(--pick); border-radius: 0.5rem; font-weight: 600; }
 .did:focus { outline: none; }
 .arrival h3 { font-size: 1.3125rem; }

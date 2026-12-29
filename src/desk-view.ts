@@ -5,7 +5,7 @@ import { subjectImage, subjectName, topicInSentence } from './subjects.ts';
 import { dayInZone, readAt } from './dates.ts';
 import { clock, hidden, rule, staffPage, unique } from './staff-common.ts';
 import { requestId } from './idempotency.ts';
-import type { DeskRow, Issue } from './model.ts';
+import type { DeskRow, Issue, Unasked } from './model.ts';
 
 /** What this guest believed or left out, in the option's own words. */
 const belief = ({ question, result, knew }: Issue) => {
@@ -21,6 +21,9 @@ const topicCards = (issues: Issue[]) => unique(issues.map(i => subjectName(i.que
     return `<div class="believed">${thoughts}${issue.says.map(rule).join('')}${issue.gone.length ? `<div class="gone"><p>${h(t('desk.gone'))}</p>${issue.gone.map(rule).join('')}</div>` : ''}${issue.works && !issue.knew ? `<p class="read">${h(t('desk.works'))}</p>` : ''}</div>`; };
   return `<li><h4>${subjectImage(here[0].question, 28)}${h(name)}</h4>${blocks.map(block).join('')}</li>`;
 }).join('');
+
+/** What the guest said yes to and no question was about, in the same shape. */
+const unaskedCards = (topics: Unasked[]) => topics.map(({ id, rules, works }) => `<li><h4>${subjectImage({ topics: [id], quotes: [] }, 28)}${h(subjectName({ topics: [id], quotes: [] }))}</h4><div class="believed unasked"><p class="belief knew">${h(t('desk.unasked'))}</p>${rules.map(rule).join('')}${works ? `<p class="read">${h(t('desk.works'))}</p>` : ''}</div></li>`).join('');
 
 type Just = { guest: string; did: string };
 /** `just` names the guest somebody has just pressed a button for: the page opens there and says what happened. */
@@ -59,7 +62,7 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string,
   const why = (row: DeskRow) => {
     const topics = listed(row.help.filter(Boolean).map(topicInSentence)), reasons = contacts(row).map(i => i.place.place === 'contact' ? i.place.reason : '');
     if (row.help.length) return topics ? t('desk.why.help', { topics }) : t('desk.why.help.any');
-    return row.blank ? t('desk.why.blank') : t(reasons.includes('changed') ? 'desk.why.changed' : reasons.includes('arrange') ? 'desk.why.arrange' : 'desk.why.costly');
+    return row.blank ? t('desk.why.blank') : t(reasons.includes('changed') ? 'desk.why.changed' : reasons.includes('arrange') || row.unasked.length ? 'desk.why.arrange' : 'desk.why.costly');
   };
   const show = (row: DeskRow): string => {
     const { messageSentAt: sent, settledAt, outcome } = row.actions, undo = button(row, 'undo', t('desk.undo'), 'plain'), rest = row.issues.filter(i => i.place.place !== 'contact' && !i.knew);
@@ -68,7 +71,7 @@ export function deskPage(buildingId: string, allRows: DeskRow[], origin: string,
       const asked = row.help.map(id => row.attempt!.stay?.[id]?.says), stay = row.stay.filter(says => sent || !asked.includes(says));
       const gone = contacts(row).some(i => i.gone.length), state = `${outcome === 'reopened' ? `<mark>${h(t('desk.new'))}</mark> ` : ''}<strong>${h(sent ? t('desk.sentby', { time: time(sent) }) : why(row))}</strong>${stay.length ? `<br><span class="quiet">${h(stay.join(' · '))}</span>` : ''}${gone ? `<br>${h(t(row.message ? 'desk.partmessage' : 'desk.nomessage'))}` : ''}`;
       return line(row, 'card', state, copy(row, t('desk.copy'), sent ? '' : 'main') + form(row, (sent ? '' : button(row, 'sent', t('desk.sent'))) + button(row, 'arranged', t('desk.arranged'), sent ? 'main' : '') + button(row, 'not_about', t('desk.notabout')) + (sent ? undo : '')),
-        row.blank ? '' : topicCards(contacts(row)), message(row) + (row.blank ? '' : fold(rest)));
+        unaskedCards(row.unasked) + (row.blank ? '' : topicCards(contacts(row))), message(row) + (row.blank ? '' : fold(rest)));
     }
     if (row.state === 'none') {
       return line(row, 'line', h(sent ? t('desk.sentby.none', { time: time(sent) }) : t(row.attempt ? 'desk.started' : 'desk.state.none')), copy(row, t('desk.copy')) + form(row, sent ? undo : button(row, 'sent', t('desk.sent'))), '', message(row));

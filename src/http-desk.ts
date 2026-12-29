@@ -28,9 +28,9 @@ const issueOut = ({ question, result, applies, place, works, says, gone, knew }:
   const texts = (ids: string[]) => question.options.filter(o => ids.includes(o.id)).map(o => o.text);
   return { about: question.condition, place: place.place, reason: place.place === 'contact' ? place.reason : null, applies, knew, works, picked: texts(result.wrongOptionIds), missed: texts(result.missedOptionIds), unsure: result.unsure, leftOpen: result.leftOpen, rule: says, noLongerOnPage: gone };
 };
-const rowOut = ({ arrival, attempt, state, issues, help, stay, blank, message, actions, rules, quizPaused }: DeskRow) => ({
+const rowOut = ({ arrival, attempt, state, issues, unasked, help, stay, blank, message, actions, rules, quizPaused }: DeskRow) => ({
   arrival: { id: arrival.id, buildingId: arrival.buildingId, guestName: arrival.guestName, arrivalDate: arrival.arrivalDate, isDemo: !!arrival.isDemo },
-  attempt: attempt && { id: attempt.id, startedAt: attempt.startedAt, submittedAt: attempt.submittedAt }, state, stay, help, blank, issues: issues.map(issueOut), message, actions, rules, quizPaused,
+  attempt: attempt && { id: attempt.id, startedAt: attempt.startedAt, submittedAt: attempt.submittedAt }, state, stay, help, blank, issues: issues.map(issueOut), unasked: unasked.map(({ id, says, rules, works }) => ({ topic: id, says, rules, works })), message, actions, rules, quizPaused,
 });
 export async function deskApi(req: IncomingMessage, res: ServerResponse, url: URL, store: Store, _origin = ''): Promise<boolean> {
   const method = req.method === 'HEAD' ? 'GET' : req.method;

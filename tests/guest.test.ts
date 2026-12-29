@@ -7,7 +7,8 @@ import type { Reply } from '../src/triage.ts';
 import { recordedQuizzes, normalizeQuote } from '../src/quizzes.ts';
 import { scoreQuiz } from '../src/scoring.ts';
 import { h, questionPage, resultPage, rulesPage, start } from '../src/views.ts';
-import { partAbout, partsNotTold } from '../src/rules-page.ts';
+import { partAbout, partsNotTold, rulesAbout } from '../src/rules-page.ts';
+import { readRules } from '../src/rules.ts';
 import { inReadingOrder, ruleEvidence } from '../src/evidence.ts';
 import { wholeRule } from '../src/whole-rule.ts';
 import { config, getBuilding } from '../src/config.ts';
@@ -54,6 +55,16 @@ test('what the guest got wrong stands before what we did not ask, each with the 
   assert(result(live).includes('You knew every rule we asked about.') && !result(live).includes('Before you arrive</h2>'));
 });
 
+test('the house rules on a topic: the sentences that name it, whole and word for word, nothing from elsewhere', () => {
+  const words = (id: string) => config.topics.find(topic => topic.id === id)!.words, [harbor, pine] = ['harbor-lofts', 'pine-court'].map(readRules);
+  assert.deepEqual(rulesAbout(harbor, words('pets')), ['Pets are not allowed, except registered service animals with documentation sent before arrival.']);
+  assert.deepEqual(rulesAbout(pine, words('visitors')), ['Visitors may come until 9:00 PM and must sign in at the concierge desk.']);
+  assert(rulesAbout(pine, words('pets')).length === 2 && !rulesAbout(pine, words('parking')).some(rule => /smoking|shed/i.test(rule)));
+  assert.deepEqual(rulesAbout('# House\nNo pets here.\n## Noise\nQuiet from ten.', words('visitors')), []);
+  for(const page of ['Visitors must sign in at the desk.','# House\nVisitors must sign in at the desk.']) assert.deepEqual(rulesAbout(page,words('visitors')),['Visitors must sign in at the desk.']);
+  assert.deepEqual(rulesAbout('# House\nWe love dogs.\n## Good to know\n- No dogs in the unit.',words('pets')),['No dogs in the unit.']);
+});
+
 test('no sentence hangs in the air: it comes with the one before if it needs it', () => {
   const picks = { [doorCode.id]: [doorCode.options.find(o => /stops working/.test(o.quote))!.id] };
   assert(result(live, picks).includes('Your door code arrives by SMS two hours before check-in. It stops working at check-out time.'));
@@ -70,7 +81,7 @@ test('what the guest told us about comes first, with a question whether it works
   inOrder(car, ['Before you arrive', 'Coming by car', 'Does this work for you?', 'What we didn']);
   assert(car.includes('id="topic-parking"') && car.includes('name="reply" value="works"') && car.includes('name="reply" value="help"') && !car.includes('id="topic-pets"'));
   // A yes the quiz has no question for says so, and leads to the right heading.
-  assert(car.includes('id="topic-visitors"') && car.includes('We didn&#39;t ask you about this. <a ') && car.includes(`#${partAbout(live.rulesText, ['visitors?'])}">Read the house rules</a>`));
+  assert(car.includes('id="topic-visitors"') && car.indexOf('We didn&#39;t ask you about this.</p><blockquote class="rule">&ldquo;The maximum occupancy') > car.indexOf('id="topic-visitors"') && car.includes('Visitors are welcome between 9:00 AM and 10:00 PM. Anyone staying past 10:00 PM counts as a guest'));
   const without = result(live, picks, { stay: say({ parking: 'no' }) }), shown = without.slice(0, without.indexOf('<details class="all">'));
   assert(!shown.includes(h(parking.condition)) && without.includes('You told us this isn&#39;t about you.'));
   assert(!result(live, picks).includes('Does this work for you?'), 'nobody is asked who was never asked about the stay');

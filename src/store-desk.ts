@@ -2,7 +2,8 @@ import { AppError, config, getBuilding } from './config.ts';
 import { ruleEvidence, onPage, inReadingOrder } from './evidence.ts';
 import { correction, guestMessage } from './message.ts';
 import { wholeRules } from './whole-rule.ts';
-import { appliesTo, isYes, topicsOf } from './stay.ts';
+import { appliesTo, isYes, notAsked, topicsOf } from './stay.ts';
+import { rulesAbout } from './rules-page.ts';
 import { isHalf, isMissed, placeOf, riskOf } from './triage.ts';
 import { arrivalDay, dayInZone } from './dates.ts';
 import { demoArrival } from './demo-date.ts';
@@ -41,20 +42,22 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
     }).filter(i => i.place.place !== 'none' || !i.knew);
     const order = quiz ? inReadingOrder(quiz, issues.map(i => i.question)) : [];
     issues.sort((a, b) => order.indexOf(a.question) - order.indexOf(b.question));
+    // Nobody has asked this guest about it, so nobody knows whether it can be done: the desk hears of it before arrival, also from somebody who says that it works.
+    const unasked = quiz ? notAsked(stay, quiz.questions, topics).map(({ id, says }) => ({ id, says, rules: rulesAbout(currentRules.text, topics.find(topic => topic.id === id)?.words ?? [id]), works: said[id] === 'works' })).filter(topic => topic.rules.length) : [];
     const has = (place: Issue['place']['place']) => issues.some(i => i.place.place === place);
-    const state = !attempt?.submittedAt ? 'none' : help.length || has('contact') ? 'contact' : has('tell') ? 'tell' : has('quiet') ? 'quiet' : 'ok';
+    const state = !attempt?.submittedAt ? 'none' : help.length || unasked.length || has('contact') ? 'contact' : has('tell') ? 'tell' : has('quiet') ? 'quiet' : 'ok';
     const blank = !!attempt?.result && attempt.result.questions.every(q => q.leftOpen);
     const arriving = arrivalDay(arrival.arrivalDate, date), past = arrival.arrivalDate < date, hello = t('message.hello', { name: arrival.guestName, desk: building.desk, building: building.name }), rules = `/rules/${buildingId}`;
     let message = '';
     if (state === 'none') {
-      const rulesOnly = arrival.arrivalDate === date || !quiz || (quizPaused && !attempt);
+      const rulesOnly = !quiz || (quizPaused && !attempt);
       message = past || rulesOnly ? `${hello} ${t(past ? 'message.rules.past' : 'message.rules')} ${rules}\n\n${t('message.reply')}` : `${hello} ${t('message.quiz', { n: quiz.questions.length, arriving })} /guest/${arrival.token}`;
     } else if (state === 'contact' || state === 'tell') {
       const missed = issues.filter(i => !i.knew && i.applies !== 'no').map(i => ({ question: i.question, result: i.result, works: i.works, arrange: i.question.beforeArrival ?? true, risk: riskOf(i.question, i.applies) }));
-      message = guestMessage({ hello, arriving, past, rules, missed, help: help.map(id => id && topicInSentence(id)), tell: state === 'tell', blank, page: currentRules.text, stands });
+      message = guestMessage({ hello, arriving, past, rules, missed, unasked, help: help.map(id => id && topicInSentence(id)), tell: state === 'tell', blank, page: currentRules.text, stands });
     }
     return {
-      arrival, attempt, quiz, state, issues, help, blank, message, quizPaused, stay: Object.values(stay ?? {}).filter(s => isYes(s.answer)).map(s => s.says),
+      arrival, attempt, quiz, state, issues, unasked, help, blank, message, quizPaused, stay: Object.values(stay ?? {}).filter(s => isYes(s.answer)).map(s => s.says),
       actions: { ...actions, initials: actions.settledBy || actions.sentBy },
       rules: { changed: !!attempt && quiz!.rulesHash !== currentRules.hash, unreadSince: currentRules.cached ? currentRules.failedSince ?? null : null, readAt: currentRules.recordedAt },
     };

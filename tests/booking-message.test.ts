@@ -6,7 +6,7 @@ import {Store} from './store-fixture.ts';
 import {handler} from '../src/http.ts';
 import {h} from '../src/view-common.ts';
 
-test('booking copies exactly the desk invitation, including the rules-only message on arrival day',async()=>{
+test('booking copies exactly the desk invitation, with the quiz link also for whoever arrives today',async()=>{
   const store=new Store('memory://',undefined,()=>new Date('2026-12-29T17:00:00Z'));
   await store.init();
   const origin='http://127.0.0.1:0';
@@ -21,7 +21,7 @@ test('booking copies exactly the desk invitation, including the rules-only messa
       const html=await response.text();
       const field=html.match(/<textarea[^>]+>([\s\S]*?)<\/textarea>/)?.[1];
       const row=(await store.desk(buildingId)).find(r=>r.arrival.id===guest.id)!;
-      const path=arrivalDate.endsWith('29')?'/rules/'+buildingId:'/guest/'+guest.token;
+      const path='/guest/'+guest.token;
       assert(row.message.includes(path));
       assert.equal(field,h(row.message.replace(path,origin+path)));
       assert(!html.includes('on today')&&!html.includes('on tomorrow'));

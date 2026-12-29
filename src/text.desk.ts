@@ -8,7 +8,7 @@ export const deskText = {
   // Why somebody stands on the list. {topics}: "parking and animals".
   'desk.why.help': 'Asked for help with {topics}', 'desk.why.help.any': 'Would like to hear from you', 'desk.why.arrange': 'Arrange before arrival', 'desk.why.costly': 'Missed a rule that matters for them', 'desk.why.changed': 'A rule we told them about has changed', 'desk.why.blank': 'Sent no answers',
   'desk.new': 'New', 'desk.works': "Says it works for them, but it isn't arranged yet.", 'desk.quiet': "{says}. Knows the rule, but hasn't said if it works for them.",
-  'desk.picked': 'Picked {options}', 'desk.missed': "Didn't pick {options}", 'desk.unsure': "Wasn't sure", 'desk.open': 'Left it open', 'desk.knew': 'Knew the rule', 'desk.more': 'Also missed ({x})',
+  'desk.picked': 'Picked {options}', 'desk.missed': "Didn't pick {options}", 'desk.unsure': "Wasn't sure", 'desk.open': 'Left it open', 'desk.unasked': "We didn't ask them about this", 'desk.knew': 'Knew the rule', 'desk.more': 'Also missed ({x})',
   'desk.without': 'Not answered yet ({x})', 'desk.state.none': "Hasn't started", 'desk.started': "Started, but hasn't sent the answers", 'desk.tell': 'Good to tell them ({x})', 'desk.nothing': 'Nothing to do ({x})',
 
   'desk.copy': 'Copy message', 'desk.copied': 'Copied', 'desk.copy.next': 'Copied. Now send it to the guest yourself.', 'desk.copy.failed': "Copying didn't work. The message is selected, so you can copy it by hand.", 'desk.show': 'Show message', 'desk.message': 'Message to {name}',

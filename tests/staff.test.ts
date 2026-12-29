@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Store } from './store-fixture.ts';
 import { deskPage, managerPage } from '../src/staff.ts';
 import { addDays, dayInZone, shortDay } from '../src/dates.ts';
-import { getBuilding } from '../src/config.ts';
+import { config, getBuilding } from '../src/config.ts';
+import { topicsOf } from '../src/stay.ts';
 import { h, resultPage } from '../src/views.ts';
 import type { StayAnswer } from '../src/stay.ts';
 import { readRules } from '../src/rules.ts';
@@ -53,6 +54,37 @@ test('no car, no word about parking; a clear yes and "I need help" bring a guest
     const attempt = (await store.latest(van.id))!; await store.reply(van.token, attempt.id, 'parking', 'help');
     const page = deskPage('harbor-lofts', await store.desk('harbor-lofts'), at), card = cardOf(page, 'Tall van');
     assert(card.includes('Asked for help with parking') && card.includes('Knew the rule') && card.includes('You asked for help with parking.') && page.indexOf('<h3>Tall van') < page.indexOf('<h3>Car'));
+  } finally { await store.close(); }
+});
+
+test('whoever arrives today still gets the quiz link, with the day named; after that day only the rules', async () => {
+  const store = new Store(); await store.init();
+  try {
+    const arrival = await guest(store, 'Today', 0, null), [row] = await store.desk('harbor-lofts');
+    assert(row.message.includes(`/guest/${arrival.token}`) && row.message.includes(`You arrive today, ${shortDay(today, today)}. Please answer `) && !row.message.includes('/rules/'), row.message);
+    await store.db.query('UPDATE arrivals SET arrival_date=$1 WHERE id=$2', [addDays(today, -1), arrival.id]); const [past] = await store.desk('harbor-lofts');
+    assert(past.message.includes('/rules/harbor-lofts') && !past.message.includes('/guest/'), past.message);
+  } finally { await store.close(); }
+});
+
+test('a clear yes to something no question was about reaches the desk by itself, with the rule and a message', async () => {
+  const store = new Store(); await store.init();
+  try {
+    const quiz = await store.currentQuiz('harbor-lofts'); assert(!quiz.questions.some(q => topicsOf(q, config.topics).includes('visitors')), 'no question on visitors');
+    const row = async (name: string) => (await store.desk('harbor-lofts')).find(r => r.arrival.guestName === name)!;
+    for (const answer of ['no', 'unsure'] as const) { await guest(store, `Visitors ${answer}`, 1, [], [], { visitors: answer }); assert.equal((await row(`Visitors ${answer}`)).state, 'ok'); }
+    const ana = await guest(store, 'Ana', 1, [], [], { visitors: 'yes' }), first = await row('Ana'), card = cardOf(deskPage('harbor-lofts', [first], at), 'Ana');
+    const rule = 'Visitors are welcome between 9:00 AM and 10:00 PM. Anyone staying past 10:00 PM counts as a guest and must be registered at the front desk with an ID.';
+    assert(first.state === 'contact' && first.message.includes('- Expecting visitors: ') && first.message.includes(rule) && first.message.includes('Does this work for you? Just reply here.'), first.message);
+    assert(card.includes('Arrange before arrival') && card.includes('Visitors</h4>') && card.includes('We didn&#39;t ask them about this') && card.includes(h(rule)) && card.includes('data-copy='));
+    // Saying that it works is no arrangement: nobody has checked it. The desk closes the line.
+    const attempt = (await store.latest(ana.id))!; await store.reply(ana.token, attempt.id, 'visitors', 'works'); const works = await row('Ana');
+    assert(works.state === 'contact' && !works.message.includes(rule) && works.message.includes('you told us this works for you'), works.message);
+    await store.reply(ana.token, attempt.id, 'visitors', 'help'); assert.equal((await row('Ana')).message.split(rule).length, 2);
+    await store.mark(ana.id, attempt.id, 'arranged', '', (await row('Ana')).actions.revision); assert((await row('Ana')).actions.settledAt);
+    // Sent without one answer, but with the yes: the message says that too.
+    const blank = await store.createArrival({ buildingId: 'harbor-lofts', guestName: 'Blank', arrivalDate: addDays(today, 1) }), open = await store.start(blank.token), saved = await store.saveStay(blank.token, open.id, 0, { visitors: 'yes' });
+    await store.submit(blank.token, open.id, saved.revision, true); assert((await row('Blank')).message.includes(rule) && cardOf(deskPage('harbor-lofts', [await row('Blank')], at), 'Blank').includes('Visitors</h4>'));
   } finally { await store.close(); }
 });
 

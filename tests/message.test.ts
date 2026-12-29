@@ -18,7 +18,7 @@ import type { GenerationRun } from '../src/generation-store.ts';
 
 const quizzes = [...JSON.parse(readFileSync('fixtures/checked-live.json', 'utf8')) as Quiz[], ...recordedQuizzes()];
 const told = (question: Question, more: Partial<Told> = {}): Told => ({ question, risk: riskOf(question, 'maybe'), arrange: question.beforeArrival, works: false, result: { questionId: question.id, ruleId: question.ruleId, score: 0, missedOptionIds: question.correctOptionIds, wrongOptionIds: [], unsure: true, leftOpen: false }, ...more });
-const write = (missed: Told[], page: string, more: Partial<MessageFacts> = {}) => guestMessage({ hello: 'Hi Ana, this is the front desk.', arriving: 'tomorrow, Wed, Dec 30', past: false, rules: '/rules/x', missed, help: [], tell: false, blank: false, page, stands: () => true, ...more } as MessageFacts);
+const write = (missed: Told[], page: string, more: Partial<MessageFacts> = {}) => guestMessage({ hello: 'Hi Ana, this is the front desk.', arriving: 'tomorrow, Wed, Dec 30', past: false, rules: '/rules/x', missed, unasked: [], help: [], tell: false, blank: false, page, stands: () => true, ...more } as MessageFacts);
 const lines = (message: string) => message.split('\n').filter(line => line.startsWith('- '));
 
 test('the message carries everything the guest missed, the costliest first, one line per heading, no sentence twice', () => {
