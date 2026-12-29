@@ -15,12 +15,12 @@ This release came from my own walkthrough of 0.2.0 as a guest, at the front desk
 
 **What front desk staff notice**
 - **Front desk** has its own access code (`DESK_ACCESS_CODE`), separate from Manager, with **Sign out** and **Add a booking** behind it.
-- Arrivals split into **To contact**, **Good to tell them**, and **Nothing to do**, leaving out rules that do not apply and answers that are half right while always showing **I need help with this**.
+- Arrivals split into **To contact**, **Good to tell them**, and **Nothing to do**, leaving out rules that do not apply. A half-right answer alone never puts a guest under **To contact**, and **I need help with this** always does. A guest who says yes to an animal, a car or visitors is on that list too if no question covered it.
 - One copied message lists every missed rule that applies, risk-ordered, and **Settled** splits into **Arranged** and **Not about this guest**.
 - The score is off the desk, and sample guests keep arrival days relative to today so the list stays active.
 
 **What managers notice**
-- **Manager** has its own access code (`MANAGER_ACCESS_CODE`) and never sees guest links or unsubmitted answer keys.
+- **Manager** has its own access code (`MANAGER_ACCESS_CODE`) and never sees guest names or guest links.
 - **Missed rules** comes first, ranked by share of guests asked (sample guests are labelled and excluded from learning).
 - **Questions** is now its own page. **Write new questions** runs in the background so you can leave the page and shows each step in plain words. **Take this question out** pulls a bad question for new guests down to five, and keeps it out for that rule until its sentence in the house rules changes. If a required topic is missing, the draft waits for **Try again** or **Use them anyway**.
 

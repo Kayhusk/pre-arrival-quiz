@@ -1,5 +1,5 @@
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/figures/top-still.svg">
+  <source media="(prefers-reduced-motion: reduce), print" srcset="docs/figures/top-still.svg">
   <img src="docs/figures/top.svg" width="100%" alt="House rules quiz. A few questions before the trip, no surprises at the garage. An orange van waits in front of a garage with a 2.0 m sign. A quiz card asks: Will a 2.3 m van fit? The answer, No, is ticked.">
 </picture>
 
@@ -15,7 +15,7 @@ The REST API, data model, settings, and hosting setup are in [BUILD-NOTES.md](BU
 
 All guests and bookings are made up, so please use invented names. My AI key runs until 28 January 2027.
 
-1. **Online:** Open [pre-arrival-quiz.vercel.app](https://pre-arrival-quiz.vercel.app) and click **Try it as a guest** with no code for a sample stay. **Front desk** (`DESK_ACCESS_CODE`) and **Manager** (`MANAGER_ACCESS_CODE`) each have a code in my email, with **Sign out** in the header. Writing new questions works online, up to 10 times a day.
+1. **Online:** Open [pre-arrival-quiz.vercel.app](https://pre-arrival-quiz.vercel.app) and click **Try it as a guest** with no code for a sample stay. **Front desk** (`DESK_ACCESS_CODE`) and **Manager** (`MANAGER_ACCESS_CODE`) each have a code in my email, with **Sign out** in the header. Writing new questions works online, up to three times a day for each building.
 2. **Locally, no keys:** Runs on two checked sets saved from live runs. On `127.0.0.1` without codes, both staff areas open and say so. Writing new questions is off.
 3. **Locally, live AI:** Set `ANTHROPIC_API_KEY` (Claude) and `AI_GATEWAY_API_KEY` (Jev). `.env.example` lists both names. Both keys are needed so the writer never grades itself.
 
