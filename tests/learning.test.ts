@@ -188,7 +188,7 @@ test('eight places protect the stay, lock and car before a learned rule without 
   for(const topic of mustAsk) assert(chosen.some(q=>q.topics?.includes(topic)));
 });
 
-// The lead's run with the real writer, 29 Dec 2026: the old question had two right answers, height and booking. Guests believed they could park first and pay later.
+// From a run with the real writer, 29 Dec 2026: the old question had two right answers, height and booking. Guests believed they could park first and pay later.
 const live=(JSON.parse(readFileSync('fixtures/checked-live.json','utf8')) as Quiz[]).find(q=>q.buildingId===house)!,old=live.questions.find(q=>q.ruleId==='garage-booking')!;
 const belief='You park first and pay $18 per night at check-out';
 const ask=(rule:string,question:string,sentences:string[],options:[string,string,boolean?][]):Candidate=>({rule,section:'Parking',applies:'If you are coming by car',everyone:false,topics:['parking'],pick:'several',consequences:['money'],sentences,question,options:options.map(([text,quote,right=false])=>({text,quote,right}))});
