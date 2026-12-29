@@ -243,6 +243,7 @@ button:disabled {opacity:.65;cursor:wait}
 .guest .parts a {display:flex; align-items:center; min-height:2.75rem; padding-block:.4rem; line-height:1.25}
 .guest .parts + p {margin-top:1.25rem}
 .guest .block + .block {margin-top:1.25rem}
+.guest .also .rule {font-size:1.0625rem; font-weight:450}
 .guest .open-list + .button {margin-top:1.5rem}
 .guest .small + form[action$="/submit"] {margin-top:.4rem}
 .guest .again {display:flex; flex-wrap:wrap; column-gap:1.5rem}

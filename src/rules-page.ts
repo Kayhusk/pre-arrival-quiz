@@ -59,9 +59,11 @@ export function rulesAbout(source: string, words: string[]): string[] {
   const about = matching.filter((part) => part.rules.length),
     under = about.filter((part) => named.test(part.title)),
     headed = about.filter((part) => part.title);
-  return [
+  const rules = [
     ...new Set((under.length ? under : (headed.length ? headed : about).slice(0, 1)).flatMap((part) => part.rules)),
   ];
+  // A sentence that only makes sense with the one before it brings that one along: then it doesn't stand alone as well.
+  return rules.filter((rule) => !rules.some((other) => other !== rule && other.includes(rule)));
 }
 
 export type Part = { id: string; title: string; /** Some of it was told, but not all. */ some: boolean };

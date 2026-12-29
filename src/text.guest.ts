@@ -55,6 +55,8 @@ export const guestText = {
   "guest.done.unsure": "You weren't sure",
   "guest.done.skipped": "You left this open",
   "guest.done.half": "Right, and there's one more: {options}",
+  "guest.done.also": "The house rules also say:",
+  "guest.done.says": "The house rules say:",
   "guest.done.unasked.topic": "We didn't ask you about this.",
   "guest.done.unasked.link": "Read the house rules",
   "guest.reply.ask": "Does this work for you?",
@@ -62,7 +64,7 @@ export const guestText = {
   "guest.reply.help": "I need help with this",
   "guest.reply.works.said": "You said this works for you.",
   "guest.reply.works.arrange":
-    "You said this works for you. It isn't arranged yet, so please reply to the message with your link.",
+    "You said this works for you. {desk} can see that. If you still have to book or send something, reply to the message with your link.",
   "guest.reply.help.said": "{desk} can see that you need help with this.",
   "guest.reply.change": "Change this",
   "guest.done.unasked": "What we didn't ask",

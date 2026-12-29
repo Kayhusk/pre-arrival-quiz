@@ -8,7 +8,7 @@ import { appliesTo, isYes, stayQuestions, topicsOf } from "./stay.ts";
 import { isHalf, isMissed } from "./triage.ts";
 import type { StayAnswer, Topic } from "./stay.ts";
 import type { Reply } from "./triage.ts";
-import { partAbout, partsNotTold, rulesAbout } from "./rules-page.ts";
+import { partAbout, partsNotTold, rulesLeft } from "./rules-page.ts";
 import { isOpen } from "./model.ts";
 import type { Arrival, Attempt, Question, Quiz } from "./model.ts";
 import { requestId } from "./idempotency.ts";
@@ -219,10 +219,9 @@ export function resultPage(
   const press = (topic: string, value: string, label: string, style = "") =>
     `<form method="post" action="${path}/reply">${hidden("topic", topic)}${hidden("requestId", requestId())}<button${style && ` class="${style}"`} name="reply" value="${value}">${h(label)}</button></form>`;
   const reply = (...parts: string[]) => `<div class="reply">${parts.join("")}</div>`;
-  const placed = new Set<Question>(),
-    toldHere: string[] = [];
-  /** What the guest told us about comes first: its rules, and whether they work for this guest. */
-  const mine = Object.entries(stay)
+  /** The questions a topic's card answers. A question about two topics stands under the first one. */
+  const placed = new Set<Question>();
+  const asked = Object.entries(stay)
     .filter(([, said]) => said.answer !== "no")
     .map(([id, said]) => {
       const rules = inReadingOrder(
@@ -235,18 +234,28 @@ export function resultPage(
             appliesTo(q, attempt.stay, topics) === (isYes(said.answer) ? "yes" : "maybe"),
         ),
       );
-      // Somebody who isn't sure yet only gets a card if there is a question to go back to.
-      if (!rules.length && (!isYes(said.answer) || quiz.questions.some((q) => topicsOf(q, topics).includes(id))))
-        return "";
-      // No question was about it: the guest reads here what the house says, before we ask whether it works.
-      const words = topics.find((topic) => topic.id === id)?.words ?? [id],
-        says = rules.length ? [] : rulesAbout(current.rulesText, words);
-      toldHere.push(...says);
       rules.forEach((q) => placed.add(q));
+      return { id, said, rules };
+    });
+  const missed = quiz.questions.filter((q) => !right(q) && !placed.has(q) && concerns(q));
+  const toldHere = [...placed, ...missed].flatMap(told).filter(stands);
+  /** What the guest told us about comes first: every rule of the house on it, whatever we asked, and whether it works for this guest. */
+  const mine = asked
+    .map(({ id, said, rules }) => {
+      const words = topics.find((topic) => topic.id === id)?.words ?? [id],
+        known = quiz.questions.some((q) => topicsOf(q, topics).includes(id)),
+        more = isYes(said.answer) ? rulesLeft(current.rulesText, words, toldHere) : [];
+      // Somebody who isn't sure yet only gets a card if there is a question to go back to.
+      if (!rules.length && !more.length && (!isYes(said.answer) || known)) return "";
+      toldHere.push(...more);
       const answered = replies[id],
-        arrange = rules.some((q) => q.beforeArrival && isMissed(of(q)));
+        arrange = rules.some((q) => q.beforeArrival);
+      const label = rules.length ? "guest.done.also" : known ? "guest.done.says" : "guest.done.unasked.topic";
+      const also = more.length
+        ? `<div class="block also"><p class="quiet">${h(t(label))}</p>${more.map(quote).join("")}</div>`
+        : "";
       return `<section class="topic" id="topic-${h(id)}"><h3>${h(said.says)}</h3>
-      ${answers(rules) || (says.length ? `<div class="block"><p class="quiet">${h(t("guest.done.unasked.topic"))}</p>${says.map(quote).join("")}</div>` : `<p>${h(t("guest.done.unasked.topic"))} <a href="${link}#${partAbout(current.rulesText, words)}">${h(t("guest.done.unasked.link"))}</a></p>`)}
+      ${answers(rules) + also || `<p>${h(t("guest.done.unasked.topic"))} <a href="${link}#${partAbout(current.rulesText, words)}">${h(t("guest.done.unasked.link"))}</a></p>`}
       ${
         answered
           ? reply(
@@ -257,7 +266,6 @@ export function resultPage(
       }</section>`;
     })
     .join("");
-  const missed = quiz.questions.filter((q) => !right(q) && !placed.has(q) && concerns(q));
   const before = inReadingOrder(
       quiz,
       missed.filter((q) => q.beforeArrival),

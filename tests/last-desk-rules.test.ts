@@ -96,6 +96,14 @@ test("an Arrival heading carries the concierge hours, while a mixed pets heading
   const words = (id: string) => config.topics.find((t) => t.id === id)!.words;
   assert(rulesAbout(readRules("pine-court"), words("check-in")).some((rule) => rule.includes("11:00 PM")));
   assert(!rulesAbout(readRules("harbor-lofts"), words("pets")).some((rule) => /smoking/i.test(rule)));
+  for (const house of ["harbor-lofts", "pine-court"])
+    for (const topic of config.topics.filter((t) => t.stay)) {
+      const rules = rulesAbout(readRules(house), topic.words);
+      assert(
+        !rules.some((rule) => rules.some((other) => other !== rule && other.includes(rule))),
+        `${house} ${topic.id}`,
+      );
+    }
 });
 
 test("Works never removes an animal prohibition from a message, including when another topic needs help", async () => {

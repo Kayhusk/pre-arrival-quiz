@@ -221,16 +221,52 @@ test('what the guest told us about comes first, with a question whether it works
   );
 });
 
+test("a yes to a car, an animal or visitors shows every rule of the house on it, whatever the quiz asked, and none twice", () => {
+  const words = (id: string) => config.topics.find((topic) => topic.id === id)!.words;
+  // The case of a new set: its only parking question is about something else than the height.
+  const only = {
+    ...live,
+    questions: live.questions.filter((q) => q.id === parking.id || q.section !== "Parking"),
+  };
+  const narrow = {
+    ...only,
+    questions: only.questions.map((q) =>
+      q.id === parking.id
+        ? {
+            ...q,
+            quotes: ["A car parked in the garage without a booking is towed at the owner's expense."],
+            contextQuotes: [],
+            options: q.options.map((o) => ({ ...o, quote: "is towed at the owner's expense" })),
+          }
+        : q,
+    ),
+  };
+  for (const picks of [{}, { [parking.id]: [wrongIn(live, parking.id).id] }] as Record<string, string[]>[]) {
+    const page = result(narrow, picks, { stay: say({ parking: "yes", pets: "yes", visitors: "yes" }) });
+    for (const id of ["parking", "pets", "visitors"]) {
+      const from = page.indexOf(`id="topic-${id}"`),
+        card = page.slice(from, page.indexOf("</section>", from)),
+        quotes = [...card.matchAll(/<blockquote class="rule">&ldquo;(.*?)&rdquo;/g)].map((m) => m[1]);
+      for (const rule of rulesAbout(live.rulesText, words(id)))
+        for (const { segment } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(rule))
+          assert.equal(quotes.filter((quote) => quote.includes(h(segment.trim()))).length, 1, `${id}: ${segment}`);
+    }
+    assert(page.includes("The house rules also say:") && page.includes("Vehicles taller than 2.0 m do not fit"));
+  }
+  assert(!result(narrow, {}, { stay: say({ parking: "no" }) }).includes("Vehicles taller than 2.0 m do not fit"));
+});
+
 test('"works for me" says what is still to arrange, "I need help" that the desk sees it, both can be changed', () => {
   const stay = say({ parking: "yes" }),
     picks = { [parking.id]: [wrongIn(live, parking.id).id] };
   const works = result(live, picks, { stay, replies: { parking: "works" } });
   assert(
-    works.includes("It isn&#39;t arranged yet, so please reply to the message with your link.") &&
+    works.includes("The front desk can see that. If you still have to book or send something, reply to the message") &&
       !works.includes('value="works"') &&
       works.includes(">Change this</button>"),
   );
-  assert(!result(live, {}, { stay, replies: { parking: "works" } }).includes("arranged yet"));
+  // The desk may have arranged it since: the page never says that it isn't.
+  assert(!works.includes("arranged"));
   assert(
     result(live, {}, { stay, replies: { parking: "help" } }).includes(
       "The front desk can see that you need help with this.",

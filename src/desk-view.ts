@@ -2,7 +2,7 @@ import { config, getBuilding } from "./config.ts";
 import { listed, t } from "./text.ts";
 import { h } from "./view-common.ts";
 import { subjectImage, subjectName, topicInSentence } from "./subjects.ts";
-import { dayInZone, readAt } from "./dates.ts";
+import { addDays, dayInZone, readAt } from "./dates.ts";
 import { clock, hidden, rule, staffPage, unique } from "./staff-common.ts";
 import { requestId } from "./idempotency.ts";
 import type { DeskRow, Issue, Unasked } from "./model.ts";
@@ -105,9 +105,9 @@ export function deskPage(
       .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / config.messageLineLength)), 1);
     return `<details><summary>${h(t("desk.show"))}</summary><textarea class="field message" id="m-${h(row.arrival.id)}" rows="${lines}" readonly aria-label="${h(t("desk.message", { name: row.arrival.guestName }))}">${h(text)}</textarea></details>`;
   };
-  const fold = (issues: Issue[]) =>
+  const fold = (issues: Issue[], label: "desk.more" | "desk.missedrules" = "desk.more") =>
     issues.length
-      ? `<details><summary>${h(t("desk.more", { x: issues.length }))}</summary><ul class="cases">${topicCards(issues)}</ul></details>`
+      ? `<details><summary>${h(t(label, { x: issues.length }))}</summary><ul class="cases">${topicCards(issues)}</ul></details>`
       : "";
   const did = ({ arrival, actions }: DeskRow) => {
     if (arrival.id !== just.guest) return "";
@@ -134,7 +134,10 @@ export function deskPage(
   const why = (row: DeskRow) => {
     const topics = listed(row.help.filter(Boolean).map(topicInSentence)),
       reasons = contacts(row).map((i) => (i.place.place === "contact" ? i.place.reason : ""));
-    if (row.help.length) return topics ? t("desk.why.help", { topics }) : t("desk.why.help.any");
+    if (row.help.length)
+      return !topics
+        ? t("desk.why.help.any")
+        : t(row.help.includes("") ? "desk.why.help.both" : "desk.why.help", { topics });
     return row.blank
       ? t("desk.why.blank")
       : t(
@@ -145,10 +148,23 @@ export function deskPage(
               : "desk.why.costly",
         );
   };
+  /** Whoever comes today or tomorrow and still needs something never stands behind a closed fold. */
+  const soonest = (row: DeskRow) => [when.today, addDays(when.today, 1)].includes(row.arrival.arrivalDate);
+  /** Brings something that has to be arranged and knows the rule. It stays in sight on every day, also when there is something to tell. */
+  const arranges = (row: DeskRow) => row.issues.some((i) => i.place.place === "quiet");
+  const open = (row: DeskRow) =>
+    row.state === "contact" ||
+    (row.state === "none" && soonest(row)) ||
+    (row.state === "tell" && (soonest(row) || arranges(row)));
   const show = (row: DeskRow): string => {
     const { messageSentAt: sent, settledAt, outcome } = row.actions,
       undo = button(row, "undo", t("desk.undo"), "plain"),
-      rest = row.issues.filter((i) => i.place.place !== "contact" && !i.knew);
+      rest = row.issues.filter((i) => i.place.place !== "contact" && !i.knew),
+      brings = row.stay.length ? `<br><span class="quiet">${h(row.stay.join(" · "))}</span>` : "",
+      told = sent ? `<br>${h(t("desk.sentby.none", { time: time(sent) }))}` : "",
+      send =
+        copy(row, t("desk.copy"), !sent && soonest(row) ? "main" : "") +
+        form(row, sent ? undo : button(row, "sent", t("desk.sent")));
     if (settledAt)
       return line(
         row,
@@ -188,9 +204,9 @@ export function deskPage(
     if (row.state === "none") {
       return line(
         row,
-        "line",
-        h(sent ? t("desk.sentby.none", { time: time(sent) }) : t(row.attempt ? "desk.started" : "desk.state.none")),
-        copy(row, t("desk.copy")) + form(row, sent ? undo : button(row, "sent", t("desk.sent"))),
+        soonest(row) ? "card" : "line",
+        `<strong>${h(t(row.attempt ? "desk.started" : "desk.state.none"))}</strong>${told}`,
+        send,
         "",
         message(row),
       );
@@ -198,13 +214,26 @@ export function deskPage(
     if (row.state === "tell")
       return line(
         row,
-        "line",
+        open(row) ? "card" : "line",
+        `<strong>${h(t("desk.why.tell"))}</strong>${brings}${told}`,
+        send + (arranges(row) ? form(row, button(row, "arranged", t("desk.arranged"))) : ""),
         "",
-        copy(row, t("desk.copy")),
-        topicCards(row.issues.filter((i) => i.place.place === "tell")),
+        message(row) +
+          fold(
+            row.issues.filter((i) => i.place.place === "tell"),
+            "desk.missedrules",
+          ),
+      );
+    if (row.state === "quiet")
+      return line(
+        row,
+        "line",
+        `${h(row.stay.join(" · "))}<br><span class="quiet">${h(t(row.issues.every((i) => i.works || i.place.place !== "quiet") ? "desk.quiet.works" : "desk.quiet"))}</span>`,
+        copy(row, t("desk.copy")) + form(row, button(row, "arranged", t("desk.arranged"))),
+        "",
         message(row),
       );
-    return line(row, "line", h(row.state === "quiet" ? t("desk.quiet", { says: row.stay.join(", ") }) : ""));
+    return line(row, "line", h(row.stay.join(" · ")));
   };
   const group = (list: DeskRow[], label: "desk.without" | "desk.tell" | "desk.nothing") =>
     list.length
@@ -214,22 +243,22 @@ export function deskPage(
     const here = recent.filter((r) => r.arrival.arrivalDate === date).sort((a, c) => rank(a) - rank(c)),
       name = when.day(date),
       full = when.date(date);
-    const open = here.filter((r) => r.state === "contact"),
-      quiet = here.filter((r) => r.state === "quiet"),
+    const first = ["contact", "none", "tell"].flatMap((state) => here.filter((r) => r.state === state && open(r))),
+      arrange = here.filter((r) => r.state === "quiet"),
       folds =
         group(
-          here.filter((r) => r.state === "none"),
+          here.filter((r) => r.state === "none" && !open(r)),
           "desk.without",
         ) +
         group(
-          here.filter((r) => r.state === "tell"),
+          here.filter((r) => r.state === "tell" && !open(r)),
           "desk.tell",
         ) +
         group(
           here.filter((r) => r.state === "ok"),
           "desk.nothing",
         );
-    return `<section class="day"><h2>${h(name)}${name === full ? "" : ` <span>${h(full)}</span>`}</h2>${open.length + quiet.length ? `<ul>${[...open, ...quiet].map(show).join("")}</ul>` : ""}${folds && `<div class="folds">${folds}</div>`}</section>`;
+    return `<section class="day"><h2>${h(name)}${name === full ? "" : ` <span>${h(full)}</span>`}</h2>${first.length ? `<ul>${first.map(show).join("")}</ul>` : ""}${arrange.length ? `<div class="arrange"><p>${h(t("desk.arrange"))}</p><ul>${arrange.map(show).join("")}</ul></div>` : ""}${folds && `<div class="folds">${folds}</div>`}</section>`;
   };
 
   const dates = unique(rows.map((r) => r.arrival.arrivalDate)).sort(),

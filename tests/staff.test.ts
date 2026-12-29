@@ -57,7 +57,7 @@ const cardOf = (page: string, name: string) => {
   return page.slice(from, end < 0 ? undefined : end);
 };
 
-test("the desk goes by day: only who has to be contacted stands open, everybody else is folded and counted", async () => {
+test("the desk goes by day: nobody who comes today or tomorrow and still needs something is folded away", async () => {
   const store = new Store();
   await store.init();
   try {
@@ -67,20 +67,26 @@ test("the desk goes by day: only who has to be contacted stands open, everybody 
     await guest(store, "Later Contact", 6, ["parking"]);
     await guest(store, "Tomorrow Noise", 1, ["noise"]);
     await guest(store, "Tomorrow Fine", 1, []);
+    await guest(store, "Soon None", 2, null);
+    await guest(store, "Soon Noise", 2, ["noise"]);
     const page = deskPage("harbor-lofts", await store.desk("harbor-lofts"), at);
     const order = [
       "<h2>Today",
       "<h3>Today None",
       "<h2>Tomorrow",
       "<h3>Tomorrow Contact",
-      "Not answered yet (1)",
       "<h3>Tomorrow None",
-      "Good to tell them (1)",
+      "Hasn&#39;t started the questions",
       "<h3>Tomorrow Noise",
+      "Good to tell them<",
       "Nothing to do (1)",
       "<h3>Tomorrow Fine",
+      "Not answered yet (1)",
+      "<h3>Soon None",
+      "Good to tell them (1)",
+      "<h3>Soon Noise",
       "<h3>Later Contact",
-    ].map((text) => page.indexOf(text, text.startsWith("Not answered") ? page.indexOf("<h2>Tomorrow") : 0));
+    ].map((text) => page.indexOf(text, text.startsWith("Hasn") ? page.indexOf("<h2>Tomorrow") : 0));
     assert(
       order.every((i) => i > 0),
       JSON.stringify(order),
@@ -89,7 +95,10 @@ test("the desk goes by day: only who has to be contacted stands open, everybody 
       order,
       order.toSorted((a, b) => a - b),
     );
-    assert(page.includes("1 to contact, 2 not answered yet") && page.includes("Arriving later (1)"));
+    assert(page.includes("1 to contact, 3 not answered yet") && page.includes("Arriving later (1)"));
+    // A bare name under "Nothing to do" would hide what the guest brings.
+    const fine = (await store.desk("harbor-lofts")).find((r) => r.arrival.guestName === "Tomorrow Fine")!;
+    assert(deskPage("harbor-lofts", [{ ...fine, stay: ["Bringing an animal"] }], at).includes("Bringing an animal"));
     // What the guest believed, and right below it what the house says. The gym costs nothing and stays in the fold.
     const card = cardOf(page, "Tomorrow Contact"),
       open = card.slice(0, card.indexOf("<details>"));
@@ -118,12 +127,21 @@ test('no car, no word about parking; a clear yes and "I need help" bring a guest
     await guest(store, "Car", 1, ["parking"], [], { parking: "yes" });
     assert.deepEqual(await state("Car"), ["contact", true]);
     const van = await guest(store, "Tall van", 1, [], [], { parking: "yes" });
-    assert.deepEqual(await state("Tall van"), ["quiet", false]);
+    assert.deepEqual(await state("Tall van"), ["quiet", true]);
     assert(
       deskPage("harbor-lofts", await store.desk("harbor-lofts"), at).includes(
-        "Coming by car. Knows the rule, but hasn&#39;t said if it works for them.",
+        '<p>To arrange</p><ul><li class="arrival line"',
       ),
     );
+    const quiet = (await store.desk("harbor-lofts")).find((r) => r.arrival.guestName === "Tall van")!,
+      quietly = (row: typeof quiet) => cardOf(deskPage("harbor-lofts", [row], at), "Tall van");
+    assert(
+      quietly(quiet).includes("Coming by car") &&
+        quietly(quiet).includes("Knows the rule, but hasn&#39;t said if it works for them.") &&
+        quietly(quiet).includes('value="arranged"'),
+    );
+    const says = quietly({ ...quiet, issues: quiet.issues.map((issue) => ({ ...issue, works: true })) });
+    assert(says.includes("Knows the rule and says it works for them.") && says.includes('value="arranged"'));
     const attempt = (await store.latest(van.id))!;
     await store.reply(van.token, attempt.id, "parking", "help");
     const page = deskPage("harbor-lofts", await store.desk("harbor-lofts"), at),
@@ -194,9 +212,7 @@ test("a clear yes to something no question was about reaches the desk by itself,
     await store.reply(ana.token, attempt.id, "visitors", "works");
     const works = await row("Ana");
     assert(
-      works.state === "contact" &&
-        !works.message.includes(rule) &&
-        works.message.includes("you told us this works for you"),
+      works.state === "contact" && works.message.includes(rule) && !works.message.includes("arranged"),
       works.message,
     );
     await store.reply(ana.token, attempt.id, "visitors", "help");
@@ -282,7 +298,7 @@ test("asking for help opens a closed line again and beats a button pressed at th
     assert(
       works.state === "contact" &&
         works.issues[0].works &&
-        deskPage("harbor-lofts", [works], at).includes("Says it works for them, but it isn&#39;t arranged yet."),
+        deskPage("harbor-lofts", [works], at).includes("Says it works for them."),
       "saying it works is no booking",
     );
     assert.deepEqual(await store.attempt(van.token, attempt.id), attempt);
@@ -599,6 +615,52 @@ test("two wrong beliefs under one topic never repeat a rule: the second one show
   }
 });
 
+test("good to tell them can be ticked off and undone; both requests of a guest are visible", async () => {
+  const store = new Store();
+  await store.init();
+  try {
+    const noise = await guest(store, "Noise", 1, ["noise"], [], { parking: "yes" }),
+      attempt = (await store.latest(noise.id))!,
+      row = async () => (await store.desk("harbor-lofts"))[0],
+      card = async () => cardOf(deskPage("harbor-lofts", [await row()], at), "Noise");
+    assert.equal((await row()).state, "tell");
+    assert((await card()).includes('value="sent"') && (await card()).includes("Missed (1)"));
+    await store.mark(noise.id, attempt.id, "sent", "", (await row()).actions.revision);
+    assert((await card()).includes("Message sent at") && (await card()).includes('value="undo"'));
+    await store.reply(noise.token, attempt.id, "", "help");
+    assert((await card()).includes("Would like to hear from you") && !(await card()).includes("Asked for help"));
+    await store.reply(noise.token, attempt.id, "parking", "help");
+    assert((await card()).includes("Asked for help with parking, and would like to hear from you"));
+  } finally {
+    await store.close();
+  }
+});
+
+test("who brings something to arrange and only has to be told something else stays in sight on every day, with Arranged", async () => {
+  const store = new Store();
+  await store.init();
+  try {
+    await guest(store, "Car and noise", 5, ["noise"], [], { parking: "yes" });
+    const row = async () => (await store.desk("harbor-lofts"))[0];
+    assert.equal((await row()).state, "tell");
+    const page = deskPage("harbor-lofts", [await row()], at),
+      card = cardOf(page, "Car and noise");
+    assert(
+      !page.includes("Good to tell them (1)") && card.includes('value="arranged"') && card.includes("Coming by car"),
+    );
+    await store.mark(
+      (await row()).arrival.id,
+      (await row()).attempt!.id,
+      "arranged",
+      "",
+      (await row()).actions.revision,
+    );
+    assert(cardOf(deskPage("harbor-lofts", [await row()], at), "Car and noise").includes("Arranged at"));
+  } finally {
+    await store.close();
+  }
+});
+
 test("a yes the rules page answers only under a heading reaches the desk with the way to that heading", async () => {
   const store = new Store();
   await store.init();
@@ -608,7 +670,9 @@ test("a yes the rules page answers only under a heading reaches the desk with th
       store.source = () => page;
       return (await store.desk("harbor-lofts"))[0];
     };
-    const headed = await row("# House rules\n\n## Quiet\n\nQuiet from 10 PM.\n\n## Visitors\n\nUntil 10 PM, please.\n"),
+    const headed = await row(
+        "# House rules\n\n## Quiet\n\nQuiet from 10 PM.\n\n## Smoking and visitors\n\nUntil 10 PM, please.\n",
+      ),
       card = cardOf(deskPage("harbor-lofts", [headed], at), "Ana");
     assert(
       headed.state === "contact" &&
