@@ -1,10 +1,11 @@
 import { localRuntime } from '../src/runtime.ts';
 import { seedDemo } from '../src/demo.ts';
+import { localOpen, staffCodes } from '../src/roles.ts';
 
 try {
   const base=process.argv[2]??localRuntime().origin;
   const code=process.env.DESK_ACCESS_CODE?.trim();
-  if (!code) {
+  if (!code && !localOpen(new URL(base).origin,staffCodes())) {
     console.error('Set DESK_ACCESS_CODE in the environment before adding sample guests.');
     process.exitCode=1;
   } else {
