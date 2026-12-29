@@ -11,6 +11,7 @@ import type { Reply } from './triage.ts';
 import { partAbout, partsNotTold } from './rules-page.ts';
 import { isOpen } from './model.ts';
 import type { Arrival, Attempt, Question, Quiz } from './model.ts';
+import { requestId } from './idempotency.ts';
 import { arrivalDay, dayInZone } from './dates.ts';
 import { h, clean, hidden, quote, root, layout, sentenceStart } from './view-common.ts';
 
@@ -43,13 +44,15 @@ export function waitingPage(arrival: Arrival, reason: string, now = new Date()) 
 /** A few facts about the trip, before the first question. Every one of them can be left out. */
 export function stayPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, { elsewhere = false, back = '' } = {}) {
   const choices = (topic: Topic): [StayAnswer, string][] => [['no', t('guest.stay.no')], ['yes', topic.stay!.more?.one ?? t('guest.stay.yes')], ...(topic.stay!.more ? [['more', topic.stay!.more.more] as [StayAnswer, string]] : []), ['unsure', t('guest.stay.unsure')]];
+  /** Nobody can say whether they arrive outside check-in hours without the hours. Only what stands on the page is shown. */
+  const hours = (getBuilding(arrival.buildingId).checkInHours ?? []).filter(onPage(quiz.rulesText));
   return layout(`${t('guest.stay.title')} · ${getBuilding(arrival.buildingId).name}`, `
     <h1>${h(t('guest.stay.title'))}</h1>
     <p class="quiet">${h(t('guest.stay.text'))}</p>
     ${elsewhere ? `<p class="notice" role="status">${h(t('guest.elsewhere'))}</p>` : ''}
     <form method="post" action="${root(arrival.token, attempt.id)}/stay">
       ${hidden('revision', attempt.revision)}${back ? hidden('back', back) : ''}
-      ${stayQuestions(config.topics, quiz.rulesText).map(topic => `<fieldset class="trip"><legend>${h(topic.stay!.ask)}</legend><div class="${topic.stay!.more ? 'four' : ''}">${choices(topic).map(([value, label]) => `<label><input type="radio" name="stay-${h(topic.id)}" value="${value}"${attempt.stay?.[topic.id]?.answer === value ? ' checked' : ''}><span>${h(label)}</span></label>`).join('')}</div></fieldset>`).join('')}
+      ${stayQuestions(config.topics, quiz.rulesText).map(topic => `<fieldset class="trip"><legend>${h(topic.stay!.ask)}</legend>${topic.stay!.onlyAdds ? hours.map(rule => `<p class="quiet">${clean(rule)}</p>`).join('') : ''}<div class="${topic.stay!.more ? 'four' : ''}">${choices(topic).map(([value, label]) => `<label><input type="radio" name="stay-${h(topic.id)}" value="${value}"${attempt.stay?.[topic.id]?.answer === value ? ' checked' : ''}><span>${h(label)}</span></label>`).join('')}</div></fieldset>`).join('')}
       <button class="main">${h(t('guest.stay.next'))}</button>
     </form>`);
 }
@@ -111,8 +114,9 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
     return blocks.map(block => `<div class="block">${block.thoughts.join('')}${holds(block.rules)}</div>`).join(''); };
   const cards = (questions: Question[]) => [...new Set(questions.map(q => q.condition))].map(about => `<article class="answer"><h3>${h(about)}</h3>${answers(questions.filter(q => q.condition === about))}</article>`).join('');
 
-  const form = (topic: string, buttons: string) => `<form class="reply" method="post" action="${path}/reply">${hidden('topic', topic)}${buttons}</form>`;
-  const press = (value: string, label: string, style = '') => `<button${style && ` class="${style}"`} name="reply" value="${value}">${h(label)}</button>`;
+  /** Every button is a form with its own key, so that the browser's Back can still lead to the other one. */
+  const press = (topic: string, value: string, label: string, style = '') => `<form method="post" action="${path}/reply">${hidden('topic', topic)}${hidden('requestId', requestId())}<button${style && ` class="${style}"`} name="reply" value="${value}">${h(label)}</button></form>`;
+  const reply = (...parts: string[]) => `<div class="reply">${parts.join('')}</div>`;
   const placed = new Set<Question>();
   /** What the guest told us about comes first: its rules, and whether they work for this guest. */
   const mine = Object.entries(stay).filter(([, said]) => said.answer !== 'no').map(([id, said]) => {
@@ -120,11 +124,11 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
     // Somebody who isn't sure yet, or arrives late, only gets a card if there is a rule to read.
     if (!rules.length && (!isYes(said.answer) || topics.find(topic => topic.id === id)?.stay?.onlyAdds || quiz.questions.some(q => topicsOf(q, topics).includes(id)))) return '';
     rules.forEach(q => placed.add(q));
-    const reply = replies[id], arrange = rules.some(q => q.beforeArrival && isMissed(of(q)));
+    const answered = replies[id], arrange = rules.some(q => q.beforeArrival && isMissed(of(q)));
     return `<section class="topic" id="topic-${h(id)}"><h3>${h(said.says)}</h3>
       ${answers(rules) || `<p>${h(t('guest.done.unasked.topic'))} <a href="${link}#${partAbout(current.rulesText, topics.find(topic => topic.id === id)?.words ?? [id])}">${h(t('guest.done.unasked.link'))}</a></p>`}
-      ${reply ? form(id, `<p role="status">${h(t(reply === 'help' ? 'guest.reply.help.said' : arrange ? 'guest.reply.works.arrange' : 'guest.reply.works.said', { desk }))}</p>${press('', t('guest.reply.change'), 'plain')}`)
-        : `<p class="ask">${h(t('guest.reply.ask'))}</p>${form(id, press('works', t('guest.reply.works')) + press('help', t('guest.reply.help')))}`}</section>`;
+      ${answered ? reply(`<p role="status">${h(t(answered === 'help' ? 'guest.reply.help.said' : arrange ? 'guest.reply.works.arrange' : 'guest.reply.works.said', { desk }))}</p>`, press(id, '', t('guest.reply.change'), 'plain'))
+        : `<p class="ask">${h(t('guest.reply.ask'))}</p>${reply(press(id, 'works', t('guest.reply.works')), press(id, 'help', t('guest.reply.help')))}`}</section>`;
   }).join('');
   const missed = quiz.questions.filter(q => !right(q) && !placed.has(q) && concerns(q));
   const before = inReadingOrder(quiz, missed.filter(q => q.beforeArrival)), later = inReadingOrder(quiz, missed.filter(q => !q.beforeArrival));
@@ -135,8 +139,8 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
     const items = `<ul class="parts">${some.map(p => `<li><a href="${link}#${p.id}">${h(p.title)}</a></li>`).join('')}</ul>`;
     return !some.length ? '' : some.length > config.partsShown ? `<details><summary>${h(t(label))} ${h(t('guest.done.unasked.many', { x: some.length }))}</summary>${items}</details>` : `<p>${h(t(label))}</p>${items}`;
   };
-  const ask = replies[''] === 'help' ? form('', `<p role="status">${h(t('guest.ask.said', { desk }))}</p>${press('', t('guest.ask.undo'), 'plain')}`)
-    : `<p>${h(t('guest.ask.text', { desk: b.desk }))}</p>${form('', press('help', t('guest.ask.button')))}`;
+  const ask = replies[''] === 'help' ? reply(`<p role="status">${h(t('guest.ask.said', { desk }))}</p>`, press('', '', t('guest.ask.undo'), 'plain'))
+    : `<p>${h(t('guest.ask.text', { desk: b.desk }))}</p>${reply(press('', 'help', t('guest.ask.button')))}`;
   const all = quiz.questions.map(q => `<li><h3>${h(q.prompt)}</h3>${concerns(q) ? '' : `<p class="quiet">${h(t('guest.done.no'))}</p>`}${thought(q)}<ul class="picks">${q.options.filter(o => q.correctOptionIds.includes(o.id)).map(o => `<li><strong>${h(t('guest.opt.right'))}${attempt.answers[q.id]?.optionIds.includes(o.id) ? `, ${h(t('guest.opt.picked'))}` : ''}</strong> ${h(o.text)}</li>`).join('')}</ul></li>`).join('');
   const news = current.rulesText === quiz.rulesText ? '' : `<p class="notice">${h(t(quiz.questions.some(q => told(q).some(rule => !stands(rule))) ? 'guest.changed.some' : 'guest.changed'))}</p>`;
   return layout('Your answers', `
@@ -146,7 +150,7 @@ export function resultPage(arrival: Arrival, attempt: Attempt, quiz: Quiz, curre
     ${quiz.questions.every(right) ? `<p>${h(t('guest.done.allright'))}</p>` : ''}
     ${mine || before.length ? `<section class="section"><h2>${h(t('guest.done.before'))}</h2>${mine}${cards(before)}</section>` : ''}
     ${later.length ? `<section class="section"><h2>${h(t('guest.done.know'))}</h2>${cards(later)}</section>` : ''}
-    <section class="section"><h2>${h(t('guest.done.unasked'))}</h2>${links('guest.done.unasked.all', parts.filter(p => !p.some))}${links('guest.done.unasked.some', parts.filter(p => p.some))}<a class="rules-link" href="${link}">${h(t('guest.done.rules'))}</a></section>
+    <section class="section">${parts.length ? `<h2>${h(t('guest.done.unasked'))}</h2>` : ''}${links('guest.done.unasked.all', parts.filter(p => !p.some))}${links('guest.done.unasked.some', parts.filter(p => p.some))}<a class="rules-link" href="${link}">${h(t('guest.done.rules'))}</a></section>
     <section class="section" id="topic-"><h2>${h(t('guest.ask.title'))}</h2>${b.deskContact ? `<a class="button" href="${h(b.deskContact)}">${h(t('guest.ask.call', { desk: b.desk }))}</a>` : ''}${ask}</section>
     <details class="all"><summary>${h(t('guest.done.all'))}</summary><ol>${all}</ol><p class="quiet small">${h(t('guest.done.points', { s: attempt.result!.finalScore.toFixed(1), max: Number(quiz.settingsSnapshot?.maxPoints ?? config.maxPoints) }))}</p></details>`);
 }

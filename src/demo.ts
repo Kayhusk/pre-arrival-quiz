@@ -4,7 +4,7 @@ import { dayInZone, addDays } from './dates.ts';
 import { subjectFor } from './subjects.ts';
 import type { Store } from './store.ts';
 
-type Demo = {buildingId:string;name:string;days:number;notTaken?:boolean;changes?:Record<string,'wrong'|'partial'|'unsure'>;state?:'sent'|'arranged'};
+type Demo = {buildingId:string;name:string;oldName?:string;days:number;notTaken?:boolean;changes?:Record<string,'wrong'|'partial'|'unsure'>;state?:'sent'|'arranged'};
 const guests: Demo[] = JSON.parse(readFileSync('fixtures/demo-guests.json','utf8'));
 
 /** The desk can install only these fixtures. The script never receives an answer key or a guest link. */
@@ -22,16 +22,17 @@ export async function seedDemo(base: string, code = '', _now = new Date()) {
 
 // Older releases created the entire dated set without a marker. Never infer a sample from a name alone.
 async function recogniseFixtureSet(store:Store) {
+  const old=guests.map(g=>g.oldName??'Demo '+g.name);
   const rows=(await store.db.query<{id:string;name:string;house:string;day:string;moving:number|null}>(
     'SELECT id,guest_name AS name,building_id AS house,arrival_date AS day,demo_days AS moving FROM arrivals WHERE guest_name=ANY($1::text[])',
-    [guests.map(g=>g.name)])).rows;
-  if(rows.some(row=>row.moving!=null)) return;
-  const matches=guests.map(g=>rows.filter(r=>r.house===g.buildingId&&r.name===g.name));
+    [old])).rows;
+
+  const matches=guests.map((g,i)=>rows.filter(r=>r.house===g.buildingId&&r.name===old[i]));
   if(!matches.every(list=>list.length===1)) return;
   const firstDays=matches.map(([row],i)=>addDays(row.day,-guests[i].days));
-  if(new Set(firstDays).size!==1) return;
+  if(new Set(firstDays).size!==1&&!matches.every(([r],i)=>r.moving===guests[i].days)) return;
   await store.db.transaction(async tx=>{
-    for(const [i,[row]] of matches.entries()) await tx.query('UPDATE arrivals SET is_demo=true,demo_days=$1 WHERE id=$2 AND demo_days IS NULL',[guests[i].days,row.id]);
+    for(const [i,[row]] of matches.entries()) await tx.query('UPDATE arrivals SET is_demo=true,demo_days=$1,guest_name=$3 WHERE id=$2',[guests[i].days,row.id,guests[i].name]);
   });
 }
 

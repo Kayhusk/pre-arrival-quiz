@@ -5,6 +5,8 @@ import type { Facts } from '../src/triage.ts';
 import { appliesTo, notAsked, stayQuestions, topicsOf } from '../src/stay.ts';
 import type { Stay, StayAnswer, Topic } from '../src/stay.ts';
 import type { Question } from '../src/model.ts';
+import { config } from '../src/config.ts';
+import { checkedRecordings as checkedQuizzes } from '../src/quizzes.ts';
 
 const topics: Topic[] = [
   { id: 'parking', name: 'Parking', words: ['parking', 'garage', 'cars?'], stay: { ask: 'Are you, or is a visitor of yours, coming by car?', says: 'Coming by car', more: { one: 'One car', more: 'More than one', says: 'Coming with more than one car' } } },
@@ -89,4 +91,11 @@ test('older questions find their topic by their own words, and only topics on th
   assert.deepEqual(topicsOf(q({ topics: ['other'], quotes: ['Smoking is allowed only in the marked area behind the parking lot.'], section: 'Smoking' }), [...topics, { id: 'smoking', name: 'Smoking', words: ['smoking'] }]), ['smoking']);
   assert.deepEqual(stayQuestions(topics, 'Dogs are welcome. Check-in is from 3 PM. Quiet hours start at 9.').map(topic => topic.id), ['pets', 'check-in']);
   assert.deepEqual(notAsked(stay({ parking: 'yes', pets: 'yes' }), [rules.towing], topics).map(topic => topic.id), ['pets']);
+});
+
+test('the quizzes in use: every question finds its topic, so a guest without an animal is never bothered about pets', () => {
+  const live = checkedQuizzes().flatMap(quiz => quiz.questions), named = (condition: RegExp) => live.filter(question => condition.test(question.condition)).map(question => topicsOf(question, config.topics)[0]);
+  assert.deepEqual([named(/pet/i), named(/smoke/i), named(/damaged/i)].map(ids => [...new Set(ids)]), [['pets'], ['smoking'], ['deposits']]);
+  for (const question of live.filter(question => /pet/i.test(question.condition))) assert.equal(appliesTo(question, stay({ pets: 'no' }), config.topics), 'no');
+  assert.deepEqual(topicsOf({ quotes: ['A $250 security deposit is held on your card at check-in.'] }, config.topics), ['deposits']);
 });

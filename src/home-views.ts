@@ -35,7 +35,7 @@ export function home(open=false, full=false) {
 export function registration(buildingId:string, now=new Date(), problem='') {
   const b=getBuilding(buildingId), today=dayInZone(b.timeZone,now), last=addDays(today,config.arrivalWindowDays);
   const notice=problem==='date'?t('try.problem.date',{day:arrivalDay(last,today)}):problem==='name'?t('try.problem.name'):'';
-  return staffPage(b.id,'booking',t('try.title'),b.name,`
+  return staffPage(b.id,'booking',t('try.title',{building:b.name}),'',`
     <section class="booking"><div class="place">${houseArt(b)}
       <div class="booking-body">
         <p>${h(t('try.text'))}</p>
@@ -53,17 +53,15 @@ export function registration(buildingId:string, now=new Date(), problem='') {
     </div></section>`);
 }
 
-export function bookingLink(arrival:Arrival, origin:string, now:Date) {
-  const b=getBuilding(arrival.buildingId), url='/guest/'+encodeURIComponent(arrival.token);
-  return staffPage(b.id,'booking',t('try.ready',{name:arrival.guestName}),'',`
+export function bookingLink(arrival:Arrival, message:string, now:Date) {
+  const b=getBuilding(arrival.buildingId),day=arrivalDay(arrival.arrivalDate,dayInZone(b.timeZone,now));
+  return staffPage(b.id,'booking',t('try.ready',{name:arrival.guestName,day}),'',`
     <section class="booking"><div class="place booking-body">
-      <p>${h(t('try.when',{building:b.name,day:arrivalDay(arrival.arrivalDate,dayInZone(b.timeZone,now))}))}</p>
       <details open><summary>${h(t('try.url'))}</summary>
-        <textarea readonly rows="3" aria-label="${h(t('try.url'))}" id="guest-link">${h(origin+url)}</textarea>
+        <textarea readonly rows="7" aria-label="${h(t('try.url'))}" id="guest-link">${h(message)}</textarea>
         <button class="main" hidden data-copy="guest-link">${h(t('try.copy'))}</button>
       </details>
       <p id="copy-status" role="status" data-copied="${h(t('try.copied'))}" data-failed="${h(t('try.failed'))}"></p>
-      <nav><a href="${h(url)}">${h(t('try.view'))}</a>
-        <a href="/desk?building=${h(b.id)}">${h(t('try.back'))}</a></nav>
+      <nav><a href="/desk?building=${h(b.id)}">${h(t('try.back'))}</a></nav>
     </div></section>`);
 }

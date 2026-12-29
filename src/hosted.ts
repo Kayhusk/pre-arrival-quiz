@@ -17,9 +17,9 @@ export function localHandler(store:Store, origin:string, codes=staffCodes()) {
   return protectedHandler(async()=>store, origin, codes, { local: true });
 }
 
-function door(res: ServerResponse, role:StaffRole, retry: string | null, closed:boolean) {
+function door(res: ServerResponse, role:StaffRole, retry: string | null, closed:boolean, switching?:StaffRole) {
   res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(doorPage(retry === 'wrong', role, closed));
+  res.end(doorPage(retry === 'wrong', role, closed, retry==='expired', switching));
 }
 
 function redirect(res: ServerResponse, url: URL) {
@@ -100,7 +100,7 @@ export function protectedHandler(load:()=>Promise<Store>, origin:string, codes:C
       url.searchParams.delete('access');
       url.searchParams.delete('code');
       resume(url,data);
-      if (!data.has('code')) return redirect(res,url);
+      if (!data.has('code')) {url.searchParams.set('access','expired');return redirect(res,url);}
       if (data.size === 1 && checkCode(data.get('code')!.trim(), code)) {
         res.setHeader('Set-Cookie', sessionCookie(code,scope));
       } else {
@@ -113,6 +113,8 @@ export function protectedHandler(load:()=>Promise<Store>, origin:string, codes:C
       if (checkCode(basicPassword(authorization),code)) return app();
       await pause(config.demoAccess.failureDelayMs);
     }
-    return door(res,role,url.searchParams.get('access'),false);
+    const other=role==='desk'?'manager':'desk';
+    const switching=signedIn(req.headers.cookie,roleCode(codes,other),origin+'/'+other);
+    return door(res,role,url.searchParams.get('access'),false,switching?other:undefined);
   };
 }

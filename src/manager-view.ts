@@ -2,6 +2,7 @@ import {config, getBuilding} from './config.ts';
 import {t} from './text.ts';
 import {h} from './views.ts';
 import {subjectImage} from './subjects.ts';
+import {wholeRules} from './whole-rule.ts';
 import type {Quiz} from './model.ts';
 import type {Store} from './store.ts';
 import {enough, oftenMissed} from './learning.ts';
@@ -37,14 +38,17 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
   const row = (r: Row) => {
     const before = r.before ? `<p class="quiet small prior">${h(t('mgr.before', { n: r.before.didntKnow, s: r.before.shown }))}</p>` : '';
     const again = r.again ? `<p class="quiet small prior">${h(t('learn.compare', { b: r.again.before.didntKnow, bs: r.again.before.shown, n: r.again.since.didntKnow, s: r.again.since.shown }))}</p>` : '';
-    const flag = r.again && enough(r.again.since) ? t(oftenMissed(r.again.since) ? 'learn.still' : 'learn.better') : r.few ? t('mgr.small') : r.didntKnow / r.shown >= config.flagShare ? t('mgr.flag') : '';
+    const flag = r.again && enough(r.again.since) ? t(oftenMissed(r.again.since) ? 'learn.still' : 'learn.better') : !r.few && r.didntKnow / r.shown >= config.flagShare ? t('mgr.flag') : '';
+    // Said once above the list if nobody can go by any number yet, and at the rule only if it is this one.
+    const small = r.few && !few && !(r.again && enough(r.again.since)) ? `<p class="tag">${h(t('mgr.small'))}</p>` : '';
+    const says = (quotes: string[]) => wholeRules(current?.rulesText ?? '', quotes).map(rule).join('');
     const evidence = r.mostCommonWrongPick && r.mostCommonWrongQuote
-      ? `<p class="belief">${h(t('mgr.pick', { option: r.mostCommonWrongPick }))}</p>${rule(r.mostCommonWrongQuote)}`
-      : r.quotes.map(rule).join('');
+      ? `<p class="belief">${h(t('mgr.pick', { option: r.mostCommonWrongPick }))}</p>${says([r.mostCommonWrongQuote])}`
+      : says(r.quotes);
     const rounded=Math.round(100*r.didntKnow/r.shown);
     const percent=rounded===0&&r.didntKnow?'<1%':rounded===100&&r.didntKnow<r.shown?'>99%':rounded+'%';
     const figures = r.didntKnow
-      ? `<p class="count"><strong>${h(percent)}</strong> <span class="each">${h(t('mgr.each',{n:r.didntKnow,s:r.shown}))}</span></p>${bar(r)}<ul class="split">${split(r)}</ul>`
+      ? `<p class="count"><strong>${h(percent)}</strong> <span class="each">${h(t('mgr.each',{n:r.didntKnow,s:r.shown}))}</span></p>${bar(r)}${small}<ul class="split">${split(r)}</ul>`
       : `<p>${h(r.shown === 1 ? t('mgr.known.one') : t('mgr.known.count', { s: r.shown }))}</p>`;
     return `<li>${subjectImage(r, 48)}
       <h2 class="prompt">${h(r.prompt)}</h2>
@@ -72,8 +76,9 @@ export function managerPage(buildingId: string, report: Awaited<ReturnType<Store
   return staffPage(b.id, 'manager', t('mgr.title', { building: b.name }), summary,
     `${report.demoCount?`<p class="quiet hint">${h(t(report.demoCount===1?'mgr.sample':'mgr.samples',{n:report.demoCount}))}</p>`:''}
     ${report.earlierAttempts && report.firstAttempts?`<p class="hint">${h(scope)}</p>`:''}
+    ${report.firstAttempts && few?advice:''}
     ${rules.length ? `<section class="missed"><div class="heads"><span>${h(t('mgr.head.rule'))}</span><span>${h(t('mgr.head.count'))}</span></div><ul>${rules.map(row).join('')}</ul></section>` : ''}
     ${known.length ? `<section class="missed"><h2 class="heads">${h(t('mgr.known', { x: known.length }))}</h2><ul>${known.map(row).join('')}</ul></section>` : ''}
-    ${report.firstAttempts?advice:''}${learnedPart}
+    ${report.firstAttempts && !few?advice:''}${learnedPart}
     ${report.totalArrivals && report.rulesAvailable && !report.earlierAttempts ? `<p class="quiet hint">${h(from === to ? t('mgr.counted.one', { from }) : t('mgr.counted', { from, to }))}</p>` : ''}`);
 }

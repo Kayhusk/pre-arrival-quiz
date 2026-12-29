@@ -18,7 +18,7 @@ test('the manager removes one question once, while the trial ignores guest field
     const post=(path:string,data:Record<string,string>)=>fetch(base+path,{method:'POST',redirect:'manual',body:new URLSearchParams(data)});
     const buildingId='harbor-lofts', quiz=await store.currentQuiz(buildingId);
     const page=await (await fetch(base+'/manager/quizzes?building='+buildingId)).text();
-    assert.match(page,/name="acknowledge" value="1" required/);
+    assert.match(page,/name="acknowledge" value="1"/);
     assert.match(page,/action="\/manager\/remove"/);
     assert(!page.includes('href="/desk'));
     const form={buildingId,requestId:requestId(),quizId:quiz.id,questionId:quiz.questions[0].id,reason:'Two answers sound alike',acknowledge:'1'};
@@ -27,10 +27,17 @@ test('the manager removes one question once, while the trial ignores guest field
     assert.equal((await store.currentQuiz(buildingId)).questions.length,quiz.questions.length-1);
     const stale=await post(remove,{...form,requestId:requestId(),questionId:quiz.questions[1].id});
     assert.equal(stale.status,409);
-    assert.match(await stale.text(),/Nothing was removed/);
+    assert.match(await stale.text(),/nothing was taken out/);
     const sample=await post('/try',{buildingId,requestId:requestId(),guestName:'Fake',arrivalDate:'1970-01-01'});
     const row=await store.arrival(sample.headers.get('location')!.split('/').at(-1)!);
-    assert.equal(row.guestName,config.demoGuestName);
+    assert.equal(row.guestName,config.demoGuestNames[0]);
+    const second=await post('/try',{buildingId,requestId:requestId()});
+    const other=await store.arrival(second.headers.get('location')!.split('/').at(-1)!);
+    assert.notEqual(other.guestName,row.guestName);
+    for(const [query,back] of [['','/'],['?from=desk','/desk?building='+buildingId],['?from=questions','/manager/quizzes?building='+buildingId],['?from=https://other.example','/']]) {
+      const rules=await (await fetch(base+'/rules/'+buildingId+query)).text();
+      assert(rules.includes('href="'+back+'"'));
+    }
     assert.equal(row.arrivalDate,'2027-01-01');
     assert(row.isDemo);
     const link={buildingId,requestId:requestId(),guestName:'Example',arrivalDate:'2027-01-01'};

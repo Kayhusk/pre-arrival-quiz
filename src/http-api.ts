@@ -3,6 +3,8 @@ import {config, getBuilding} from './config.ts';
 import {Store} from './store.ts';
 import {readRules} from './rules.ts';
 import {publicGenerationRun} from './generation-public.ts';
+import {startGeneration,promoteGeneration} from './generation-jobs.ts';
+import {checkedRequestKey} from './idempotency.ts';
 
 import {json, objectBody} from './http-common.ts';
 import {guestApi} from './http-guest.ts';
@@ -17,14 +19,14 @@ export async function apiRoutes(req:IncomingMessage,res:ServerResponse,url:URL,s
       if(liveMatch&&store.generation) {
         const id=getBuilding(liveMatch[1]).id;
         if(method==='GET') { json(res,{ready:store.generation.ready(),run:publicGenerationRun(await store.generation.jobs.latest(id))});return true; }
-        if(method==='POST') { await objectBody(req);const result=await store.generation.make(id);json(res,publicGenerationRun(result),result.status==='active'?201:502);return true; }
+        if(method==='POST') { await objectBody(req);const result=await startGeneration(store.generation,id,{key:checkedRequestKey(req.headers['idempotency-key']),role:'manager',path});json(res,publicGenerationRun(result),202);return true; }
       }
       liveMatch=/^\/raw-rules\/([^/]+)$/.exec(path);
       if(method==='GET'&&liveMatch) {const text=readRules(getBuilding(liveMatch[1]).id);res.writeHead(200,{'Content-Type':'text/markdown; charset=utf-8'});res.end(text);return true;}
       if (method === 'GET' && path === '/api/buildings') { json(res, { buildings: config.buildings.map(({ id,name,desk }) => ({ id,name,desk })) }); return true; }
       if (method === 'POST' && path === '/api/arrivals') {
         const data = await objectBody(req);
-        const arrival = await store.createArrival(data as unknown as { buildingId:string;guestName:string;arrivalDate:string });
+        const arrival = await store.createArrival(data as unknown as { buildingId:string;guestName:string;arrivalDate:string },{key:checkedRequestKey(req.headers['idempotency-key']),role:'desk',path});
         json(res, { ...arrival, guestUrl: `/guest/${arrival.token}` }, 201); return true;
       }
 

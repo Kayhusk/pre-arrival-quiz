@@ -1,0 +1,105 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {Store} from '../src/store.ts';
+import {GenerationStore,type Draft} from '../src/generation-store.ts';
+import {startGeneration,promoteGeneration} from '../src/generation-jobs.ts';
+import type {QuizGeneration} from '../src/generation.ts';
+import {knownRules,matchRules} from '../src/rule-registry.ts';
+import {RuleSource} from '../src/rule-source.ts';
+import {logTo} from '../src/run-log.ts';
+import {QuizGeneration as Engine} from '../src/generation.ts';
+import type {AiClients,ChoiceReply} from '../src/ai-clients.ts';
+
+async function setup() {
+  const now=()=>new Date('2026-12-29T17:00:00Z'),store=new Store('memory://',undefined,now);await store.init();
+  const jobs=new GenerationStore(store.db,now),current=await store.currentQuiz('harbor-lofts');let page=current.rulesText;
+  const source=new RuleSource(store.db,'http://127.0.0.1:8813',{now,fetcher:async()=>new Response(page,{headers:{'content-type':'text/markdown'}})});
+  await source.refresh(current.buildingId);
+  const known=await knownRules(store.db,current.buildingId,[current]),matched=matchRules(current.questions,current.rulesText,known);
+  const draft:Draft={quiz:{...current,id:'job-'+randomUUID(),questions:matched.questions},known,matches:matched.matches,missing:['pets']};
+  return {store,jobs,current,source,draft,setPage:(s:string)=>{page=s;}};
+}
+
+test('held questions never become current until explicitly used, and are applied exactly once with their registry',async()=>{
+  const x=await setup();
+  try {
+    const id=await x.jobs.reserve(x.current.buildingId);await x.jobs.hold(id,{missingTopics:x.draft.missing},x.draft);
+    assert.equal((await x.jobs.latest(x.current.buildingId))!.status,'pending');assert.equal((await x.store.currentQuiz(x.current.buildingId)).id,x.current.id);
+    assert.equal((await x.store.db.query('SELECT id FROM building_rules')).rows.length,0);
+    const g={jobs:x.jobs,source:x.source} as QuizGeneration,identity={key:randomUUID(),role:'manager',path:'/manager/use'};
+    const [one,two]=await Promise.all([promoteGeneration(g,x.current.buildingId,id,identity),promoteGeneration(g,x.current.buildingId,id,identity)]);
+    assert.equal(one!.status,'active');assert.deepEqual(one,two);assert.equal((await x.store.currentQuiz(x.current.buildingId)).id,x.draft.quiz.id);
+    assert((await x.store.db.query('SELECT id FROM building_rules')).rows.length>=x.draft.quiz.questions.length);
+    await assert.rejects(x.jobs.useDraft(id),/no longer waiting/);
+    assert.equal((await x.store.db.query<{used:number}>('SELECT used FROM generation_budgets')).rows[0].used,1);
+  } finally {await x.store.close();}
+});
+
+test('a held form cannot replace a changed current version, changed source or a newer run',async()=>{
+  for(const change of ['source','current','run'] as const) {
+    const x=await setup();
+    try {
+      const id=await x.jobs.reserve(x.current.buildingId);await x.jobs.hold(id,{},x.draft);
+      if(change==='source') {x.setPage(x.current.rulesText+'\nA changed rule.');await x.source.refresh(x.current.buildingId);}
+      if(change==='current') {
+        const other={...x.current,id:'other-'+randomUUID()};
+        await x.store.db.query('INSERT INTO quiz_versions(id,building_id,rules_hash,definition) VALUES ($1,$2,$3,$4)',[other.id,other.buildingId,other.rulesHash,JSON.stringify(other)]);
+        await x.store.db.query('UPDATE current_quizzes SET quiz_id=$2 WHERE building_id=$1',[other.buildingId,other.id]);
+      }
+      if(change==='run') await x.jobs.reserve(x.current.buildingId);
+      await assert.rejects(x.jobs.useDraft(id));
+      assert.notEqual((await x.store.currentQuiz(x.current.buildingId)).id,x.draft.quiz.id);
+      assert.equal((await x.store.db.query('SELECT id FROM quiz_versions WHERE id=$1',[x.draft.quiz.id])).rows.length,0);
+    } finally {await x.store.close();}
+  }
+});
+
+test('concurrent starts return before work ends, spend once and keep one result after completion',async()=>{
+  const x=await setup();let calls=0,release:()=>void=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});
+  const kept:Promise<unknown>[]=[],identity={key:randomUUID(),role:'manager',path:'/manager/quizzes'};
+  const g={jobs:x.jobs,source:x.source,ready:()=>true,unavailableReason:()=>'',make:async(_building:string,id:string)=>{calls++;await gate;await x.jobs.finish(id,{},x.draft.quiz,x.draft);}} as unknown as QuizGeneration;
+  try {
+    const [first,second]=await Promise.all([startGeneration(g,x.current.buildingId,identity,p=>kept.push(p)),startGeneration(g,x.current.buildingId,identity,p=>kept.push(p))]);
+    assert.equal(first.id,second.id);assert.equal(first.status,'running');assert.equal(calls,1);assert.equal(kept.length,1);
+    assert.equal((await x.store.db.query<{used:number}>('SELECT used FROM generation_budgets')).rows[0].used,1);
+    release();await kept[0];
+    const again=await startGeneration(g,x.current.buildingId,identity,p=>kept.push(p));assert.equal(again.status,'active');assert.equal(calls,1);
+    await assert.rejects(startGeneration(g,'pine-court',identity),/already used/);
+    await assert.rejects(startGeneration(g,x.current.buildingId,{...identity,role:'desk'}),/already used/);
+  } finally {release();await Promise.allSettled(kept);await x.store.close();}
+});
+
+test('a failed background run remains a failure on repeat and never spends twice',async()=>{
+  const x=await setup(),kept:Promise<unknown>[]=[],quiet=logTo(()=>{});let calls=0;
+  const g={jobs:x.jobs,ready:()=>true,unavailableReason:()=>'',make:async()=>{calls++;throw new Error('Stand-in failure');}} as unknown as QuizGeneration;
+  try {
+    const identity={key:randomUUID(),role:'manager',path:'/manager/quizzes'};
+    const run=await startGeneration(g,x.current.buildingId,identity,p=>kept.push(p));await Promise.all(kept);
+    assert.equal((await x.jobs.get(run.id))!.status,'failed');
+    const again=await startGeneration(g,x.current.buildingId,identity,p=>kept.push(p));assert.equal(again.status,'failed');assert.equal(calls,1);
+    assert.equal((await x.store.currentQuiz(x.current.buildingId)).id,x.current.id);
+  } finally {quiet();await x.store.close();}
+});
+
+test('the joined engine writes, checks and saves a complete draft with recorded candidates and stand-in services',async()=>{
+  const x=await setup(),quiet=logTo(()=>{});
+  try {
+    const candidates=x.current.generation!.checked!.map(c=>({...c.candidate,pick:'several' as const}));
+    const right=new Set(candidates.flatMap(q=>q.options.filter(o=>o.right).map(o=>o.text)));
+    const usage={inputTokens:1,outputTokens:1,costUsd:0,costKind:'reported' as const};
+    const reply=(choice:string,kinds:string[]):ChoiceReply=>({choice,confidence:1,probabilities:Object.fromEntries(kinds.map(k=>[k,Number(k===choice)])),model:'stand-in',usage});
+    const clients:AiClients={ready:()=>true,
+      write:async(_page,count,covered)=>({output:{questions:candidates.filter(c=>!covered.includes(c.rule)).slice(0,count)},model:'stand-in',usage}),
+      wording:async()=>reply('valid',['valid','invalid','unclear']),
+      relation:async(_page,_question,option)=>reply(right.has(option)?'supports':'contradicts',['supports','contradicts','says_nothing']),
+      quoted:async(_quotes,_question,option)=>reply(right.has(option)?'supports':'contradicts',['supports','contradicts','says_nothing']),
+      about:async()=>reply('behaviour',['bring','arrange','let_in','arrival_facts','behaviour','leaving','charges'])};
+    const engine=new Engine(x.jobs,x.source,clients,x.store.now),result=await engine.make(x.current.buildingId);
+    assert(['active','pending'].includes(result.status),JSON.stringify({error:result.report.error,rejected:result.report.rejections.map(r=>[r.rule,r.code,r.reasons])}));
+    assert(result.report.accepted>=5);assert.equal(result.report.selected,8);
+    assert(result.report.steps.some(s=>s.step==='write'&&s.ok));assert(result.report.steps.some(s=>s.step==='check'&&s.ok));
+    assert(result.report.checked!.every(c=>c.wordingVerdicts?.length===2&&c.quoteVerdicts?.length===4&&c.verdicts.length===4));
+    assert.equal((await x.jobs.get(result.id))!.status,result.status);
+  } finally {quiet();await x.store.close();}
+});

@@ -1,8 +1,9 @@
+import {sessionText} from './text.session.ts';
 import type { StaffRole } from './roles.ts';
 import { t } from './text.ts';
 import { h } from './view-common.ts';
 // The entry page loads before the app. It takes no code, path or guest data.
-export function doorPage(wrong = false, role:StaffRole = 'desk', closed = false): string {
+export function doorPage(wrong = false, role:StaffRole = 'desk', closed = false, expired = false, switching?:StaffRole): string {
   const title=h(t(role==='desk'?'door.desk':'door.manager'));
   return `<!doctype html>
 <html lang="en">
@@ -18,6 +19,8 @@ export function doorPage(wrong = false, role:StaffRole = 'desk', closed = false)
     <div class="paper">
       <h1>${title}</h1>
       ${closed ? `<p>${h(t('door.closed'))}</p>` : `
+      ${expired?`<p role="alert">${h(sessionText.expired)}</p>`:''}
+      ${switching?`<p role="status">${h(sessionText[switching])}</p>`:''}
       <p id="hint">${h(t(role==='desk'?'door.desk.hint':'door.manager.hint'))}</p>
       <form method="post">
         <label for="code">${h(t('door.code'))}</label>

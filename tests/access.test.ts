@@ -85,6 +85,7 @@ test('hosted deep links use an empty one-field door, then resume by GET, with no
     }
     assert.equal(app.loads(),4);
     assert.equal((await app.get('/api/manager',{headers:{cookie}})).status,401);
+    assert.match(await (await app.get('/manager',{headers:{cookie}})).text(),/signs you out as front desk/);
     const second=await app.get('/manager',post({code:manager}));
     const switched=second.headers.get('set-cookie')!.split(';')[0];
     assert.equal(switched.split('=')[0],cookie.split('=')[0]);
@@ -128,7 +129,8 @@ test('a missing or short code or a foreign form never loads the quiz', async () 
     }
     const expired = await app.get('/desk/actions',post({index:'1'}));
     assert.equal(expired.status,303);
-    assert.equal(expired.headers.get('location'),'/desk');
+    assert.equal(expired.headers.get('location'),'/desk?access=expired');
+    assert.match(await (await app.get('/desk?access=expired')).text(),/your last click wasn&#39;t saved/);
     assert.equal(app.loads(),0);
   } finally { short.close(); app.close(); closed.close(); await store.close(); }
 });

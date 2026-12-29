@@ -37,8 +37,8 @@ test('the desk goes by day: only who has to be contacted stands open, everybody 
     // What the guest believed, and right below it what the house says. The gym costs nothing and stays in the fold.
     const card = cardOf(page, 'Tomorrow Contact'), open = card.slice(0, card.indexOf('<details>'));
     assert(/Picked “A spot is included in your reservation”<\/p><blockquote class="says">&ldquo;A spot must be booked in advance/.test(open));
-    for (const condition of ["If you're coming by car", "If you're bringing an animal", 'If you want to check in early']) assert(open.includes(h(condition)));
-    assert(!open.includes('gym') && card.includes('Also missed (1)') && !/[Ss]core|decides nothing/.test(page));
+    for (const topic of ['Parking', 'Animals', 'Arrival and keys']) assert(open.includes(`>${topic}</h4>`), topic);
+    assert(!/gym/i.test(open) && card.includes('Also missed (1)') && !/[Ss]core|decides nothing/.test(page));
   } finally { await store.close(); }
 });
 

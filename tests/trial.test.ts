@@ -8,7 +8,7 @@ test('sample bookings have a shared daily limit and one result per submitted for
   const store=new Store('memory://',undefined,()=>now);
   await store.init();
   try {
-    const submit=(id:string,house='harbor-lofts')=>createTrial(store,house,id,1,'Example');
+    const submit=(id:string,house='harbor-lofts')=>createTrial(store,house,id,1,['Example']);
     const id=randomUUID(),[first,second]=await Promise.all([submit(id),submit(id)]);
     assert.equal(first,second);
     assert.equal((await store.arrival(first)).arrivalDate,'2027-01-01');

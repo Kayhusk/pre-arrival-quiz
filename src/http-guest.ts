@@ -8,6 +8,7 @@ import { isOpen } from './model.ts';
 import type { Arrival, Attempt, Question, Quiz } from './model.ts';
 import { checkPage, notSure, questionPage, resultPage, start, stayPage, waitingPage } from './guest-views.ts';
 import { rulesPage } from './rules-view.ts';
+import { once, onceIfAsked } from './once.ts';
 import { json, html, redirect, revision, formBody, objectBody } from './http-common.ts';
 
 /** Where "Go on" leads: the trip questions, the first question not seen yet, the first one left open, then the page before sending. */
@@ -27,7 +28,8 @@ export async function guestRoutes(req: IncomingMessage, res: ServerResponse, url
   let match = /^\/rules\/([^/]+)$/.exec(path);
   if (method === 'GET' && match) {
     const b = getBuilding(match[1]), token = url.searchParams.get('guest'), arrival = token ? await store.arrival(token) : null, rules = await store.rules(b.id);
-    html(res, rulesPage(b.id, rules.text, arrival?.buildingId === b.id ? `/guest/${arrival.token}` : null, rules.cached ? rules.recordedAt : null));
+    const from=url.searchParams.get('from'), back=from==='desk'?'/desk?building='+b.id:from==='questions'?'/manager/quizzes?building='+b.id:'/';
+    html(res, rulesPage(b.id, rules.text, arrival?.buildingId === b.id ? `/guest/${arrival.token}` : back, rules.cached ? rules.recordedAt : null));
     return true;
   }
   match = /^\/guest\/([^/]+)(\/start)?$/.exec(path);
@@ -71,7 +73,8 @@ export async function guestRoutes(req: IncomingMessage, res: ServerResponse, url
     const data = await formBody(req);
     if (step === 'reply') {
       const topic = data.get('topic') ?? '';
-      await store.reply(token, id, topic, data.get('reply') || null);
+      const { requestId = '', ...pressed } = Object.fromEntries(data);
+      await once(store, 'guest', path, requestId, pressed, store => store.reply(token, id, topic, data.get('reply') || null));
       redirect(res, `${base}#topic-${encodeURIComponent(topic)}`);
       return true;
     }
@@ -140,7 +143,7 @@ export async function guestApi(req: IncomingMessage, res: ServerResponse, url: U
   }
   if (!id || method !== (step === 'submit' || step === 'replies' ? 'POST' : step === 'stay' ? 'PUT' : 'PATCH')) return false;
   const data = await objectBody(req);
-  if (step === 'replies') { json(res, { replies: await store.reply(token, id, data.topic, data.reply) }); return true; }
+  if (step === 'replies') { json(res, { replies: await onceIfAsked(req, store, 'guest', url.pathname, data, store => store.reply(token, id, data.topic, data.reply)) }); return true; }
   if (data.confirmUnanswered !== undefined && typeof data.confirmUnanswered !== 'boolean') throw new AppError(400, 'invalid_confirmation', 'confirmUnanswered must be a boolean.');
   const attempt = step === 'submit' ? await store.submit(token, id, revision(data.revision), data.confirmUnanswered === true)
     : step === 'stay' ? await store.saveStay(token, id, revision(data.revision), data.stay) : await store.save(token, id, revision(data.revision), data.answers as Record<string, unknown>);

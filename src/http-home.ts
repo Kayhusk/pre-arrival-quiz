@@ -16,7 +16,7 @@ export async function homeRoutes(req:IncomingMessage,res:ServerResponse,url:URL,
       if(method==='POST'&&path==='/try'){
         const data=await formBody(req);
         try {
-          const token=await createTrial(store,data.get('buildingId')??'',data.get('requestId')??'',config.demoDailyLimit,config.demoGuestName);
+          const token=await createTrial(store,data.get('buildingId')??'',data.get('requestId')??'',config.demoDailyLimit,config.demoGuestNames);
           redirect(res,'/guest/'+encodeURIComponent(token));
         } catch(e) {
           if(e instanceof AppError && e.code==='trial_limit') redirect(res,'/?trial=full');
@@ -30,7 +30,14 @@ export async function homeRoutes(req:IncomingMessage,res:ServerResponse,url:URL,
       }
       match=/^\/desk\/links\/([^/]+)$/.exec(path);
       if(method==='GET'&&match){
-        html(res,bookingLink(await store.arrival(match[1]),origin,store.now()));
+        const arrival=await store.arrival(match[1]);
+        const row=(await store.desk(arrival.buildingId)).find(r=>r.arrival.id===arrival.id);
+        if(!row||row.state!=='none'||!row.message) {
+          redirect(res,'/desk?building='+encodeURIComponent(arrival.buildingId));
+          return true;
+        }
+        const message=row.message.replaceAll(/(?<=\s)\/(guest|rules)\//g,`${origin}/$1/`);
+        html(res,bookingLink(arrival,message,store.now()));
         return true;
       }
       match = /^\/buildings\/([^/]+)$/.exec(path);

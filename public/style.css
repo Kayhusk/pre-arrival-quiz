@@ -220,10 +220,12 @@ button:disabled {opacity:.65;cursor:wait}
 .guest .topic .ask {margin-top:1rem; font-weight:620}
 .guest .topic + .answer {margin-top:.5rem}
 .reply {display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:.6rem}
-.guest .reply button {flex:1 1 9rem; width:auto; padding-inline:.75rem}
+.reply form {flex:1 1 9rem}
+.reply form:has(.plain) {flex:none}
+.guest .reply button {padding-inline:.75rem}
 .guest .topic .reply button {background:var(--paper)}
 .guest .reply p {flex:1 1 12rem; margin:0; font-weight:600}
-.guest .reply .plain, .guest .topic .reply .plain {flex:none; background:none; border-color:transparent; text-decoration:underline}
+.guest .reply .plain, .guest .topic .reply .plain {background:none; border-color:transparent; text-decoration:underline}
 
 .guest .parts {display:flex; flex-wrap:wrap; column-gap:1.25rem}
 .guest .parts a {display:inline-flex; align-items:center; min-height:2.25rem}

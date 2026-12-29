@@ -39,7 +39,7 @@
     "refillExtra": 3,
     "learnRules": 3,
     "writerAttempts": 2,
-    "judgeAttempts": 2,
+    "judgeAttempts": 3,
     "maxTokens": 16000,
     "writerModel": "claude-opus-5-6",
     "judgeModel": "typesafe-ai/jev-1.16.0",
@@ -85,6 +85,9 @@
       "timeZone": "America/New_York",
       "rulesFile": "house-rules-harbor-lofts.md",
       "intro": "Check-in opens at **4:00 PM**.",
+      "checkInHours": [
+        "Check-in opens at **4:00 PM**."
+      ],
       "mustAsk": [
         "parking",
         "noise",
@@ -106,6 +109,10 @@
       "timeZone": "America/New_York",
       "rulesFile": "house-rules-pine-court.md",
       "intro": "Check-in is from **3:00 PM**.",
+      "checkInHours": [
+        "Check-in is from **3:00 PM**.",
+        "If you arrive before that, you can leave your bags with the concierge, who is on site from 7:00 AM to 11:00 PM."
+      ],
       "mustAsk": [
         "parking",
         "noise",
@@ -280,5 +287,5 @@
     }
   ],
   "demoDailyLimit": 100,
-  "demoGuestName": "Sample guest"
+  "demoGuestNames": ["Alex Marin", "Maya Sol", "Kai Ward", "Noa Silva", "Lia Hart", "Jules Cruz"]
 }

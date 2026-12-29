@@ -27,14 +27,15 @@ addEventListener('load', () => document.querySelector('.did')?.focus({ preventSc
 // Somebody comes back to the desk page: ask once whether it still reads the same. Nothing moves or closes by itself.
 const fresh = document.getElementById('fresh');
 if (fresh) {
-  const shown = document.querySelector('main').innerHTML;
+  // Every form carries a key of its own, new each time. It says nothing about the guests.
+  const words = page => page.querySelector('main')?.innerHTML.replace(/<input[^>]*name="requestId"[^>]*>/g, ''), shown = words(document);
   let asking = false;
   const ask = async () => {
     if (document.hidden || asking || !fresh.hidden) return;
     asking = true;
     try {
       const answer = await fetch(location.href);
-      if (answer.ok) fresh.hidden = new DOMParser().parseFromString(await answer.text(), 'text/html').querySelector('main')?.innerHTML === shown;
+      if (answer.ok) fresh.hidden = words(new DOMParser().parseFromString(await answer.text(), 'text/html')) === shown;
     } catch { /* No connection: the page stays as it is. */ }
     asking = false;
   };
@@ -43,16 +44,16 @@ if (fresh) {
   fresh.querySelector('button').addEventListener('click', () => location.reload());
 }
 
-// Making a quiz takes about a minute. Say what is happening; the seconds are only for the eye.
-const making = document.querySelector('form[action="/manager/quizzes"]');
-making?.addEventListener('submit', () => {
-  const [said, seconds] = document.querySelectorAll('#quiz-making .working'), start = Date.now();
-  making.querySelector('button').disabled = true;
-  said.textContent = said.dataset.text;
-  const tick = () => { seconds.textContent = seconds.dataset.text.replace('{s}', Math.round((Date.now() - start) / 1000)); };
-  tick();
-  setInterval(tick, 1000);
-});
+// A manager returning to this tab gets the latest job, unless a removal is being edited.
+const progress=document.querySelector('[data-progress]');
+if (progress) {
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden && !document.querySelector('.remove[open]')) location.reload();
+  });
+}
+document.querySelectorAll('#quiz-making form').forEach(form=>form.addEventListener('submit',()=>{
+  form.querySelector('button').disabled=true;
+}));
 
 // The copy buttons only show when there is a script to serve them. Their words stand on the page.
 const status = document.getElementById('copy-status');

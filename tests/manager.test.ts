@@ -23,7 +23,7 @@ async function guest(store: Store, changes: Record<string,string[] | 'unsure'>) 
   const quiz = await store.quiz(start.quizId);
   const answers = Object.fromEntries(quiz.questions.map(q => {
     const answer = changes[q.id] ?? q.correctOptionIds;
-    return [q.id, {optionIds: answer === 'unsure' ? q.correctOptionIds : answer, unsure: answer === 'unsure'}];
+    return [q.id, {optionIds: answer === 'unsure' ? [] : answer, unsure: answer === 'unsure'}];
   }));
   const saved = await store.save(token, start.id, start.revision, answers);
   await store.submit(token, saved.id, saved.revision, true);
@@ -120,4 +120,23 @@ test('manager API counts identical questions across quiz IDs but keeps different
     assert(page.indexOf('class="missed"')<page.indexOf('before you rewrite a rule'));
     assert(page.includes('/manager/quizzes?building=')&&!page.includes('id="quiz-making"')&&!page.includes('href="/desk'));
   } finally { server.closeAllConnections(); server.close(); await store.close(); }
+});
+
+test('ranking uses the share asked even when the less common question has fewer misses',async()=>{
+  const store=new Store('memory://',readRules,now);
+  await store.init();
+  try {
+    const original=await store.currentQuiz(building);
+    await changeQuiz(store,quiz=>{
+      const i=quiz.questions.findIndex(q=>q.id==='pool');
+      assert(i>=0);
+      quiz.questions.splice(i,1);
+      quiz.weights=quiz.weights.slice(0,quiz.questions.length);
+    });
+    for(let i=0;i<3;i++) await guest(store,{deposit:'unsure'});
+    await store.db.query('UPDATE current_quizzes SET quiz_id=$1 WHERE building_id=$2',[original.id,building]);
+    for(let i=0;i<2;i++) await guest(store,{pool:'unsure'});
+    const report=await store.manager(building);
+    assert.deepEqual(report.rules.slice(0,2).map(r=>[r.ruleId,r.didntKnow,r.shown]),[['pool-access',2,2],['damage-policy',3,5]]);
+  } finally {await store.close();}
 });

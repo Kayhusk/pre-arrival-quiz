@@ -5,7 +5,7 @@ export type Topic={id:string;name:string;drawing:string;words:string[];stay?:{as
 export type Settings = {
   host: string; port: number; dataDir: string; maxPoints: number; weightRatio: number;
   demoAccess: { sessionDays: number; minimumLength: number; failureDelayMs: number };
-  hostedDailyQuizLimit: number; demoDailyLimit:number; demoGuestName:string;
+  hostedDailyQuizLimit: number; demoDailyLimit:number; demoGuestNames:string[];
   minQuestions: number; maxQuestions: number; maxCorrectOptions: number;
   bodyLimitBytes: number; guestNameLimit: number; smallSampleSize: number; arrivalWindowDays: number;
   recordedRevision: number; flagShare: number; soonDays: number; pastDays: number; /** More headings than this are folded on the result page. */ partsShown: number; messageLineLength: number; topics: Topic[]; buildings: Building[];
@@ -26,7 +26,7 @@ export type GenerationSettings = {
   topicPatterns: Record<string,string[]>; consequenceCosts: Record<string,number>;
   retryBaseMs:number;retryMaxMs:number;beliefMinGuests:number;beliefMinShare:number;
 };
-export type Building = { id: string; name: string; desk: string; deskContact: string; timeZone: string; rulesFile: string; intro: string; arrivalNote: string; rulesUrl: string; art: string;mustAsk:string[] };
+export type Building = { id: string; name: string; desk: string; deskContact: string; timeZone: string; rulesFile: string; intro: string; arrivalNote: string; rulesUrl: string; art: string;mustAsk:string[]; /** Sentences from the rules page that say when check-in is, shown beside the question about arriving. */ checkInHours?:string[] };
 export function checkedSettings(input: unknown): Settings {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Settings must be an object.');
   const value = input as Settings;
@@ -34,7 +34,7 @@ export function checkedSettings(input: unknown): Settings {
     if(key in value&&value[key]!==quizContract[key]) throw new Error('The quiz contract is fixed: '+key);
     Object.defineProperty(value,key,{value:quizContract[key],enumerable:false,configurable:true});
   }
-  if(!Number.isSafeInteger(value.demoDailyLimit)||value.demoDailyLimit<1||!value.demoGuestName?.trim()) throw new Error('Invalid sample booking settings.');
+  if(!Number.isSafeInteger(value.demoDailyLimit)||value.demoDailyLimit<1||!Array.isArray(value.demoGuestNames)||!value.demoGuestNames.length||value.demoGuestNames.some(name=>typeof name!=='string'||!name.trim())) throw new Error('Invalid sample booking settings.');
   if(!Array.isArray(value.topics)||!value.topics.length||new Set(value.topics.map(t=>t.id)).size!==value.topics.length) throw new Error('Topics must have unique IDs.');
   for(const topic of value.topics) {
     if(!/^[a-z][a-z-]*$/.test(topic.id)||!topic.name?.trim()||! /^[a-z-]+$/.test(topic.drawing)||!Array.isArray(topic.words)||!topic.words.length||topic.words.some(w=>typeof w!=='string'||!w)) throw new Error('Invalid topic.');

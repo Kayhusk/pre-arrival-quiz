@@ -15,17 +15,18 @@ export type Applies = 'yes' | 'maybe' | 'unlikely' | 'no';
 const answers: readonly string[] = ['yes', 'more', 'no', 'unsure'];
 export const isStayAnswer = (value: unknown, topic: Topic): value is StayAnswer => typeof value === 'string' && answers.includes(value) && (value !== 'more' || !!topic.stay?.more);
 export const isYes = (answer: StayAnswer | null | undefined) => answer === 'yes' || answer === 'more';
-const mentions = (topic: Topic, text: string) => new RegExp(`\\b(${topic.words.join('|')})\\b`, 'i').test(text);
+const words = (topic: Topic) => new RegExp(`\\b(${topic.words.join('|')})\\b`, 'i'), mentions = (topic: Topic, text: string) => words(topic).test(text);
 
 /** The trip questions for a rules page: only topics it has something to say about. */
 export const stayQuestions = (topics: Topic[], rulesText: string) => topics.filter(topic => topic.stay && mentions(topic, rulesText));
 
-/** Which topics a question is about. Quizzes from before the list had an entry for it are read by their heading if that names one topic, else by their own words: a smoking area "behind the parking lot" is not about parking. */
-export function topicsOf(question: Pick<Question, 'topics' | 'quotes' | 'section'>, topics: Topic[]): string[] {
-  const named = (question.topics ?? []).filter(id => topics.some(topic => topic.id === id));
+/** Which topics a question is about. A quiz from before the list had an entry for it says "other" or nothing: its heading decides if that names one topic, else whatever its own words name first. A smoking area "behind the parking lot" is not about parking, a deposit "held at check-in" not about arriving. */
+export function topicsOf(question: { quotes: string[]; section?: string; topics?: string[] }, topics: Topic[]): string[] {
+  const real = topics.filter(topic => topic.id !== 'other'), named = (question.topics ?? []).filter(id => real.some(topic => topic.id === id));
   if (named.length) return named;
-  const heading = topics.filter(topic => mentions(topic, question.section));
-  const found = heading.length === 1 ? heading[0] : (heading.length ? heading : topics).find(topic => mentions(topic, question.quotes.join(' '))) ?? heading[0];
+  const heading = real.filter(topic => mentions(topic, question.section ?? '')), text = question.quotes.join(' ');
+  const first = (from: Topic[]) => from.map(topic => ({ topic, at: text.search(words(topic)) })).filter(({ at }) => at >= 0).sort((a, b) => a.at - b.at)[0]?.topic;
+  const found = heading.length === 1 ? heading[0] : first(heading.length ? heading : real) ?? heading[0];
   return found ? [found.id] : [];
 }
 

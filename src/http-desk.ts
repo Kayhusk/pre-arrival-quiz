@@ -3,6 +3,7 @@ import { AppError, config, getBuilding } from './config.ts';
 import type { Store } from './store.ts';
 import type { DeskRow, Issue } from './model.ts';
 import { deskPage } from './desk-view.ts';
+import { once, onceIfAsked } from './once.ts';
 import { json, html, redirect, revision, formBody, objectBody } from './http-common.ts';
 
 export async function deskRoutes(req: IncomingMessage, res: ServerResponse, url: URL, store: Store, origin = url.origin): Promise<boolean> {
@@ -15,8 +16,9 @@ export async function deskRoutes(req: IncomingMessage, res: ServerResponse, url:
   if (method !== 'POST' || url.pathname !== '/desk/actions') return false;
   const data = await formBody(req), building = getBuilding(data.get('buildingId') ?? '').id, guest = encodeURIComponent(data.get('arrivalId') ?? '');
   let did = data.get('state') ?? '';
-  try { await store.mark(data.get('arrivalId') ?? '', data.get('attemptId') || null, did, data.get('initials') ?? '', revision(data.get('revision'))); }
-  catch (error) { if (error instanceof AppError && ['desk_changed', 'new_attempt'].includes(error.code)) did = 'changed'; else throw error; }
+  const { requestId = '', ...pressed } = Object.fromEntries(data), at = revision(data.get('revision'));
+  try { await once(store, 'desk', url.pathname, requestId, pressed, async store => { await store.mark(data.get('arrivalId') ?? '', data.get('attemptId') || null, did, data.get('initials') ?? '', at); return true; }); }
+  catch (error) { if (error instanceof AppError && ['desk_changed', 'new_attempt', 'request_id_reused'].includes(error.code)) did = 'changed'; else throw error; }
   redirect(res, `/desk?building=${building}&guest=${guest}&did=${did}#arrival-${guest}`);
   return true;
 }
@@ -36,7 +38,7 @@ export async function deskApi(req: IncomingMessage, res: ServerResponse, url: UR
   const match = /^\/api\/desk\/([^/]+)\/actions$/.exec(url.pathname);
   if (method !== 'POST' || !match) return false;
   const data = await objectBody(req);
-  await store.mark(match[1], data.attemptId as string | null, String(data.action ?? ''), String(data.initials ?? ''), revision(data.revision));
+  await onceIfAsked(req, store, 'desk', url.pathname, data, async store => { await store.mark(match[1], data.attemptId as string | null, String(data.action ?? ''), String(data.initials ?? ''), revision(data.revision)); return true; });
   json(res, { saved: true });
   return true;
 }

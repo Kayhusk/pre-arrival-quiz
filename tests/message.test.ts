@@ -52,16 +52,23 @@ test('a guest who answered nothing gets a short message: read the rules, and wha
   }
 });
 
-test('after making a quiz its questions stand open below the button, and every question left out has a plain reason', () => {
-  const quiz = quizzes[0], run: GenerationRun = { id: 'r', buildingId: quiz.buildingId, startedAt: '2026-12-29T10:31:00Z', finishedAt: null, status: 'active', rulesHash: quiz.rulesHash, quizId: quiz.id,
-    report: { written: 14, accepted: 10, selected: 8, rejections: [{ rule: 'secret-name', reasons: ['Option 2: contradicts below 0.8.'] }, { rule: 'b', reasons: ['Asks about the same rule.'] }, { rule: 'c', reasons: ['A complete source sentence is missing from the rules page.'] }, { rule: 'd', reasons: ['Not judged: the checker failed twice.'] }] } };
-  const panel = (made: boolean) => generationPanel(quiz.buildingId, true, quiz, run, null, undefined, made).replaceAll('&#39;', "'");
-  const page = panel(true);
-  assert(page.includes('Your new quiz is ready.') && page.includes('<details class="questions" open>') && page.indexOf('Make a new quiz</button>') < page.indexOf('class="questions"'));
-  for (const q of quiz.questions) assert(page.includes(q.prompt.replaceAll('&', '&amp;')), q.prompt);
-  for (const line of ['The AI wrote 14 questions, 10 passed the check, 8 are in the quiz.', '2 passed but had no room', "1 had an answer that the rules page doesn't clearly settle.", '1 asked about a rule that another question already covers.', "1 didn't quote the rules page word for word.", "1 couldn't be checked."]) assert(page.includes(line), line);
-  assert(!page.includes('secret-name') && !page.includes(quiz.rulesHash));
-  const later = panel(false); assert(!later.includes('is ready') && later.includes('<details class="questions">'));
+test('questions stay readable through a running, held, failed and finished job',()=>{
+  const quiz=quizzes[0];
+  function show(status:string,report:Record<string,unknown>) {
+    const run={id:'run',buildingId:quiz.buildingId,startedAt:'2026-12-29T10:31:00Z',finishedAt:null,status,rulesHash:quiz.rulesHash,quizId:status==='active'?quiz.id:null,report} as GenerationRun;
+    return generationPanel(quiz.buildingId,true,quiz,run,null,undefined,true).replaceAll('&#39;',"'");
+  }
+  const page=show('active',{written:14,accepted:10,selected:8,cost:{knownUsd:0.1199,complete:true},rejections:[{rule:'secret-name'}]});
+  assert(page.includes('The new questions are ready.')&&page.includes('It cost about $0.12.'));
+  assert(!page.includes('secret-name')&&!page.includes(quiz.rulesHash));
+  for(const q of quiz.questions) assert(page.includes(q.prompt.replaceAll('&','&amp;')),q.prompt);
+  const running=show('running',{step:'check'});
+  assert(running.includes('Checking the questions')&&!running.includes('action="/manager/quizzes"'));
+  const held=show('pending',{missingTopics:['parking','noise']});
+  assert(held.includes('Try again')&&held.includes('Use them anyway')&&held.includes(' or '));
+  assert.match(show('failed',{error:'not_enough_checked'}),/Fewer than 5 questions/);
+  assert.match(show('failed',{error:'other',message:'hidden'}),/Something went wrong/);
+  assert(!show('failed',{error:'other',message:'hidden'}).includes('>hidden<'));
 });
 
 test('the booking form says which days can be chosen before anybody chooses one', () => {
@@ -69,10 +76,9 @@ test('the booking form says which days can be chosen before anybody chooses one'
 });
 
 test('only the separate AI quizzes page shows how to make a quiz', async () => {
-  const quiz = quizzes[0], panel = generationPanel(quiz.buildingId, true, quiz, null), fold = panel.indexOf('Limits, and how this works');
-  assert(panel.indexOf('<button class="main">Make a new quiz</button>') > 0 && panel.includes('Claude writes new questions') && panel.includes('This takes about a minute.'));
-  assert(panel.indexOf('quiz-making attempts per building') > fold && fold > panel.indexOf('</form>'));
-  assert(!generationPanel(quiz.buildingId, false, quiz, null).includes('<button'));
+  const quiz=quizzes[0], panel=generationPanel(quiz.buildingId,true,quiz,null);
+  assert(panel.includes('Write new questions')&&panel.includes('a second AI checks them'));
+  assert(!generationPanel(quiz.buildingId,false,quiz,null).includes('action="/manager/quizzes"'));
   const start=home();assert(start.includes('href="/manager"')&&!start.includes('#quiz-making'));
   const store = new Store('memory://'); await store.init(); enableLive(store, 'http://127.0.0.1:0', {});
   const server = createServer(handler(store, 'http://127.0.0.1:0')); server.listen(0, '127.0.0.1'); await once(server, 'listening');
