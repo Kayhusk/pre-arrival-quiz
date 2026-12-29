@@ -7,6 +7,10 @@
 
 Guests answer short house-rules questions before arrival so nothing surprises them at the door. The front desk sees who needs a message; the manager sees missed rules. Scores never block a stay.
 
+<a href="https://pre-arrival-quiz.vercel.app/film.mp4"><picture><source media="(prefers-reduced-motion: reduce), print" srcset="docs/figures/film-still.png"><img src="docs/figures/film.gif" width="560" alt="Watch the film. At night, an orange van of 2.3 m rolls up to a garage of 2.0 m, touches the beam and rolls back."></picture></a>
+
+[Watch the film](https://pre-arrival-quiz.vercel.app/film.mp4): 56 seconds, with sound, works without.
+
 **Real:** Node 24 app, REST API, PostgreSQL online (built-in database locally), tested scoring, live rules from a link, questions written by Claude (AI writer) and checked by code plus TypeSafe Jev (second AI that only checks claims against text). **Proof of concept:** made-up guests, no hotel system, no outbound messages, shared staff codes.
 
 API, data model, settings, and hosting: [BUILD-NOTES.md](BUILD-NOTES.md).
@@ -56,7 +60,7 @@ Open `http://127.0.0.1:8813`; run `npm run seed:demo` in a second terminal for s
 
 ## AI LOG
 
-AI agents (Claude, Codex, Gemini) wrote code, reviewed each other, and tried the app as first-time readers. I set the goal, challenged results, audited the app, and decided what shipped. Details: [how I work with AI](docs/how-i-work-with-ai.md), [how it was tested](docs/how-it-was-tested.md), `src/generation-request.ts`.
+AI agents (Claude, Codex, Gemini) wrote code, made the drawings and the film, reviewed each other, and tried the app as first-time readers. I set the goal, challenged results, audited the app, and decided what shipped. Details: [how I work with AI](docs/how-i-work-with-ai.md), [how it was tested](docs/how-it-was-tested.md), `src/generation-request.ts`.
 
 - **Checking AI:** Every agent opposed Jev from memory; I sent them to its docs, and all flipped.
 - **Scoring and learning:** I rejected "choose 2" because it hides what guests don't know. When enough real guests miss the same rule, new questions ask about it from another side. Right answers never change because of it.
@@ -68,3 +72,4 @@ Total on 29 December 2026: about seven hours (02:15 to about 09:30, wall-clock w
 
 - First version online: 02:15 to 06:11 (just under four hours).
 - My audit (guest, desk, manager, code) and fixes: 06:11 to about 09:30.
+- Film added at about 14:15, made alongside by AI agents and approved by me.
