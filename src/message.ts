@@ -23,7 +23,7 @@ export type MessageFacts = {
   /** The rules behind the questions on arriving outside check-in hours. null: the quiz has none. */ arrivalRules?:
     string[] | null;
   /** Topics the guest asked for help with, as they stand inside a sentence; '' for something else. */ help: string[];
-  /** Nothing depends on it, it is only good to tell them. */ tell: boolean;
+  /** Nothing depends on it and nothing has to be arranged, it is only good to tell them. */ tell: boolean;
   /** Sent without one answer. */ blank: boolean;
   /** The rules page as it is now. */ page: string;
   /** Is this sentence still on it? */ stands: (sentence: string) => boolean;

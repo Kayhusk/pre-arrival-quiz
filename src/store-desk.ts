@@ -173,7 +173,7 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
             ).filter(stands)
           : null,
         help: help.map((id) => id && topicInSentence(id)),
-        tell: state === "tell",
+        tell: state === "tell" && !arrange,
         blank,
         page: currentRules.text,
         stands,

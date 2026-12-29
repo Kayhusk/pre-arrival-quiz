@@ -14,6 +14,7 @@ async function sent(
   trip: Record<string, StayAnswer>,
   half = false,
   buildingId = "harbor-lofts",
+  unsure = "",
 ) {
   const arrival = await store.createArrival({
     buildingId,
@@ -26,7 +27,12 @@ async function sent(
   const answers = Object.fromEntries(
     quiz.questions.map((q) => [
       q.id,
-      { unsure: false, optionIds: half && q.id === "parking" ? q.correctOptionIds.slice(0, 1) : q.correctOptionIds },
+      q.id === unsure
+        ? { unsure: true, optionIds: [] }
+        : {
+            unsure: false,
+            optionIds: half && q.id === "parking" ? q.correctOptionIds.slice(0, 1) : q.correctOptionIds,
+          },
     ]),
   );
   const saved = await store.save(arrival.token, start.id, stay.revision, answers);
@@ -155,6 +161,28 @@ test("whoever arrives outside check-in hours stands under To arrange until someb
       const read = resultPage(row.arrival, row.attempt!, row.quiz!, row.quiz!, false, store.now()),
         card = read.slice(read.indexOf('id="topic-check-in"')).split("</section>")[0];
       assert(card.includes(rule) && !/check-out is|missing key/i.test(card), card);
+    }
+  } finally {
+    await store.close();
+  }
+});
+
+test("a small thing missed doesn't turn a message about something to arrange into a friendly note", async () => {
+  const store = new Store();
+  await store.init({ loadCheckedQuizzes: async () => checkedRecordings() });
+  try {
+    const small = checkedRecordings()
+      .find((q) => q.buildingId === "harbor-lofts")!
+      .questions.find((q) => q.id === "quiet-hours")!;
+    const opens = async (trip: Record<string, StayAnswer>) => {
+      const row = await (await sent(store, "Mina", trip, false, "harbor-lofts", small.id)).row();
+      assert.equal(row.state, "tell");
+      return row.message;
+    };
+    assert(/good to know/.test(await opens({ "check-in": "no", parking: "no" })));
+    for (const trip of [{ "check-in": "yes" }, { parking: "yes" }] as Record<string, StayAnswer>[]) {
+      const message = await opens(trip);
+      assert(!/good to know/.test(message) && message.includes("Does this work for you?"), message);
     }
   } finally {
     await store.close();
