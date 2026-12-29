@@ -25,6 +25,45 @@ On `127.0.0.1` with neither `DESK_ACCESS_CODE` nor `MANAGER_ACCESS_CODE` set, bo
 
 Responses serialize fields explicitly. Guest routes hide keys, quotes, and weights before submission, and omit rejected candidates, costs, and other guests' counts afterwards. Desk routes never expose keys for unsubmitted attempts. Generation routes omit candidate keys.
 
+### API walkthrough (local)
+
+With the app running on `http://127.0.0.1:8813` without staff codes, paste this end-to-end walkthrough (online, add `-u ":$DESK_ACCESS_CODE"` to step 1). It uses `curl` and Node 24 only:
+
+```sh
+BASE=http://127.0.0.1:8813
+DAY=$(node -e "console.log(new Date(Date.now()+86400000).toISOString().slice(0,10))")
+KEY="api-demo-$(date +%s)-0001"
+
+# 1. Book a guest (requires Idempotency-Key: 16 to 128 letters, digits, - or _)
+TOKEN=$(curl -fsS -X POST "$BASE/api/arrivals" \
+  -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $KEY" \
+  -d "{\"buildingId\":\"harbor-lofts\",\"guestName\":\"Sam Rivera\",\"arrivalDate\":\"$DAY\"}" \
+  | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.token)")
+
+# 2. Start the attempt and read the first question ID (keys stay hidden until submit)
+START=$(curl -fsS -X POST "$BASE/api/guest/$TOKEN/attempts" \
+  -H 'Content-Type: application/json' -d '{}')
+ATTEMPT=$(printf '%s' "$START" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.attempt.id)")
+QID=$(printf '%s' "$START" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.quiz.questions[0].id)")
+
+# 3. Save "Your stay" (revision 0 -> 1)
+curl -fsS -X PUT "$BASE/api/guest/$TOKEN/attempts/$ATTEMPT/stay" \
+  -H 'Content-Type: application/json' \
+  -d '{"revision":0,"stay":{"parking":"yes","pets":"no","check-in":"no","visitors":"no"}}' > /dev/null
+
+# 4. Save an answer (revision 1 -> 2)
+curl -fsS -X PATCH "$BASE/api/guest/$TOKEN/attempts/$ATTEMPT" \
+  -H 'Content-Type: application/json' \
+  -d "{\"revision\":1,\"answers\":{\"$QID\":{\"optionIds\":[\"a\"],\"unsure\":false}}}" > /dev/null
+
+# 5. Submit (revision 2 -> 3) and read the result with score and quotes
+curl -fsS -X POST "$BASE/api/guest/$TOKEN/attempts/$ATTEMPT/submit" \
+  -H 'Content-Type: application/json' \
+  -d '{"revision":2,"confirmUnanswered":true}' > /dev/null
+curl -fsS "$BASE/api/guest/$TOKEN" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log({score:d.attempt.result.finalScore, submittedAt:d.attempt.submittedAt, quotesShown:d.quiz.questions[0].quotes.length})"
+```
+
 ## Data model
 
 SQL migrations in `migrations/` run in order against PGlite locally (`data/postgres`, or `DATA_DIR`) and PostgreSQL online.
@@ -42,20 +81,30 @@ SQL migrations in `migrations/` run in order against PGlite locally (`data/postg
 
 ## Making questions step by step
 
-1. **Reserve:** Acquire the building lock, spend one daily budget slot (failed runs count), and insert a `running` job. Replaying a `requestId` or `Idempotency-Key` with the same role, path, and body returns the first result (including a refused start) without starting a new run; reusing a key for a different request returns 409. API callers to `POST /api/buildings/:id/quizzes` must send `Idempotency-Key` (16 to 128 letters, digits, `-`, or `_`), or the request returns 400. Generation returns immediately and runs in the background via one shared function (`waitUntil` on Vercel, a plain promise locally).
-2. **Fetch and context:** Read `rulesUrl` (6s timeout, 128 KB max, UTF-8 Markdown or plain text; redirects and HTML rejected). Load `building_rules` and missed real-guest rules (10+ asked, 70%+ missed; shared belief requires 5+ guests and 50%+ of misses; samples excluded).
-3. **Write and code checks:** Stream structured output from Claude covering each building's `mustAsk` topics. Code checks schema, 4 distinct options, 1 or 2 right, `"Pick one"` having 1 right, quotes present on page, numbers in right options matched, and no answer leaked in heading or question.
-4. **Independent checks:** Jev checks every option against the full page (0.8), classifies before-arrival action (0.5), and checks headings, questions (0.6), and combined question quotes (0.5). Retests must contradict the old wrong belief (0.8).
-5. **Extra round, IDs, and activation:** At most one extra round runs inside the remaining budget minus 10s reserve if under 5 survive, a `mustAsk` topic is missing, or a costly rule or retest fell out. `rule-registry.ts` matches known IDs by deciding words, writer hint on the same sentence, or an edited sentence under the same heading and topic when the old sentence left the page; ambiguous cases get a new ID. `selection.ts` picks 5 to 8 questions protecting `losing-stay`, `lockout`, and `towing`, cheapest to costliest. Pulled questions stay blocked for that rule until its sentence in the house rules changes. The app re-fetches `rulesUrl` to reject mid-run edits, then activates in a short transaction or holds a `pending` draft for **Try again** or **Use them anyway** if a `mustAsk` topic is missing. `run-log.ts` logs one JSON line per step without guest data, rules text, or keys, and the **Questions** page shows the steps in plain words.
+1. **Reserve and idempotency:** Acquire the building lock, spend one daily budget slot (failed runs count), and insert a `running` job. Replaying a `requestId` or `Idempotency-Key` with the same role, path, and body returns the first result (including a refused start); reusing a key for a different request returns `409`. `POST /api/buildings/:id/quizzes` requires `Idempotency-Key` (16 to 128 letters, digits, `-`, or `_`), else `400`.
+2. **Run in background:** Return immediately (`202` on API) and execute via one shared job function (`waitUntil` on Vercel, a plain promise locally).
+3. **Fetch rules and context:** Fetch `rulesUrl` (6s timeout, 128 KB max, UTF-8 Markdown or plain text; redirects and HTML rejected). Load `building_rules` and missed real-guest rules (10+ asked, 70%+ missed; shared belief requires 5+ guests and 50%+ of misses; samples excluded).
+4. **Write and code checks:** Stream structured output from Claude covering `mustAsk` topics. Code rejects bad shape, duplicate options, wrong right-answer count (1 or 2; `"Pick one"` must have 1), missing page quotes, unmatched numbers in right options, and answer leaks in headings or questions.
+5. **Independent Jev checks:** Jev checks each option against the full page (`0.8`), classifies before-arrival action (`0.5`), and checks headings and questions (`0.6`) plus combined question quotes (`0.5`). Retests must contradict the prior wrong belief (`0.8`).
+6. **Extra round:** Runs at most once inside remaining budget minus 10s reserve if fewer than 5 survive, a `mustAsk` topic is missing, or a costly rule or retest fell out.
+7. **Rule IDs and selection:** `rule-registry.ts` keeps known IDs by deciding words, writer hint on the same sentence, or an edited sentence under the same heading and topic when the old sentence left the page (ambiguous cases get a new ID). `selection.ts` picks 5 to 8 questions protecting `losing-stay`, `lockout`, and `towing`, cheapest to costliest. Pulled questions stay blocked for that rule until its sentence changes.
+8. **Re-fetch and activate:** Re-fetch `rulesUrl` to reject mid-run edits. In a short transaction, either activate the new quiz or hold a `pending` draft for **Try again** or **Use them anyway** (`POST /manager/use`) if a `mustAsk` topic is missing.
+9. **Step logs:** `run-log.ts` writes one JSON line per step (no guest data, rules text, or keys), and **Questions** shows those steps in plain words.
 
-Real runs on 29 December with the finished 0.3.0 engine: Harbor Lofts completed 3 of 3 sets in 108 to 120 seconds (30 to 34 cents each); Pine Court completed 3 of 3 in 61 to 68 seconds (18 to 20 cents each). Just before the last 0.3.0 repairs, ten strange pages yielded 6 live sets, 3 held drafts for a missing `mustAsk` topic, and 1 intended refusal on a three-rule page (0.2.0 and 0.3.0 numbers are side by side in [docs/how-it-was-tested.md](docs/how-it-was-tested.md)).
+29 December runs with the finished 0.3.0 engine: Harbor Lofts 3 of 3 sets (108 to 120 seconds, 30 to 34 cents); Pine Court 3 of 3 (61 to 68 seconds, 18 to 20 cents). Just before the last 0.3.0 repairs, ten strange pages yielded 6 live sets, 3 held drafts for missing `mustAsk`, and 1 intended refusal on a three-rule page ([0.2.0 and 0.3.0 runs side by side](docs/how-it-was-tested.md)).
 
 ## Failure handling
 
-- **No AI keys:** Returns 503 `recorded_mode`; guests keep the live-checked sets in `fixtures/checked-live.json`.
-- **Bad or unreachable `rulesUrl`:** Stops before any AI call; pages show stored rules with their date and warn staff.
-- **Transient provider errors:** `provider-call.ts` retries connection errors, timeouts, 408, 429, 5xx, and stream drops with jittered exponential backoff and `Retry-After` only if total budget allows. Refusals, bad keys, and invalid forms fail immediately.
-- **Rejected candidates, under 5 rules, mid-run rule change, pulled repeat, expired lock, or timeout:** Unchecked questions never activate. New guests get the active set only while its `rulesHash` matches today's rules; otherwise they read the house rules directly. A guest who has started keeps their set.
+| Failure | What happens |
+| --- | --- |
+| Missing AI keys | Returns `503` (`recorded_mode`); guests keep saved sets in `fixtures/checked-live.json`. |
+| Bad or unreachable `rulesUrl` | Stops before any AI call; pages show stored rules with their read date and warn staff. |
+| Transient provider error (timeout, `408`, `429`, `5xx`, stream drop) | `provider-call.ts` retries with jittered exponential backoff and `Retry-After` if budget remains. |
+| Non-transient error (refusal, bad key, invalid form) | Fails immediately with no retry. |
+| Under 5 surviving rules or missing `mustAsk` | Under 5 fails with no activation; missing `mustAsk` holds a `pending` draft for **Try again** or **Use them anyway**. |
+| Mid-run rules edit or `rulesHash` mismatch | Run aborts without activating; guests see the house rules page instead of stale questions. |
+| Pulled question repeated | Rejected (`409`); live quiz stays unchanged. |
+| Expired lock or timeout | Run stops without activating; the lock clears after its grace window so a new run can start. |
 
 ## Hosting on Vercel and Neon
 
