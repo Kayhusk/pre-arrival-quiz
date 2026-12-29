@@ -1,0 +1,114 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Store, recordedQuizzes, readRules } from "./store-fixture.ts";
+import { dayInZone, addDays } from "../src/dates.ts";
+import { config, getBuilding } from "../src/config.ts";
+import { rulesAbout } from "../src/rules-page.ts";
+import type { StayAnswer } from "../src/stay.ts";
+
+async function sent(store: Store, name: string, trip: Record<string, StayAnswer>, half = false) {
+  const buildingId = "harbor-lofts";
+  const arrival = await store.createArrival({
+    buildingId,
+    guestName: name,
+    arrivalDate: addDays(dayInZone(getBuilding(buildingId).timeZone, store.now()), 1),
+  });
+  const start = await store.start(arrival.token),
+    quiz = await store.quiz(start.quizId);
+  const stay = await store.saveStay(arrival.token, start.id, start.revision, trip);
+  const answers = Object.fromEntries(
+    quiz.questions.map((q) => [
+      q.id,
+      { unsure: false, optionIds: half && q.id === "parking" ? q.correctOptionIds.slice(0, 1) : q.correctOptionIds },
+    ]),
+  );
+  const saved = await store.save(arrival.token, start.id, stay.revision, answers);
+  await store.submit(arrival.token, start.id, saved.revision);
+  return {
+    arrival,
+    attempt: start,
+    row: async () => (await store.desk(buildingId)).find((r) => r.arrival.id === arrival.id)!,
+  };
+}
+
+test("an applicable before-arrival rule missed only in part needs contact, without changing the score", async () => {
+  const store = new Store();
+  await store.init();
+  try {
+    const guest = await sent(store, "Hugo", { parking: "yes" }, true),
+      row = await guest.row();
+    assert.equal(row.state, "contact");
+    assert.equal(row.attempt!.result!.questions.find((q) => q.questionId === "parking")!.score, 2);
+    assert.equal((await store.manager("harbor-lofts")).rules.find((r) => r.ruleId === "garage-booking")!.incomplete, 1);
+  } finally {
+    await store.close();
+  }
+});
+
+test("a correct car answer still needs arranging after Works, until a desk action; help reopens it", async () => {
+  const store = new Store();
+  await store.init();
+  try {
+    const guest = await sent(store, "Tom", { parking: "yes", "check-in": "yes" });
+    await store.reply(guest.arrival.token, guest.attempt.id, "parking", "works");
+    let row = await guest.row();
+    assert.equal(row.state, "quiet");
+    assert(row.issues.some((i) => i.place.place === "quiet" && i.works));
+    assert(!row.issues.some((i) => i.place.place === "quiet" && i.question.topics?.includes("check-in")));
+    assert(row.message.includes("$18") && row.message.includes("2.0 m"));
+    assert(!row.message.includes("isn't arranged yet"));
+    await store.mark(guest.arrival.id, guest.attempt.id, "arranged", "", row.actions.revision);
+    row = await guest.row();
+    assert(row.actions.settledAt);
+    assert(row.message.includes("$18") && !row.message.includes("isn't arranged yet"));
+    await store.reply(guest.arrival.token, guest.attempt.id, "parking", "help");
+    row = await guest.row();
+    assert.equal(row.state, "contact");
+    assert.equal(row.actions.settledAt, null);
+  } finally {
+    await store.close();
+  }
+});
+
+test("a car yes gets every parking rule even when the quiz only asks about towing", async () => {
+  const quizzes = structuredClone(recordedQuizzes()),
+    quiz = quizzes.find((q) => q.buildingId === "harbor-lofts")!;
+  const parking = quiz.questions.find((q) => q.id === "parking")!;
+  const quote = "A car parked in the garage without a booking is towed at the owner's expense.";
+  parking.quotes = [quote];
+  parking.correctOptionIds = ["a"];
+  parking.options = ["A booking is needed", "Any empty space is fine", "Pay when leaving", "Visitors park free"].map(
+    (text, i) => ({ id: String.fromCharCode(97 + i), text, quote }),
+  );
+  const store = new Store();
+  await store.init({ loadCheckedQuizzes: async () => quizzes });
+  try {
+    const guest = await sent(store, "Ella", { parking: "yes" }),
+      row = await guest.row();
+    for (const text of ["2.0 m", "$18", "Street parking", "towed"]) assert(row.message.includes(text), text);
+    assert(row.message.includes("Coming by car:") && !row.message.includes("If you are coming by car:"));
+  } finally {
+    await store.close();
+  }
+});
+
+test("an Arrival heading carries the concierge hours, while a mixed pets heading does not carry smoking", () => {
+  const words = (id: string) => config.topics.find((t) => t.id === id)!.words;
+  assert(rulesAbout(readRules("pine-court"), words("check-in")).some((rule) => rule.includes("11:00 PM")));
+  assert(!rulesAbout(readRules("harbor-lofts"), words("pets")).some((rule) => /smoking/i.test(rule)));
+});
+
+test("Works never removes an animal prohibition from a message, including when another topic needs help", async () => {
+  const store = new Store();
+  await store.init();
+  try {
+    const guest = await sent(store, "Priya", { pets: "yes", parking: "yes" });
+    await store.reply(guest.arrival.token, guest.attempt.id, "pets", "works");
+    await store.reply(guest.arrival.token, guest.attempt.id, "parking", "help");
+    const row = await guest.row();
+    assert(row.message.includes("Bringing an animal: Pets are not allowed"));
+    assert(!row.message.includes("isn't arranged yet"));
+  } finally {
+    await store.close();
+  }
+});

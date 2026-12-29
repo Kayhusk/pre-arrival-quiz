@@ -98,9 +98,9 @@ test("the message carries everything the guest missed, the costliest first, one 
   );
 });
 
-test("who asked for help is asked what they need; who has read the rule only hears what is still to do", () => {
+test("who asked for help is asked what they need; Works keeps the rule without claiming an arrangement state", () => {
   const [harbor] = quizzes,
-    parking = harbor.questions.find((q) => q.beforeArrival)!;
+    parking = harbor.questions.find((q) => q.ruleId === "garage-booking")!;
   assert(
     write([], harbor.rulesText, { help: ["parking", "visitors"] }).endsWith(
       "You asked for help with parking and visitors. What can we do for you? Just reply here.",
@@ -113,10 +113,9 @@ test("who asked for help is asked what they need; who has read the rule only hea
   assert.equal(both.split("?").length, 2);
   const works = write([told(parking, { works: true })], harbor.rulesText);
   assert(
-    works.includes(
-      `You arrive tomorrow, Wed, Dec 30.\n\n- ${parking.condition}: you told us this works for you, but it isn't arranged yet.\n\nPlease reply here, so we can arrange it.`,
-    ) && !works.includes("$18"),
+    works.includes("$18") && works.includes("2.0 m") && works.includes("If you have a question, just reply here."),
   );
+  assert(!works.includes("isn't arranged yet"));
 });
 
 test("a guest who answered nothing gets a short message: read the rules, and what we have to know", () => {

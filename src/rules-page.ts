@@ -1,6 +1,7 @@
 import MarkdownIt from "markdown-it";
 import { normalizeQuote } from "./quizzes.ts";
 import { wholeRule } from "./whole-rule.ts";
+import { config } from "./config.ts";
 
 const markdown = new MarkdownIt({ html: false, linkify: false }).disable("image");
 // Every heading gets an address, so another page can point to it.
@@ -25,7 +26,7 @@ export function partAbout(source: string, words: string[]): string {
   return under;
 }
 
-/** What a rules page says about a topic, word for word: a list item is one rule, in running text each sentence that names it. It looks under the headings that name the topic, else under the first one where a rule does. [] if the page says nothing. */
+/** What the page says about a topic. A single-topic heading includes its whole section; mixed headings and unnamed sections keep the sentences that name it. */
 export function rulesAbout(source: string, words: string[]): string[] {
   const named = new RegExp(`\\b(${words.join("|")})\\b`, "i"),
     tokens = markdown.parse(source, {}),
@@ -37,16 +38,25 @@ export function rulesAbout(source: string, words: string[]): string[] {
     if (token.type !== "inline") return;
     const text = normalizeQuote(token.content);
     if (tokens[i - 1].type === "heading_open") parts.push({ title: tokens[i - 1].tag === "h1" ? "" : text, rules: [] });
-    else if (list) parts.at(-1)?.rules.push(...(named.test(text) ? [text] : []));
+    else if (list) parts.at(-1)?.rules.push(text);
     else
-      parts.at(-1)?.rules.push(
-        ...[...sentences.segment(text)]
-          .map((s) => s.segment.trim())
-          .filter((sentence) => named.test(sentence))
-          .map((sentence) => wholeRule(source, sentence)),
-      );
+      parts
+        .at(-1)
+        ?.rules.push(
+          ...[...sentences.segment(text)].map((s) => s.segment.trim()).map((sentence) => wholeRule(source, sentence)),
+        );
   });
-  const about = parts.filter((part) => part.rules.length),
+  const matching = parts.map((part) => {
+    const mixed =
+      config.topics.filter(
+        (topic) => topic.id !== "other" && new RegExp(`\\b(${topic.words.join("|")})\\b`, "i").test(part.title),
+      ).length > 1;
+    return {
+      ...part,
+      rules: named.test(part.title) && !mixed ? part.rules : part.rules.filter((rule) => named.test(rule)),
+    };
+  });
+  const about = matching.filter((part) => part.rules.length),
     under = about.filter((part) => named.test(part.title)),
     headed = about.filter((part) => part.title);
   return [
@@ -56,6 +66,21 @@ export function rulesAbout(source: string, words: string[]): string[] {
 
 export type Part = { id: string; title: string; /** Some of it was told, but not all. */ some: boolean };
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
+
+/** What the house says about a topic beyond what was told already, without repeating fragments. */
+export function rulesLeft(source: string, words: string[], told: string[]): string[] {
+  const known = told.map(normalizeQuote),
+    said = (rule: string) => known.some((k) => k.includes(normalizeQuote(rule)));
+  return [
+    ...new Set(
+      rulesAbout(source, words).flatMap((rule) => {
+        const all = [...sentences.segment(rule)].map((s) => s.segment.trim()).filter(Boolean),
+          open = all.filter((s) => !said(s));
+        return open.length === all.length ? [rule] : open.map((s) => wholeRule(source, s));
+      }),
+    ),
+  ].filter((rule) => !said(rule));
+}
 /** The headings of a rules page under which something stands that `told` (whole sentences) doesn't say. A list item counts as one rule, in running text each sentence does. */
 export function partsNotTold(source: string, told: string[]): Part[] {
   const parts: { id: string; title: string; rules: string[] }[] = [],

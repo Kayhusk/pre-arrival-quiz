@@ -1,6 +1,9 @@
 import type { Question, QuestionResult, Unasked } from "./model.ts";
 import { wholeRules } from "./whole-rule.ts";
 import { listed, t } from "./text.ts";
+import { rulesLeft } from "./rules-page.ts";
+import { topicsOf } from "./stay.ts";
+import { config } from "./config.ts";
 
 export type Told = {
   question: Question;
@@ -16,6 +19,7 @@ export type MessageFacts = {
   /** The address of the house rules. */ rules: string;
   /** Everything this guest missed that may concern them. */ missed: Told[];
   /** What they said yes to and nobody asked them about. */ unasked: Unasked[];
+  /** All topics the guest said yes to, whether the quiz asked about them or not. */ topics?: Unasked[];
   /** Topics the guest asked for help with, as they stand inside a sentence; '' for something else. */ help: string[];
   /** Nothing depends on it, it is only good to tell them. */ tell: boolean;
   /** Sent without one answer. */ blank: boolean;
@@ -40,6 +44,7 @@ export function guestMessage({
   rules,
   missed,
   unasked,
+  topics = unasked,
   help,
   tell,
   blank,
@@ -76,10 +81,17 @@ export function guestMessage({
       .filter(Boolean)
       .join("\n\n");
   }
-  const list = [...extra(), ...lines(byRisk)];
+  const grouped = new Map<string, string[]>();
+  for (const line of [...lines(byRisk), ...extra()]) {
+    const at = line.indexOf(": "),
+      heading = line.slice(0, at),
+      words = line.slice(at + 2);
+    grouped.set(heading, [...(grouped.get(heading) ?? []), words]);
+  }
+  const list = [...grouped].map(([heading, words]) => `${heading}: ${words.join(" ")}`);
   if (!list.length && !asked) return "";
   const all = `${t("message.all")} ${rules}`,
-    works = [...missed, ...unasked].every((m) => m.works);
+    works = [...missed, ...topics].every((m) => m.works);
   // One question per message: whoever asked for help is asked what they need, and only reads the rest.
   if (asked)
     return [
@@ -90,29 +102,29 @@ export function guestMessage({
   return [
     `${hello} ${t(open, { arriving })}`,
     list.join("\n"),
-    t(tell ? "message.reply" : works ? "message.ask.works" : "message.ask"),
+    t(tell || works ? "message.reply" : "message.ask"),
     all,
   ].join("\n\n");
 
   /** What the guest is bringing or expecting, with what the house says about it. */
   function extra() {
-    return unasked.map(({ says, rules: sentences, part, works }) => {
-      sentences.forEach((rule) => said.add(rule));
-      return `- ${says}: ${works ? t("message.works") : sentences.join(" ") || `${t("message.unasked")} ${rules}${part && `#${part}`}`}`;
+    return topics.flatMap(({ id, says, rules: sentences, part }) => {
+      const words = config.topics.find((topic) => topic.id === id)?.words;
+      const open = words ? rulesLeft(page, words, [...said]) : sentences.filter((rule) => !said.has(rule));
+      open.forEach((rule) => said.add(rule));
+      if (open.length) return [`- ${says}: ${open.join(" ")}`];
+      return !sentences.length && part ? [`- ${says}: ${t("message.unasked")} ${rules}#${part}`] : [];
     });
   }
   /** One line per heading, no sentence twice. */
   function lines(told: Told[]) {
     const out = new Map<string, string[]>();
-    for (const { question, result, works, arrange } of told) {
-      // Whoever has read the rule doesn't need it a second time, only what is still to do.
-      const words = works
-        ? arrange
-          ? [t("message.works")]
-          : []
-        : correction(question, result, page).filter((rule) => stands(rule) && !said.has(rule));
+    for (const { question, result } of told) {
+      const words = correction(question, result, page).filter((rule) => stands(rule) && !said.has(rule));
       words.forEach((rule) => said.add(rule));
-      if (words.length) out.set(about(question), [...(out.get(about(question)) ?? []), ...words]);
+      const known = topics.find((topic) => topicsOf(question, config.topics).includes(topic.id)),
+        heading = known?.says ?? about(question);
+      if (words.length) out.set(heading, [...(out.get(heading) ?? []), ...words]);
     }
     return [...out].map(([heading, words]) => `- ${heading}: ${words.join(" ")}`);
   }

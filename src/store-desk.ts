@@ -78,8 +78,11 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
     issues.sort((a, b) => order.indexOf(a.question) - order.indexOf(b.question));
     // Nobody has asked this guest about it, so nobody knows whether it can be done: the desk hears of it before arrival, also from somebody who says that it works.
     // Where only a heading names the topic, `rules` is empty and `part` is its address on the rules page.
-    const unasked = quiz
-      ? notAsked(stay, quiz.questions, topics).flatMap(({ id, says }) => {
+    const affirmative = Object.entries(stay ?? {})
+      .filter(([, said]) => isYes(said.answer))
+      .map(([id, said]) => ({ id, ...said }));
+    const topicRules = quiz
+      ? affirmative.flatMap(({ id, says }) => {
           const words = named.find((topic) => topic.id === id)?.words;
           return words
             ? [
@@ -94,6 +97,8 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
             : [];
         })
       : [];
+    const unansweredTopics = new Set(notAsked(stay, quiz?.questions ?? [], topics).map((topic) => topic.id));
+    const unasked = topicRules.filter((topic) => unansweredTopics.has(topic.id));
     const has = (place: Issue["place"]["place"]) => issues.some((i) => i.place.place === place);
     const state = !attempt?.submittedAt
       ? "none"
@@ -116,7 +121,7 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
         past || rulesOnly
           ? `${hello} ${t(past ? "message.rules.past" : "message.rules")} ${rules}\n\n${t("message.reply")}`
           : `${hello} ${t("message.quiz", { n: quiz.questions.length, arriving })} /guest/${arrival.token}`;
-    } else if (state === "contact" || state === "tell") {
+    } else if (state === "contact" || state === "tell" || state === "quiet" || topicRules.length) {
       const missed = issues
         .filter((i) => !i.knew && i.applies !== "no")
         .map((i) => ({
@@ -133,6 +138,7 @@ export async function desk(this: Store, buildingId: string, today?: string): Pro
         rules,
         missed,
         unasked,
+        topics: topicRules,
         help: help.map((id) => id && topicInSentence(id)),
         tell: state === "tell",
         blank,
