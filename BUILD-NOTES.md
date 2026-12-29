@@ -27,7 +27,7 @@ Responses serialize fields explicitly. Guest routes hide keys, quotes, and weigh
 
 ### API walkthrough (local)
 
-With the app running on `http://127.0.0.1:8813` without staff codes, paste this end-to-end walkthrough (online, add `-u ":$DESK_ACCESS_CODE"` to step 1). It uses `curl` and Node 24 only:
+With the app running on `http://127.0.0.1:8813` without staff codes, paste this end-to-end walkthrough (online, add `-u "desk:$DESK_ACCESS_CODE"` to step 1). It uses `curl` and Node 24 only:
 
 ```sh
 BASE=http://127.0.0.1:8813
@@ -102,8 +102,8 @@ SQL migrations in `migrations/` run in order against PGlite locally (`data/postg
 | Transient provider error (timeout, `408`, `429`, `5xx`, stream drop) | `provider-call.ts` retries with jittered exponential backoff and `Retry-After` if budget remains. |
 | Non-transient error (refusal, bad key, invalid form) | Fails immediately with no retry. |
 | Under 5 surviving rules or missing `mustAsk` | Under 5 fails with no activation; missing `mustAsk` holds a `pending` draft for **Try again** or **Use them anyway**. |
-| Mid-run rules edit or `rulesHash` mismatch | Run aborts without activating; guests see the house rules page instead of stale questions. |
-| Pulled question repeated | Rejected (`409`); live quiz stays unchanged. |
+| Mid-run rules edit or `rulesHash` mismatch | The run ends without activating. New guests get the house rules page instead of old questions; a guest who has started keeps their set. |
+| Pulled question repeated | The question is dropped and the run goes on with the others. **Use them anyway** on a waiting set that still holds it returns `409`. |
 | Expired lock or timeout | Run stops without activating; the lock clears after its grace window so a new run can start. |
 
 ## Hosting on Vercel and Neon
