@@ -1,0 +1,1149 @@
+{
+  "readme": [
+    "Test cases for branch change-1: which guests get an update when the house rules change, and what it says. The expectations are written by hand, most of them before the code and none taken from its output. The tests replay them on the desk itself.",
+    "Two parts. 'cases' has 83 short stories, nearly all with one guest. 'weeks' follows eleven guests through the same four weeks in two buildings. 18, 25 and 30 in the notes are the parking price per night.",
+    "Whatever the desk marks as sent keeps that day's rules page, a link too. The next change is compared with the newest of these or with the finished quiz. If a message went out while the quiz was open, both count.",
+    "Days count from the first change (day 0), so no calendar date is needed. The app takes bookings at most 14 days ahead, so the four weeks stand on days 0, 3, 6 and 9. Guests arrive on day 12 unless a case says otherwise.",
+    "One line is one day. In order: set the day and the page, check 'due', do what 'then' says, check what they have in hand and 'dueAfter'. Whoever isn't named has nothing due.",
+    "then: 'tellNobody' and 'tellEverybody' are presses for the whole building and exactly one edit, named by its old or new sentence where a day has several. 'from' says on whose change the desk pressed: guests with different copies can see the same sentence beside other edits. 'markInviteSent' marks the link, 'openedBeforeFinishing' means from a desk page opened before the quiz was finished.",
+    "edits: old text, new text. In 'cases' they always start from the original page, so a day without edits means the page is back to the original.",
+    "due: 'before' and 'after' are parts of the rule. 'before' is what this guest was last told, not last week's page. null means the rule is new, or gone.",
+    "wording: 'sure', or 'if' for a guest who didn't say whether it concerns them. Their text starts with 'If you come by car'.",
+    "where: 'open' counts as a task. 'link' counts too: this guest only has a link, so the text never has 'Before' and 'Now'. 'past' is the closed group of guests who arrived in the last seven days.",
+    "inHandDay and inHand: the page behind the newest message or link marked as sent, or behind the finished quiz. If a message went out while the quiz was open, it's the message's page. null: nothing to compare with.",
+    "copied and copiedOnDay: the text was copied from an older page than today's. Without them it was copied today.",
+    "message: parts of the text the desk copies. deskLine: the guest's own line on the desk before 'then', deskLineAfter: after it. stateBefore and stateAfter: the state in GET /api/desk.",
+    "leftOut: the change isn't for this guest, and this is the reason the desk shows beside their name. leftOutAfter: the same after 'then'. others and othersDue: more guests in the same story, with what they do that day ('then', or just the list) and a trip of their own.",
+    "trip: what the guest said about their stay. null: they skipped it. wrong: topics they got wrong in the quiz.",
+    "needless: this guest wouldn't have needed the message. We accept it, and this is why."
+  ],
+  "arrives": 12,
+  "cases": [
+    {
+      "id": "height-2-and-20",
+      "why": "A dot inside a number is not punctuation",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["**2.0 m**", "**20 m**"]], "due": [{ "before": "Vehicles taller than 2.0 m", "after": "Vehicles taller than 20 m", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "height-no-car",
+      "why": "The same change for somebody without a car",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["**2.0 m**", "**20 m**"]], "due": [], "inHandDay": -1, "leftOut": "No car" }
+      ]
+    },
+    {
+      "id": "comma",
+      "why": "A comma at the end of a word",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Quiet hours are **10:00 PM to 8:00 AM** every day.", "Quiet hours are **10:00 PM to 8:00 AM**, every day."]], "due": [], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "bold-and-capitals",
+      "why": "Bold taken away, capital letters",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["**8 parking spots**", "8 PARKING spots"]], "due": [], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "moved",
+      "why": "A rule moves to another heading, word for word",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["- Vehicles taller than **2.0 m** do not fit in the garage.\n", ""], ["## Amenities\n", "## Amenities\n- Vehicles taller than **2.0 m** do not fit in the garage.\n"]], "due": [], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "price-names-no-car",
+      "why": "The price rule says 'A spot must be booked' and never mentions a car. Only its heading does. Somebody without a car must not get it",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [], "inHandDay": -1, "leftOut": "No car" }
+      ]
+    },
+    {
+      "id": "back-before-sending",
+      "why": "25 and back to 18 before anybody wrote",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 },
+        { "day": 3, "edits": [], "due": [], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "back-after-sending",
+      "why": "25 went out, then back to 18",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 0 },
+        { "day": 3, "edits": [], "due": [{ "before": "costs $25 per night", "after": "costs $18 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 3 }
+      ]
+    },
+    {
+      "id": "changed-twice",
+      "why": "18, 25, 30: one message, from what they have to what holds now",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 },
+        { "day": 3, "edits": [["costs **$18 per night**", "costs **$30 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $30 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 3 }
+      ]
+    },
+    {
+      "id": "old-first-text-sent-late",
+      "why": "The first message was copied at 18, the page changes, then the clerk sends and marks it. Never refused, and 25 is due at once",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "copy" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent", "copiedOnDay": -1 }], "dueAfter": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "undo-an-update",
+      "why": "Marked as sent by mistake, then Undo: they have 18 in hand again, and 25 is due again",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }, { "do": "undo" }], "dueAfter": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "undo-only-the-newest",
+      "why": "Two updates, one Undo: they have 25 in hand, not 18",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 0 },
+        { "day": 3, "edits": [["costs **$18 per night**", "costs **$30 per night**"]], "due": [{ "before": "costs $25 per night", "after": "costs $30 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }, { "do": "undo" }], "dueAfter": [{ "before": "costs $25 per night", "after": "costs $30 per night", "wording": "sure", "where": "open" }], "inHandDay": 0 }
+      ]
+    },
+    {
+      "id": "help-after-an-update",
+      "why": "Asking for help takes no message back",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }], "dueAfter": [], "inHandDay": 0 }
+      ]
+    },
+    {
+      "id": "quiz-after-the-invite",
+      "why": "The link was marked as sent, then they finish the quiz. From then on the page behind the quiz counts",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "markInviteSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": 0 },
+        { "day": 3, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": 0 }
+      ]
+    },
+    {
+      "id": "page-changes-during-the-quiz",
+      "why": "Started at 18, finished after the change. They learned 18",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "startQuiz" }], "dueAfter": [], "inHandDay": null },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "knew-everything-never-written-to",
+      "why": "One car, everything right, nobody pressed Mark as sent",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "message-from-before-this-branch",
+      "why": "Marked as sent before this branch existed: there is a time but no page. The page behind the quiz counts",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "oldMarkSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "arranged-then-changed",
+      "why": "Closed as arranged at 18, then 25. The day line stays closed, the update is due, and the desk is reminded to check the arrangement",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "close", "outcome": "arranged" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "deskLine": { "includes": ["Arranged at", "Check if it still fits the new rule"] }, "message": { "includes": ["Does this still work for you?"] } }
+      ]
+    },
+    {
+      "id": "arranged-other-rule",
+      "why": "Closed as arranged, then a rule changes that doesn't concern them: stays closed",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "close", "outcome": "arranged" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Cats and other animals are not allowed.", "Cats, birds and other animals are not allowed."]], "due": [], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "arranged-while-a-change-is-open",
+      "why": "25 is due and the desk presses Arranged. That closes the day line, not the update. They still have 18, so 25 stays due until it is marked as sent",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "close", "outcome": "arranged" }], "dueAfter": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 },
+        { "day": 3, "edits": [["costs **$18 per night**", "costs **$30 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $30 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 3 }
+      ]
+    },
+    {
+      "id": "tell-nobody-then-another-edit",
+      "why": "New words, 'Tell nobody', then 9 instead of 10 PM. Due, and 'before' is the sentence they were really told",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Quiet hours are **10:00 PM to 8:00 AM** every day.", "Please keep quiet between **10:00 PM and 8:00 AM**, every day of the week."]], "due": [{ "before": "Quiet hours are 10:00 PM to 8:00 AM every day.", "after": "Please keep quiet between 10:00 PM and 8:00 AM, every day of the week.", "wording": "sure", "where": "open" }], "then": [{ "do": "tellNobody" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 3, "edits": [["Quiet hours are **10:00 PM to 8:00 AM** every day.", "Please keep quiet between **9:00 PM and 8:00 AM**, every day of the week."]], "due": [{ "before": "Quiet hours are 10:00 PM to 8:00 AM every day.", "after": "Please keep quiet between 9:00 PM and 8:00 AM, every day of the week.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "tell-nobody-undone",
+      "why": "Undo brings it back",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Quiet hours are **10:00 PM to 8:00 AM** every day.", "Please keep quiet between **10:00 PM and 8:00 AM**, every day of the week."]], "due": [{ "before": "Quiet hours are 10:00 PM to 8:00 AM every day.", "after": "Please keep quiet between 10:00 PM and 8:00 AM, every day of the week.", "wording": "sure", "where": "open" }], "then": [{ "do": "tellNobody" }, { "do": "undoTellNobody" }], "dueAfter": [{ "before": "Quiet hours are 10:00 PM to 8:00 AM every day.", "after": "Please keep quiet between 10:00 PM and 8:00 AM, every day of the week.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "tell-nobody-does-not-hide-a-neighbour",
+      "why": "Two changes on one day, 'Tell nobody' on one of them",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Quiet hours are **10:00 PM to 8:00 AM** every day.", "Please keep quiet between **10:00 PM and 8:00 AM**, every day of the week."], ["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "Quiet hours are 10:00 PM to 8:00 AM every day.", "after": "Please keep quiet between 10:00 PM and 8:00 AM, every day of the week.", "wording": "sure", "where": "open" }, { "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "tellNobody", "after": "every day of the week." }], "dueAfter": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "not-sure",
+      "why": "Not sure about a car: 'If you come by car'",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "unsure", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "if", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "removed",
+      "why": "A rule about cars disappears",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["- Vehicles taller than **2.0 m** do not fit in the garage.\n", ""]], "due": [{ "before": "Vehicles taller than 2.0 m do not fit in the garage.", "after": null, "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "goes-for-everybody",
+      "why": "No car, no animal, no visitors, and the deposit changes. That concerns everybody",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["**$250 security deposit**", "**$300 security deposit**"]], "due": [{ "before": "A $250 security deposit", "after": "A $300 security deposit", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "smoking-behind-the-parking-lot",
+      "why": "The sentence names the parking lot, the rule is about smoking. Somebody without a car must get it",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["in the marked area behind the parking lot", "in the marked area next to the parking lot"]], "due": [{ "before": "behind the parking lot", "after": "next to the parking lot", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "bags-by-the-parking-lot",
+      "why": "Its only topic word is parking, its heading is Waste. Somebody without a car must get it",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["the shed by the parking lot", "the shed behind the parking lot"]], "due": [{ "before": "the shed by the parking lot", "after": "the shed behind the parking lot", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "second-car-one-car",
+      "why": "The price of a second car, for somebody with one",
+      "needless": "They bring one car. The rule goes to everybody with a car, because one rule isn't worth its own word list",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$12 per night**", "costs **$15 per night**"]], "due": [{ "before": "A second car costs $12 per night", "after": "A second car costs $15 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "second-car-no-car",
+      "why": "The same change for somebody without a car",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$12 per night**", "costs **$15 per night**"]], "due": [], "inHandDay": -1, "leftOut": "No car" }
+      ]
+    },
+    {
+      "id": "heading-with-two-topics",
+      "why": "Heading 'Smoking and pets', the rule names pets. It also says 'before arrival', and a sentence that names a second topic goes to everybody",
+      "needless": "They have no animal. Better one message too many than a rule nobody hears about",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["except registered service animals", "except registered assistance animals"]], "due": [{ "before": "except registered service animals", "after": "except registered assistance animals", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "heading-with-two-topics-smoking",
+      "why": "The same heading, the smoking fee. Everybody",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["cleaning fee for smoking is **$300**", "cleaning fee for smoking is **$350**"]], "due": [{ "before": "The cleaning fee for smoking is $300.", "after": "The cleaning fee for smoking is $350.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "parties-under-visitors",
+      "why": "Heading 'Guests and visitors', but the rule is about parties and doesn't mention visitors. Heading and rule disagree, so everybody gets it",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Parties and events are not allowed in any unit or on the roof terrace.", "Parties and events are not allowed in any unit, on the roof terrace or in the lobby."]], "due": [{ "before": "in any unit or on the roof terrace.", "after": "in any unit, on the roof terrace or in the lobby.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "electric-cars-under-laundry",
+      "why": "The rule on electric cars stands under the laundry heading. Heading and rule disagree, so everybody gets it",
+      "needless": "They have no car. Better one message too many than a rule nobody hears about",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["## Kitchen and laundry\n", "## Kitchen and laundry\nElectric cars may only be charged at the marked post, never from a socket in the unit. "]], "due": [{ "before": null, "after": "Electric cars may only be charged at the marked post, never from a socket in the unit.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "second-car-two-cars",
+      "why": "The same change for somebody with two",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "more", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$12 per night**", "costs **$15 per night**"]], "due": [{ "before": "A second car costs $12 per night", "after": "A second car costs $15 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "arrives-today",
+      "why": "Still before arrival",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [], "arrives": 0 },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "arrived-seven-days-ago",
+      "why": "The last day in the group of recent arrivals",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [], "arrives": -1 },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 6, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "past" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "arrived-eight-days-ago",
+      "why": "No longer listed. The app doesn't know departure dates, so longer stays aren't covered",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [], "arrives": -1 },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 7, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "invite-only",
+      "why": "Only the link, marked as sent. The link shows rules, so later changes are due. The text says only what holds now: nobody knows whether they read the old price. The electric cars stand under Amenities, so that rule comes without 'If you come by car'",
+      "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "markInviteSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "if", "where": "link" }], "inHandDay": -1, "message": { "includes": ["The house rules have changed since we sent you the link", "If you come by car", "$25 per night"], "notIncludes": ["$18", "Before"] } },
+        { "day": 3, "edits": [["costs **$18 per night**", "costs **$25 per night**"], ["## Amenities\n", "## Amenities\n- Electric cars may only be charged at the marked spot on level B1, never from a wall socket.\n"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "if", "where": "link" }, { "before": null, "after": "Electric cars may only be charged at the marked spot on level B1, never from a wall socket.", "wording": "sure", "where": "link" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 3, "message": { "includes": ["$25 per night", "Electric cars"], "notIncludes": ["$18", "Before"] } }
+      ]
+    },
+    {
+      "id": "rules-link-while-the-quiz-is-paused",
+      "why": "The page has just changed, so there is no quiz and the desk sends 'Please read the house rules'. That counts with the page of that day",
+      "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
+      "steps": [
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [], "then": [{ "do": "markInviteSent" }], "dueAfter": [], "inHandDay": 0, "message": { "includes": ["Please read the house rules"] } },
+        { "day": 3, "edits": [["costs **$18 per night**", "costs **$30 per night**"]], "due": [{ "before": "costs $25 per night", "after": "costs $30 per night", "wording": "if", "where": "link" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 3, "message": { "includes": ["The house rules have changed since we sent you the link", "$30 per night"], "notIncludes": ["$25", "Before"] } }
+      ]
+    },
+    {
+      "id": "link-and-a-rule-gone",
+      "why": "Only the link, and a rule disappears. The text quotes the old line and doesn't say that anything is allowed now",
+      "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "markInviteSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["- Parties and events are not allowed in any unit or on the roof terrace.\n", ""]], "due": [{ "before": "Parties and events are not allowed in any unit or on the roof terrace.", "after": null, "wording": "sure", "where": "link" }], "inHandDay": -1, "message": { "includes": ["This line was removed here.", "Parties and events are not allowed"] } }
+      ]
+    },
+    {
+      "id": "link-from-before-this-branch",
+      "why": "The link was marked as sent before this branch existed: a time, no page. Nothing to compare with, so nothing is due, and the desk says why",
+      "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "oldMarkSent" }], "dueAfter": [], "inHandDay": null },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [], "inHandDay": null, "leftOut": "No rules saved with the old link" }
+      ]
+    },
+    {
+      "id": "one-finished-one-with-the-link",
+      "why": "Check-in moves from 4 to 5 PM. One guest finished the quiz and reads before and now. The other one only has the link and reads only the new time",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1, "others": { "link-only": [{ "do": "markInviteSent" }] } },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": -1, "othersDue": { "link-only": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "link" }] } }
+      ]
+    },
+    {
+      "id": "nobody-has-finished",
+      "why": "The same change, and nobody in the building has finished a quiz. The desk shows it all the same",
+      "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "markInviteSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "link" }], "inHandDay": -1, "message": { "includes": ["5:00 PM"], "notIncludes": ["4:00 PM"] } }
+      ]
+    },
+    {
+      "id": "change-while-they-answer",
+      "why": "Got the link, started at 4 PM, and check-in moves to 5 PM. Due with the link. Then they finish the old questions: still due, now with before and now",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "markInviteSent" }, { "do": "startQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "link" }], "then": [{ "do": "finishQuiz" }], "dueAfter": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": -1 },
+        { "day": 1, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 1, "message": { "includes": ["4:00 PM", "5:00 PM"] } }
+      ]
+    },
+    {
+      "id": "told-then-finished-the-old-quiz",
+      "why": "The same, but the desk writes first. Then they finish the old questions, which say 4 PM. Both count, so 5 PM is due once more",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "markInviteSent" }, { "do": "startQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "link" }], "then": [{ "do": "markSent" }, { "do": "finishQuiz" }], "dueAfter": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": 0 }
+      ]
+    },
+    {
+      "id": "late-mark-on-the-link",
+      "why": "An open desk page still shows the link's button. Meanwhile they finish the quiz with 18, and the page says 25. Marking the link now doesn't replace the quiz: 25 stays due",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "startQuiz" }], "dueAfter": [], "inHandDay": null },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markInviteSent", "openedBeforeFinishing": true }], "dueAfter": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "first-message-is-not-lost",
+      "why": "One car, got the parking question wrong, and nobody has written yet. Then 25. One message does both: the new price and everything they would have been told anyway",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": ["parking"] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["$25", "towed", "2.0 m", "Does this work for you?"] }, "deskLine": { "includes": ["Arrange before arrival"] } },
+        { "day": 1, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 1, "deskLineAfter": { "notIncludes": ["leaves out what has changed", "This line was removed here"] } }
+      ]
+    },
+    {
+      "id": "help-and-a-change",
+      "why": "Asked for help with parking, then 25, then 30. The first update has both prices and asks once what they need. After it the line keeps the topic and waits for a reply. The next update has only the rule",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 0, "message": { "includes": ["$18", "$25", "You asked for help with parking", "What can we do for you"] }, "deskLine": { "includes": ["Asked for help with parking"], "notIncludes": ["Waiting for a reply"] }, "stateAfter": "contact", "deskLineAfter": { "includes": ["Asked for help with parking", "Waiting for a reply", "Arranged"], "notIncludes": ["Arranged at"] } },
+        { "day": 3, "edits": [["costs **$18 per night**", "costs **$30 per night**"]], "due": [{ "before": "costs $25 per night", "after": "costs $30 per night", "wording": "sure", "where": "open" }], "inHandDay": 0, "message": { "includes": ["$25", "$30"], "notIncludes": ["What can we do for you"] }, "deskLine": { "includes": ["Asked for help with parking"] } }
+      ]
+    },
+    {
+      "id": "told-is-told",
+      "why": "One car, knew everything. After the update the desk must not claim they still have the old price, and nobody waits for a reply",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 0, "stateBefore": "quiet", "stateAfter": "quiet", "deskLineAfter": { "notIncludes": ["Waiting for a reply", "leaves out what has changed", "This line was removed here", "$18"] } }
+      ]
+    },
+    {
+      "id": "comma-and-nothing-to-do",
+      "why": "Everything right, brings nothing, and one comma changes. They stay under 'Nothing to do'",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Quiet hours are **10:00 PM to 8:00 AM** every day.", "Quiet hours are **10:00 PM to 8:00 AM**, every day."]], "due": [], "inHandDay": -1, "stateBefore": "ok" }
+      ]
+    },
+    {
+      "id": "one-rule-gone-one-rule-new",
+      "why": "Both under Parking, on the same day. Not one changed rule: the guest has to hear that the height limit is gone",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["- Vehicles taller than **2.0 m** do not fit in the garage.\n", ""], ["## Parking\n", "## Parking\n- Electric cars may only be charged at the marked spot on level B1, never from a wall socket.\n"]], "due": [{ "before": "Vehicles taller than 2.0 m do not fit in the garage.", "after": null, "wording": "sure", "where": "open" }, { "before": null, "after": "Electric cars may only be charged at the marked spot on level B1, never from a wall socket.", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 0, "message": { "includes": ["Vehicles taller than 2.0 m", "Electric cars"] } }
+      ]
+    },
+    {
+      "id": "new-words-are-still-one-rule",
+      "why": "The opposite: other words and another hour, still one changed rule",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Quiet hours are **10:00 PM to 8:00 AM** every day.", "Please keep quiet between **9:00 PM and 8:00 AM**, every day of the week."]], "due": [{ "before": "Quiet hours are 10:00 PM to 8:00 AM every day.", "after": "Please keep quiet between 9:00 PM and 8:00 AM, every day of the week.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "both-prices-reach-the-driver",
+      "why": "The update says what it was and what it is",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["$18 per night", "$25 per night"] } }
+      ]
+    },
+    {
+      "id": "both-prices-reach-who-skipped",
+      "why": "The same for somebody who skipped the trip questions: 'If you come by car', what it was and what it is",
+      "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "if", "where": "open" }], "inHandDay": -1, "message": { "includes": ["If you come by car", "$18 per night", "$25 per night"] } }
+      ]
+    },
+    {
+      "id": "arranged-does-not-tell",
+      "why": "Asked for help with parking, and check-in moves from 4 to 5 PM. The desk arranges parking and presses Arranged. The new check-in time stays due",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "then": [{ "do": "close", "outcome": "arranged" }], "dueAfter": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": -1, "deskLineAfter": { "includes": ["Arranged at"], "notIncludes": ["Check if it still fits the new rule"] } },
+        { "day": 1, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 1, "message": { "notIncludes": ["Does this still work for you?"] }, "deskLineAfter": { "includes": ["Arranged at"], "notIncludes": ["Check if it still fits the new rule"] } }
+      ]
+    },
+    {
+      "id": "telling-does-not-arrange",
+      "why": "The other order: they are told about check-in first, and the same text asks what they need. The request stays open until somebody arranges it. Undo takes the send back, and with it the question",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 0, "stateAfter": "contact", "deskLineAfter": { "includes": ["Asked for help with parking", "Waiting for a reply", "Arranged"], "notIncludes": ["Arranged at"] } },
+        { "day": 1, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [], "then": [{ "do": "undo" }], "dueAfter": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": -1, "stateAfter": "contact", "deskLineAfter": { "includes": ["Asked for help with parking"], "notIncludes": ["Waiting for a reply"] } },
+        { "day": 2, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["What can we do for you"] } }
+      ]
+    },
+    {
+      "id": "not-about-this-guest-does-not-tell",
+      "why": "'Not about this guest' closes the reason on the day line, never an update",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "then": [{ "do": "close", "outcome": "not_about" }], "dueAfter": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "undo-after-arranged",
+      "why": "Arranged, then Undo: only the newest press is taken back. Nothing else changes, 5 PM is still due",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "then": [{ "do": "close", "outcome": "arranged" }, { "do": "undo" }], "dueAfter": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": -1, "deskLineAfter": { "notIncludes": ["Arranged at"] } }
+      ]
+    },
+    {
+      "id": "undo-the-update-keeps-arranged",
+      "why": "Arranged first, then told, then Undo: 5 PM is due again, and parking stays arranged",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "then": [{ "do": "close", "outcome": "arranged" }], "dueAfter": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": -1 },
+        { "day": 1, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }, { "do": "undo" }], "dueAfter": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "inHandDay": -1, "deskLineAfter": { "includes": ["Arranged at"] } }
+      ]
+    },
+    {
+      "id": "undo-arranged-keeps-the-update",
+      "why": "Told first, then arranged, then Undo: the arrangement is open again, and they still know 5 PM",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Check-in opens at **4:00 PM**.", "Check-in opens at **5:00 PM**."]], "due": [{ "before": "Check-in opens at 4:00 PM.", "after": "Check-in opens at 5:00 PM.", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }, { "do": "close", "outcome": "arranged" }, { "do": "undo" }], "dueAfter": [], "inHandDay": 0, "deskLineAfter": { "notIncludes": ["Arranged at"] } }
+      ]
+    },
+    {
+      "id": "a-rule-that-grows",
+      "why": "The meeting point is added to the fire rule. It names a parking lot, but it is part of the fire rule: everybody, and nobody reads that the rule is gone",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["- Fire exits are at both ends of every hallway. Do not use the elevator during a fire alarm.", "- Fire exits are at both ends of every hallway. Do not use the elevator during a fire alarm. Meet in the parking lot across the street."]], "due": [{ "before": "Do not use the elevator during a fire alarm.", "after": "Do not use the elevator during a fire alarm. Meet in the parking lot across the street.", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["Before:", "Now:", "Meet in the parking lot"], "notIncludes": ["Removed from this section", "This line was removed here", "Earlier wording", "There's a new rule"] } }
+      ]
+    },
+    {
+      "id": "a-sentence-inside-a-paragraph",
+      "why": "At Pine Court a paragraph is the rule. The sentence on electric cars is added inside Help, which is for everybody, so everybody hears of it",
+      "needless": "They have no car. Better one message too many than a rule nobody hears about",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["## Help\n", "## Help\nElectric cars may only be charged at the marked post, never from a socket in the unit. "]], "due": [{ "before": null, "after": "Electric cars may only be charged at the marked post, never from a socket in the unit.", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["Electric cars may only be charged at the marked post, never from a socket in the unit."], "notIncludes": ["Lockouts after 11:00 PM"] } }
+      ]
+    },
+    {
+      "id": "one-sentence-changes-in-a-paragraph",
+      "why": "Visitors have to leave an hour later. 'No visitors' never takes anybody off, so this guest hears of it too: that one sentence, not the whole paragraph",
+      "needless": "They expect no visitors. Plans change, and one message too many is better than a missed rule",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["until **9:00 PM** and must", "until **10:00 PM** and must"]], "due": [{ "before": "Visitors may come until 9:00 PM", "after": "Visitors may come until 10:00 PM", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["until 9:00 PM", "until 10:00 PM"], "notIncludes": ["Only the people named"] } }
+      ]
+    },
+    {
+      "id": "one-sentence-changes-for-who-has-visitors",
+      "why": "The same change for somebody with visitors. Before and now are the same one sentence, not the whole paragraph",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "yes", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["until **9:00 PM** and must", "until **10:00 PM** and must"]], "due": [{ "before": "Visitors may come until 9:00 PM", "after": "Visitors may come until 10:00 PM", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["until 9:00 PM", "until 10:00 PM"], "notIncludes": ["Only the people named"] } }
+      ]
+    },
+    {
+      "id": "a-sentence-that-names-somebody-else",
+      "why": "A sentence about dogs is added inside the paragraph on cars. An added sentence only ever adds readers: whoever brings a dog and no car hears of it too",
+      "house": "pine-court", "guest": { "trip": { "pets": "yes", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["trailers and campers are not allowed.", "trailers and campers are not allowed. Dogs may not wait in a parked car."]], "due": [{ "before": null, "after": "Dogs may not wait in a parked car.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "a-paragraph-of-its-own",
+      "why": "The same sentence as a paragraph of its own under Help. It names cars, but the heading doesn't, and only a heading leaves somebody out: due without a car too",
+      "needless": "They have no car. Better one message too many than a rule nobody hears about",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["## Help\n", "## Help\nElectric cars may only be charged at the marked post, never from a socket in the unit.\n\n"]], "due": [{ "before": null, "after": "Electric cars may only be charged at the marked post, never from a socket in the unit.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "permit-under-two-headings",
+      "why": "The same sentence stands under Pets and under Parking, and both change. A driver without an animal has to hear of it",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [["## Parking\n", "## Pets\n- You need a permit from the front desk.\n## Parking\n- You need a permit from the front desk.\n"]], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["## Parking\n", "## Pets\n- You need a permit from the city.\n## Parking\n- You need a permit from the city.\n"]], "due": [{ "before": "You need a permit from the front desk.", "after": "You need a permit from the city.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "a-new-bullet-for-everybody",
+      "why": "A new bullet with two sentences. The heading names neither cars nor animals, so everybody gets both, although the second one says garage",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["## Emergencies\n", "## This week\n- The main entrance is closed until Friday. Everybody comes in through the garage.\n## Emergencies\n"]], "due": [{ "before": null, "after": "The main entrance is closed until Friday. Everybody comes in through the garage.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "tell-everybody",
+      "why": "For some days the garage is the only way in, and that rule stands under Parking. The heading leaves out whoever has no car. The desk sees the name and presses Tell everybody: due, without 'If you come by car'",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["## Parking\n", "## Parking\n- Until Friday the only way in is through the garage.\n"]], "due": [], "then": [{ "do": "tellEverybody", "after": "Until Friday the only way in is through the garage." }], "dueAfter": [{ "before": null, "after": "Until Friday the only way in is through the garage.", "wording": "sure", "where": "open" }], "inHandDay": -1, "leftOut": "No car" },
+        { "day": 1, "edits": [["## Parking\n", "## Parking\n- Until Friday the only way in is through the garage.\n"]], "due": [{ "before": null, "after": "Until Friday the only way in is through the garage.", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 1, "message": { "includes": ["Until Friday the only way in is through the garage."], "notIncludes": ["If you come by car"] } }
+      ]
+    },
+    {
+      "id": "tell-everybody-then-the-rule-changes-again",
+      "why": "They were told 'until Friday' by Tell everybody. Now it says Sunday. Whoever has the sentence hears that it changed, car or no car",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["## Parking\n", "## Parking\n- Until Friday the only way in is through the garage.\n"]], "due": [], "then": [{ "do": "tellEverybody", "after": "Until Friday the only way in is through the garage." }, { "do": "markSent" }], "dueAfter": [], "inHandDay": 0 },
+        { "day": 2, "edits": [["## Parking\n", "## Parking\n- Until Sunday the only way in is through the garage.\n"]], "due": [{ "before": "Until Friday the only way in", "after": "Until Sunday the only way in", "wording": "sure", "where": "open" }], "inHandDay": 0 }
+      ]
+    },
+    {
+      "id": "tell-everybody-edited-before-it-was-sent",
+      "why": "Tell everybody on a change under Parking, not sent yet, and the sentence changes again. They still have the old one, so the press still holds",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Street parking is metered from 8:00 AM", "Street parking is metered from 9:00 AM"]], "due": [], "then": [{ "do": "tellEverybody", "after": "Street parking is metered from 9:00 AM" }], "dueAfter": [{ "before": "metered from 8:00 AM", "after": "metered from 9:00 AM", "wording": "sure", "where": "open" }], "inHandDay": -1, "leftOut": "No car" },
+        { "day": 2, "edits": [["Street parking is metered from 8:00 AM", "Street parking is metered from 10:00 AM"]], "due": [{ "before": "metered from 8:00 AM", "after": "metered from 10:00 AM", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 2 }
+      ]
+    },
+    {
+      "id": "tell-everybody-undone",
+      "why": "Undo: the trip answers decide again",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["Street parking is metered from 8:00 AM", "Street parking is metered from 9:00 AM"]], "due": [], "then": [{ "do": "tellEverybody", "after": "Street parking is metered from 9:00 AM" }], "dueAfter": [{ "before": "metered from 8:00 AM", "after": "metered from 9:00 AM", "wording": "sure", "where": "open" }], "inHandDay": -1 },
+        { "day": 1, "edits": [["Street parking is metered from 8:00 AM", "Street parking is metered from 9:00 AM"]], "due": [{ "before": "metered from 8:00 AM", "after": "metered from 9:00 AM", "wording": "sure", "where": "open" }], "then": [{ "do": "undoTellEverybody", "after": "Street parking is metered from 9:00 AM" }], "dueAfter": [], "inHandDay": -1, "leftOutAfter": "No car" }
+      ]
+    },
+    {
+      "id": "tell-everybody-for-who-skipped",
+      "why": "Whoever skipped the trip gets the change anyway. After Tell everybody the 'If you come by car' goes",
+      "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["## Parking\n", "## Parking\n- Until Friday the only way in is through the garage.\n"]], "due": [{ "before": null, "after": "Until Friday the only way in is through the garage.", "wording": "if", "where": "open" }], "then": [{ "do": "tellEverybody", "after": "Until Friday the only way in is through the garage." }], "dueAfter": [{ "before": null, "after": "Until Friday the only way in is through the garage.", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "tell-everybody-beside-another-edit",
+      "why": "Two sentences of one paragraph change in two weeks. A driver is told in between, this guest has no car and isn't. Then the desk presses Tell everybody on the second change. It has to reach this guest, although the first one is still open in their copy. Before the press the reason is 'No car', not that they know it already",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1, "others": { "driver": { "trip": { "pets": "no", "parking": "more", "visitors": "no", "check-in": "no" }, "then": [{ "do": "finishQuiz" }] } } },
+        { "day": 0, "edits": [["costs **$12 per night**", "costs **$18 per night**"]], "due": [], "inHandDay": -1, "leftOut": "No car", "othersDue": { "driver": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }] }, "others": { "driver": { "then": [{ "do": "markSent" }] } } },
+        { "day": 3, "edits": [["costs **$12 per night**", "costs **$18 per night**"], ["There is no garage, so height is not a problem, but trailers and campers are not allowed.", "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]], "due": [], "then": [{ "do": "tellEverybody", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "from": "driver" }], "dueAfter": [{ "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }], "inHandDay": -1, "leftOut": "No car", "othersDue": { "driver": [{ "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }] } },
+        { "day": 4, "edits": [["costs **$12 per night**", "costs **$18 per night**"], ["There is no garage, so height is not a problem, but trailers and campers are not allowed.", "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]], "due": [{ "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 4, "message": { "includes": ["The lot gate is the only way in this week"] } }
+      ]
+    },
+    {
+      "id": "tell-nobody-beside-another-edit",
+      "why": "The same two weeks, and this guest comes by car and hasn't been written to. Tell nobody on the second change takes only that one away: the new price stays due, and the text doesn't mention the gate",
+      "needless": "They bring one car, and the price is for a second one",
+      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1, "others": { "driver": { "trip": { "pets": "no", "parking": "more", "visitors": "no", "check-in": "no" }, "then": [{ "do": "finishQuiz" }] } } },
+        { "day": 0, "edits": [["costs **$12 per night**", "costs **$18 per night**"]], "due": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "othersDue": { "driver": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }] }, "others": { "driver": { "then": [{ "do": "markSent" }] } } },
+        { "day": 3, "edits": [["costs **$12 per night**", "costs **$18 per night**"], ["There is no garage, so height is not a problem, but trailers and campers are not allowed.", "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]], "due": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }, { "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }], "then": [{ "do": "tellNobody", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "from": "driver" }], "dueAfter": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "othersDue": { "driver": [{ "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }] } },
+        { "day": 4, "edits": [["costs **$12 per night**", "costs **$18 per night**"], ["There is no garage, so height is not a problem, but trailers and campers are not allowed.", "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]], "due": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["$18 per night"], "notIncludes": ["lot gate"] } }
+      ]
+    },
+    {
+      "id": "tell-nobody-then-the-bullet-grows",
+      "why": "The desk says nobody has to hear of the new price. A week later a sentence is added to the same bullet. That one is due, and its text must not tell the price after all, neither the new one nor the old one as if it still held",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "tellNobody" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 3, "edits": [["costs **$18 per night**", "costs **$25 per night**"], ["it is not included in the reservation.", "it is not included in the reservation. The garage gate closes at midnight."]], "due": [{ "before": null, "after": "The garage gate closes at midnight.", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["The garage gate closes at midnight."], "notIncludes": ["$25", "$18"] } }
+      ]
+    },
+    {
+      "id": "tell-nobody-on-a-new-line",
+      "why": "A page that says when it was updated. The new line can be waved off too",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["## Emergencies\n", "## Emergencies\n- This page was updated on Monday.\n"]], "due": [{ "before": null, "after": "This page was updated on Monday.", "wording": "sure", "where": "open" }], "then": [{ "do": "tellNobody", "after": "This page was updated on Monday." }], "dueAfter": [], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "tell-nobody-on-a-line-that-goes",
+      "why": "And a line that goes. Undo brings it back",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [[" Reading them takes five minutes and saves you a phone call at midnight.", ""]], "due": [{ "before": "Reading them takes five minutes", "after": null, "wording": "sure", "where": "open" }], "then": [{ "do": "tellNobody", "before": "Reading them takes five minutes" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 1, "edits": [[" Reading them takes five minutes and saves you a phone call at midnight.", ""]], "due": [], "then": [{ "do": "undoTellNobody", "before": "Reading them takes five minutes" }], "dueAfter": [{ "before": "Reading them takes five minutes", "after": null, "wording": "sure", "where": "open" }], "inHandDay": -1 }
+      ]
+    },
+    {
+      "id": "arranged-under-the-old-limit",
+      "why": "Parking is arranged for a car under 2.0 m, then the limit is 1.9. The desk is told to check, the update asks whether it still works, and the hint stays after the send, until somebody presses Arranged again. That press never counts as telling",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }, { "do": "close", "outcome": "arranged" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["**2.0 m**", "**1.9 m**"]], "due": [{ "before": "Vehicles taller than 2.0 m", "after": "Vehicles taller than 1.9 m", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 0, "deskLine": { "includes": ["Arranged at", "Check if it still fits the new rule"] }, "message": { "includes": ["1.9 m", "Does this still work for you?"] }, "deskLineAfter": { "includes": ["Arranged at", "Check if it still fits the new rule"] } },
+        { "day": 1, "edits": [["**2.0 m**", "**1.9 m**"]], "due": [], "then": [{ "do": "close", "outcome": "arranged" }], "dueAfter": [], "inHandDay": 0, "deskLineAfter": { "includes": ["Arranged at"], "notIncludes": ["Check if it still fits the new rule"] } },
+        { "day": 2, "edits": [["**2.0 m**", "**1.8 m**"]], "due": [{ "before": "Vehicles taller than 1.9 m", "after": "Vehicles taller than 1.8 m", "wording": "sure", "where": "open" }], "inHandDay": 0, "deskLine": { "includes": ["Arranged at", "Check if it still fits the new rule"] } }
+      ]
+    },
+    {
+      "id": "arranged-again-before-telling",
+      "why": "The limit changes and the desk presses Arranged again before writing. The hint goes, the update stays due",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }, { "do": "close", "outcome": "arranged" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["**2.0 m**", "**1.9 m**"]], "due": [{ "before": "Vehicles taller than 2.0 m", "after": "Vehicles taller than 1.9 m", "wording": "sure", "where": "open" }], "then": [{ "do": "close", "outcome": "arranged" }], "dueAfter": [{ "before": "Vehicles taller than 2.0 m", "after": "Vehicles taller than 1.9 m", "wording": "sure", "where": "open" }], "inHandDay": -1, "deskLineAfter": { "includes": ["Arranged at"], "notIncludes": ["Check if it still fits the new rule"] } }
+      ]
+    },
+    {
+      "id": "arranged-again-then-undo",
+      "why": "The same, then Undo: the first arrangement is back, and with it the hint",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }, { "do": "close", "outcome": "arranged" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["**2.0 m**", "**1.9 m**"]], "due": [{ "before": "Vehicles taller than 2.0 m", "after": "Vehicles taller than 1.9 m", "wording": "sure", "where": "open" }], "then": [{ "do": "close", "outcome": "arranged" }, { "do": "undo" }], "dueAfter": [{ "before": "Vehicles taller than 2.0 m", "after": "Vehicles taller than 1.9 m", "wording": "sure", "where": "open" }], "inHandDay": -1, "deskLineAfter": { "includes": ["Arranged at", "Check if it still fits the new rule"] } }
+      ]
+    },
+    {
+      "id": "arranged-and-the-limit-comes-back",
+      "why": "1.9 and back to 2.0 before anybody wrote. No update, no hint",
+      "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "steps": [
+        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }, { "do": "askForHelp", "topic": "parking" }, { "do": "close", "outcome": "arranged" }], "dueAfter": [], "inHandDay": -1 },
+        { "day": 0, "edits": [["**2.0 m**", "**1.9 m**"]], "due": [{ "before": "Vehicles taller than 2.0 m", "after": "Vehicles taller than 1.9 m", "wording": "sure", "where": "open" }], "inHandDay": -1, "deskLine": { "includes": ["Check if it still fits the new rule"] } },
+        { "day": 2, "edits": [], "due": [], "inHandDay": -1, "deskLine": { "includes": ["Arranged at"], "notIncludes": ["Check if it still fits the new rule"] } }
+      ]
+    }
+  ],
+  "pages": {
+    "harbor-lofts": {
+      "H0": { "file": "rules/house-rules-harbor-lofts.md", "what": "as handed over" },
+      "H1": { "from": "H0", "what": "parking 18 to 25 dollars, and one comma in the quiet hours", "edits": [["costs **$18 per night**", "costs **$25 per night**"], ["8:00 AM** every day.", "8:00 AM**, every day."]] },
+      "H2": { "from": "H1", "what": "new rule on electric cars, under Amenities", "edits": [["## Amenities\n", "## Amenities\n- Electric cars may only be charged at the marked spot on level B1, never from a wall socket.\n"]] },
+      "H3": { "from": "H2", "what": "parking back to 18 dollars", "edits": [["costs **$25 per night**", "costs **$18 per night**"]] },
+      "H4": { "from": "H3", "what": "quiet hours in other words", "edits": [["Quiet hours are **10:00 PM to 8:00 AM**, every day.", "Please keep quiet between **10:00 PM and 8:00 AM**, every day of the week."]] },
+      "H4half": { "from": "H4", "what": "only the first half of the page arrives, without an error", "cutFrom": "## Parking" }
+    },
+    "pine-court": {
+      "P0": { "file": "rules/house-rules-pine-court.md", "what": "as handed over" },
+      "P1": { "from": "P0", "what": "one comma less in the quiet hours", "edits": [["The floors are wood, so please", "The floors are wood so please"]] },
+      "P2": { "from": "P1", "what": "new rule on electric cars as a paragraph of its own under Help, and the pet fee 30 to 40 dollars", "edits": [["## Help\n", "## Help\nElectric cars may only be charged at the marked post, never from a socket in the unit.\n\n"], ["**$30 per stay** fee", "**$40 per stay** fee"]] },
+      "P4": { "from": "P2", "what": "quiet hours in other words", "edits": [["Quiet hours are **9:00 PM to 7:00 AM**.", "Please keep quiet from **9:00 PM until 7:00 AM**."]] },
+      "P4half": { "from": "P4", "what": "only the first half of the page arrives, without an error", "cutFrom": "## Pets" }
+    }
+  },
+  "changes": {
+    "H-25": { "before": "costs $18 per night", "after": "costs $25 per night" },
+    "H-18": { "before": "costs $25 per night", "after": "costs $18 per night" },
+    "H-ev": { "before": null, "after": "Electric cars may only be charged at the marked spot on level B1, never from a wall socket." },
+    "H-quiet": { "before": "Quiet hours are 10:00 PM to 8:00 AM", "after": "Please keep quiet between 10:00 PM and 8:00 AM, every day of the week." },
+    "P-ev": { "before": null, "after": "Electric cars may only be charged at the marked post, never from a socket in the unit." },
+    "P-fee": { "before": "$30 per stay", "after": "$40 per stay" },
+    "P-quiet": { "before": "Quiet hours are 9:00 PM to 7:00 AM.", "after": "Please keep quiet from 9:00 PM until 7:00 AM." }
+  },
+  "guests": {
+    "no-car": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": ["noise"], "what": "no car, no animal; missed one rule, so there was a message" },
+    "car-on-time": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [], "what": "one car; every update is sent on its day" },
+    "car-late": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [], "what": "one car; nobody writes to them before the third change" },
+    "car-crossed": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [], "what": "one car; the text was copied before the third change and marked as sent after it" },
+    "cars-dog": { "trip": { "pets": "yes", "parking": "more", "visitors": "no", "check-in": "no" }, "wrong": [], "what": "two cars and a dog" },
+    "skipped": { "trip": null, "wrong": [], "what": "skipped the trip questions, everything else right" },
+    "passed": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [], "what": "everything right, brings nothing; the first message is about the electric cars" },
+    "invite-only": { "what": "only has the link, never started. At Harbor Lofts the desk waits with the update until the day before arrival, at Pine Court it goes out on day 6" },
+    "asked-for-help": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [], "what": "one car; asks for help with parking after the message" },
+    "arrived": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [], "arrives": -1, "what": "one car, arrived yesterday" },
+    "new": { "books": 9, "what": "books on the day of the fourth change" }
+  },
+  "weeks": {
+    "harbor-lofts": [
+      {
+        "day": -1,
+        "page": "H0",
+        "due": {},
+        "then": {
+          "no-car": [{ "do": "finishQuiz", "on": "H0" }, { "do": "markSent", "copied": "H0" }],
+          "car-on-time": [{ "do": "finishQuiz", "on": "H0" }, { "do": "markSent", "copied": "H0" }],
+          "car-late": [{ "do": "finishQuiz", "on": "H0" }, { "do": "markSent", "copied": "H0" }],
+          "car-crossed": [{ "do": "finishQuiz", "on": "H0" }, { "do": "markSent", "copied": "H0" }],
+          "cars-dog": [{ "do": "finishQuiz", "on": "H0" }, { "do": "markSent", "copied": "H0" }],
+          "skipped": [{ "do": "finishQuiz", "on": "H0" }, { "do": "markSent", "copied": "H0" }],
+          "asked-for-help": [{ "do": "finishQuiz", "on": "H0" }, { "do": "markSent", "copied": "H0" }, { "do": "askForHelp", "topic": "parking" }],
+          "arrived": [{ "do": "finishQuiz", "on": "H0" }, { "do": "markSent", "copied": "H0" }],
+          "passed": [{ "do": "finishQuiz", "on": "H0" }],
+          "invite-only": [{ "do": "markInviteSent" }]
+        },
+        "inHand": { "no-car": "H0", "car-on-time": "H0", "car-late": "H0", "car-crossed": "H0", "cars-dog": "H0", "skipped": "H0", "passed": "H0", "invite-only": "H0", "asked-for-help": "H0", "arrived": "H0", "new": null },
+        "dueAfter": {}
+      },
+      {
+        "day": 0,
+        "page": "H1",
+        "due": {
+          "car-on-time": { "where": "open", "changes": { "H-25": "sure" } },
+          "car-late": { "where": "open", "changes": { "H-25": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "H-25": "sure" } },
+          "cars-dog": { "where": "open", "changes": { "H-25": "sure" } },
+          "asked-for-help": { "where": "open", "changes": { "H-25": "sure" } },
+          "skipped": { "where": "open", "changes": { "H-25": "if" } },
+          "arrived": { "where": "past", "changes": { "H-25": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-25": "if" } }
+        },
+        "then": {
+          "car-on-time": [{ "do": "markSent", "copied": "H1" }],
+          "cars-dog": [{ "do": "markSent", "copied": "H1" }],
+          "skipped": [{ "do": "markSent", "copied": "H1" }],
+          "asked-for-help": [{ "do": "markSent", "copied": "H1" }]
+        },
+        "inHand": { "no-car": "H0", "car-on-time": "H1", "car-late": "H0", "car-crossed": "H0", "cars-dog": "H1", "skipped": "H1", "passed": "H0", "invite-only": "H0", "asked-for-help": "H1", "arrived": "H0", "new": null },
+        "dueAfter": {
+          "car-late": { "where": "open", "changes": { "H-25": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "H-25": "sure" } },
+          "arrived": { "where": "past", "changes": { "H-25": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-25": "if" } }
+        }
+      },
+      {
+        "day": 3,
+        "page": "H2",
+        "what": "the new rule names cars but stands under Amenities, so everybody hears of it",
+        "due": {
+          "no-car": { "where": "open", "changes": { "H-ev": "sure" } },
+          "passed": { "where": "open", "changes": { "H-ev": "sure" } },
+          "car-on-time": { "where": "open", "changes": { "H-ev": "sure" } },
+          "cars-dog": { "where": "open", "changes": { "H-ev": "sure" } },
+          "asked-for-help": { "where": "open", "changes": { "H-ev": "sure" } },
+          "skipped": { "where": "open", "changes": { "H-ev": "sure" } },
+          "car-late": { "where": "open", "changes": { "H-25": "sure", "H-ev": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "H-25": "sure", "H-ev": "sure" } },
+          "arrived": { "where": "past", "changes": { "H-25": "sure", "H-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-25": "if", "H-ev": "sure" } }
+        },
+        "then": {
+          "no-car": [{ "do": "markSent", "copied": "H2" }],
+          "car-on-time": [{ "do": "markSent", "copied": "H2" }],
+          "cars-dog": [{ "do": "markSent", "copied": "H2" }],
+          "skipped": [{ "do": "markSent", "copied": "H2" }],
+          "asked-for-help": [{ "do": "markSent", "copied": "H2" }],
+          "car-crossed": [{ "do": "copy" }]
+        },
+        "inHand": { "no-car": "H2", "car-on-time": "H2", "car-late": "H0", "car-crossed": "H0", "cars-dog": "H2", "skipped": "H2", "passed": "H0", "invite-only": "H0", "asked-for-help": "H2", "arrived": "H0", "new": null },
+        "dueAfter": {
+          "passed": { "where": "open", "changes": { "H-ev": "sure" } },
+          "car-late": { "where": "open", "changes": { "H-25": "sure", "H-ev": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "H-25": "sure", "H-ev": "sure" } },
+          "arrived": { "where": "past", "changes": { "H-25": "sure", "H-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-25": "if", "H-ev": "sure" } }
+        }
+      },
+      {
+        "day": 6,
+        "page": "H3",
+        "due": {
+          "passed": { "where": "open", "changes": { "H-ev": "sure" } },
+          "car-on-time": { "where": "open", "changes": { "H-18": "sure" } },
+          "cars-dog": { "where": "open", "changes": { "H-18": "sure" } },
+          "asked-for-help": { "where": "open", "changes": { "H-18": "sure" } },
+          "skipped": { "where": "open", "changes": { "H-18": "if" } },
+          "car-late": { "where": "open", "changes": { "H-ev": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "H-ev": "sure" } },
+          "arrived": { "where": "past", "changes": { "H-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-ev": "sure" } }
+        },
+        "then": {
+          "car-on-time": [{ "do": "markSent", "copied": "H3" }],
+          "car-late": [{ "do": "markSent", "copied": "H3" }],
+          "cars-dog": [{ "do": "markSent", "copied": "H3" }],
+          "skipped": [{ "do": "markSent", "copied": "H3" }],
+          "asked-for-help": [{ "do": "markSent", "copied": "H3" }],
+          "car-crossed": [{ "do": "markSent", "copied": "H2" }]
+        },
+        "inHand": { "no-car": "H2", "car-on-time": "H3", "car-late": "H3", "car-crossed": "H2", "cars-dog": "H3", "skipped": "H3", "passed": "H0", "invite-only": "H0", "asked-for-help": "H3", "arrived": "H0", "new": null },
+        "dueAfter": {
+          "passed": { "where": "open", "changes": { "H-ev": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "H-18": "sure" } },
+          "arrived": { "where": "past", "changes": { "H-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-ev": "sure" } }
+        }
+      },
+      {
+        "day": 7,
+        "page": "H3",
+        "what": "a day later the correction goes out to the guest whose text was copied too early",
+        "due": {
+          "passed": { "where": "open", "changes": { "H-ev": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "H-18": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-ev": "sure" } }
+        },
+        "then": { "car-crossed": [{ "do": "markSent", "copied": "H3" }] },
+        "inHand": { "no-car": "H2", "car-on-time": "H3", "car-late": "H3", "car-crossed": "H3", "cars-dog": "H3", "skipped": "H3", "passed": "H0", "invite-only": "H0", "asked-for-help": "H3", "arrived": "H0", "new": null },
+        "dueAfter": {
+          "passed": { "where": "open", "changes": { "H-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-ev": "sure" } }
+        }
+      },
+      {
+        "day": 9,
+        "page": "H4",
+        "due": {
+          "no-car": { "where": "open", "changes": { "H-quiet": "sure" } },
+          "car-on-time": { "where": "open", "changes": { "H-quiet": "sure" } },
+          "car-late": { "where": "open", "changes": { "H-quiet": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "H-quiet": "sure" } },
+          "cars-dog": { "where": "open", "changes": { "H-quiet": "sure" } },
+          "skipped": { "where": "open", "changes": { "H-quiet": "sure" } },
+          "passed": { "where": "open", "changes": { "H-ev": "sure", "H-quiet": "sure" } },
+          "asked-for-help": { "where": "open", "changes": { "H-quiet": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-ev": "sure", "H-quiet": "sure" } }
+        },
+        "then": {
+          "house": [{ "do": "tellNobody", "change": "H-quiet" }],
+          "new": [{ "do": "book" }, { "do": "markInviteSent" }]
+        },
+        "inHand": { "no-car": "H2", "car-on-time": "H3", "car-late": "H3", "car-crossed": "H3", "cars-dog": "H3", "skipped": "H3", "passed": "H0", "invite-only": "H0", "asked-for-help": "H3", "arrived": "H0", "new": "H4" },
+        "dueAfter": {
+          "passed": { "where": "open", "changes": { "H-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-ev": "sure" } }
+        }
+      },
+      {
+        "day": 10,
+        "page": "H4half",
+        "what": "half a page. The desk shows the missing rules as removed, and nobody sends anything",
+        "dueRemovedRules": {
+          "for": ["no-car", "car-on-time", "car-late", "car-crossed", "cars-dog", "skipped", "passed", "asked-for-help", "invite-only", "new"],
+          "notFor": [],
+          "atLeast": ["The cleaning fee for smoking is $300.", "A $250 security deposit is held on your card"]
+        },
+        "then": {},
+        "inHand": { "no-car": "H2", "car-on-time": "H3", "car-late": "H3", "car-crossed": "H3", "cars-dog": "H3", "skipped": "H3", "passed": "H0", "invite-only": "H0", "asked-for-help": "H3", "arrived": "H0", "new": "H4" }
+      },
+      {
+        "day": 11,
+        "page": "H4",
+        "what": "the whole page is back. At Harbor Lofts the guest with only the link gets one message for everything since",
+        "due": {
+          "passed": { "where": "open", "changes": { "H-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "H-ev": "sure" } }
+        },
+        "then": {
+          "passed": [{ "do": "markSent", "copied": "H4" }],
+          "invite-only": [{ "do": "markSent", "copied": "H4" }]
+        },
+        "inHand": { "no-car": "H2", "car-on-time": "H3", "car-late": "H3", "car-crossed": "H3", "cars-dog": "H3", "skipped": "H3", "passed": "H4", "invite-only": "H4", "asked-for-help": "H3", "arrived": "H0", "new": "H4" },
+        "dueAfter": {}
+      }
+    ],
+    "pine-court": [
+      {
+        "day": -1,
+        "page": "P0",
+        "due": {},
+        "then": {
+          "no-car": [{ "do": "finishQuiz", "on": "P0" }, { "do": "markSent", "copied": "P0" }],
+          "car-on-time": [{ "do": "finishQuiz", "on": "P0" }, { "do": "markSent", "copied": "P0" }],
+          "car-late": [{ "do": "finishQuiz", "on": "P0" }, { "do": "markSent", "copied": "P0" }],
+          "car-crossed": [{ "do": "finishQuiz", "on": "P0" }, { "do": "markSent", "copied": "P0" }],
+          "cars-dog": [{ "do": "finishQuiz", "on": "P0" }, { "do": "markSent", "copied": "P0" }],
+          "skipped": [{ "do": "finishQuiz", "on": "P0" }, { "do": "markSent", "copied": "P0" }],
+          "asked-for-help": [{ "do": "finishQuiz", "on": "P0" }, { "do": "markSent", "copied": "P0" }, { "do": "askForHelp", "topic": "parking" }],
+          "arrived": [{ "do": "finishQuiz", "on": "P0" }, { "do": "markSent", "copied": "P0" }],
+          "passed": [{ "do": "finishQuiz", "on": "P0" }],
+          "invite-only": [{ "do": "markInviteSent" }]
+        },
+        "inHand": { "no-car": "P0", "car-on-time": "P0", "car-late": "P0", "car-crossed": "P0", "cars-dog": "P0", "skipped": "P0", "passed": "P0", "invite-only": "P0", "asked-for-help": "P0", "arrived": "P0", "new": null },
+        "dueAfter": {}
+      },
+      {
+        "day": 0,
+        "page": "P1",
+        "what": "only the comma: nobody",
+        "due": {},
+        "then": {},
+        "inHand": { "no-car": "P0", "car-on-time": "P0", "car-late": "P0", "car-crossed": "P0", "cars-dog": "P0", "skipped": "P0", "passed": "P0", "invite-only": "P0", "asked-for-help": "P0", "arrived": "P0", "new": null },
+        "dueAfter": {}
+      },
+      {
+        "day": 3,
+        "page": "P2",
+        "what": "the new rule names cars but stands under Help, so everybody hears of it",
+        "due": {
+          "no-car": { "where": "open", "changes": { "P-ev": "sure" } },
+          "passed": { "where": "open", "changes": { "P-ev": "sure" } },
+          "car-on-time": { "where": "open", "changes": { "P-ev": "sure" } },
+          "car-late": { "where": "open", "changes": { "P-ev": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "P-ev": "sure" } },
+          "asked-for-help": { "where": "open", "changes": { "P-ev": "sure" } },
+          "cars-dog": { "where": "open", "changes": { "P-ev": "sure", "P-fee": "sure" } },
+          "skipped": { "where": "open", "changes": { "P-ev": "sure", "P-fee": "if" } },
+          "arrived": { "where": "past", "changes": { "P-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "P-ev": "sure", "P-fee": "if" } }
+        },
+        "then": {
+          "no-car": [{ "do": "markSent", "copied": "P2" }],
+          "car-on-time": [{ "do": "markSent", "copied": "P2" }],
+          "cars-dog": [{ "do": "markSent", "copied": "P2" }],
+          "skipped": [{ "do": "markSent", "copied": "P2" }],
+          "asked-for-help": [{ "do": "markSent", "copied": "P2" }],
+          "car-crossed": [{ "do": "copy" }]
+        },
+        "inHand": { "no-car": "P2", "car-on-time": "P2", "car-late": "P0", "car-crossed": "P0", "cars-dog": "P2", "skipped": "P2", "passed": "P0", "invite-only": "P0", "asked-for-help": "P2", "arrived": "P0", "new": null },
+        "dueAfter": {
+          "passed": { "where": "open", "changes": { "P-ev": "sure" } },
+          "car-late": { "where": "open", "changes": { "P-ev": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "P-ev": "sure" } },
+          "arrived": { "where": "past", "changes": { "P-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "P-ev": "sure", "P-fee": "if" } }
+        }
+      },
+      {
+        "day": 6,
+        "page": "P2",
+        "what": "parking changes at the other house: nothing here",
+        "due": {
+          "passed": { "where": "open", "changes": { "P-ev": "sure" } },
+          "car-late": { "where": "open", "changes": { "P-ev": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "P-ev": "sure" } },
+          "arrived": { "where": "past", "changes": { "P-ev": "sure" } },
+          "invite-only": { "where": "link", "changes": { "P-ev": "sure", "P-fee": "if" } }
+        },
+        "then": {
+          "passed": [{ "do": "markSent", "copied": "P2" }],
+          "car-late": [{ "do": "markSent", "copied": "P2" }],
+          "car-crossed": [{ "do": "markSent", "copied": "P2" }],
+          "invite-only": [{ "do": "markSent", "copied": "P2" }]
+        },
+        "inHand": { "no-car": "P2", "car-on-time": "P2", "car-late": "P2", "car-crossed": "P2", "cars-dog": "P2", "skipped": "P2", "passed": "P2", "invite-only": "P2", "asked-for-help": "P2", "arrived": "P0", "new": null },
+        "dueAfter": { "arrived": { "where": "past", "changes": { "P-ev": "sure" } } }
+      },
+      {
+        "day": 9,
+        "page": "P4",
+        "due": {
+          "no-car": { "where": "open", "changes": { "P-quiet": "sure" } },
+          "car-on-time": { "where": "open", "changes": { "P-quiet": "sure" } },
+          "car-late": { "where": "open", "changes": { "P-quiet": "sure" } },
+          "car-crossed": { "where": "open", "changes": { "P-quiet": "sure" } },
+          "cars-dog": { "where": "open", "changes": { "P-quiet": "sure" } },
+          "skipped": { "where": "open", "changes": { "P-quiet": "sure" } },
+          "passed": { "where": "open", "changes": { "P-quiet": "sure" } },
+          "asked-for-help": { "where": "open", "changes": { "P-quiet": "sure" } },
+          "invite-only": { "where": "link", "changes": { "P-quiet": "sure" } }
+        },
+        "then": {
+          "house": [{ "do": "tellNobody", "change": "P-quiet" }],
+          "new": [{ "do": "book" }, { "do": "markInviteSent" }]
+        },
+        "inHand": { "no-car": "P2", "car-on-time": "P2", "car-late": "P2", "car-crossed": "P2", "cars-dog": "P2", "skipped": "P2", "passed": "P2", "invite-only": "P2", "asked-for-help": "P2", "arrived": "P0", "new": "P4" },
+        "dueAfter": {}
+      },
+      {
+        "day": 10,
+        "page": "P4half",
+        "what": "half a page. The desk shows the missing rules as removed, and nobody sends anything",
+        "dueRemovedRules": {
+          "for": ["no-car", "car-on-time", "car-late", "car-crossed", "cars-dog", "skipped", "passed", "asked-for-help", "invite-only", "new"],
+          "notFor": [],
+          "atLeast": ["We do not hold a deposit."]
+        },
+        "then": {},
+        "inHand": { "no-car": "P2", "car-on-time": "P2", "car-late": "P2", "car-crossed": "P2", "cars-dog": "P2", "skipped": "P2", "passed": "P2", "invite-only": "P2", "asked-for-help": "P2", "arrived": "P0", "new": "P4" }
+      },
+      {
+        "day": 11,
+        "page": "P4",
+        "what": "the whole page is back. At Harbor Lofts the guest with only the link gets one message for everything since",
+        "due": {},
+        "then": {},
+        "inHand": { "no-car": "P2", "car-on-time": "P2", "car-late": "P2", "car-crossed": "P2", "cars-dog": "P2", "skipped": "P2", "passed": "P2", "invite-only": "P2", "asked-for-help": "P2", "arrived": "P0", "new": "P4" },
+        "dueAfter": {}
+      }
+    ]
+  }
+}
