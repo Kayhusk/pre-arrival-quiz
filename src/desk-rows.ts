@@ -10,9 +10,13 @@ import { demoArrival } from "./demo-date.ts";
 import type { DeskRow, Issue, Question, Quiz } from "./model.ts";
 import type { RulesState } from "./rule-source.ts";
 import type { DeskRecord } from "./store-queries.ts";
+import { isDue } from "./rule-changes.ts";
+import { updateMessage, changeParagraphs, checksArrangement, type Updates } from "./store-updates.ts";
+import type { Line } from "./message.ts";
 
 /** What stands for the whole house at this moment. */
 export type HouseNow = {
+  updates?: Map<string, Updates>;
   building: Building;
   /** null: a house without a checked quiz still has guests. */ currentQuiz: Quiz | null;
   /** Every version somebody has answered, and the current one. */ quizzes: Map<string, Quiz>;
@@ -44,8 +48,7 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
       .map((result) => {
         const question = quiz!.questions.find((q) => q.id === result.questionId)!,
           about = topicsOf(question, topics);
-        const gone = ruleEvidence(question, result).filter((q) => !stands(q)),
-          applies = appliesTo(question, stay, topics),
+        const applies = appliesTo(question, stay, topics),
           works = about.some((id) => said[id] === "works");
         const place = about.some((id) => said[id] === "help")
           ? ({ place: "contact", reason: "help" } as const)
@@ -54,7 +57,6 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
               result,
               applies,
               reply: works ? "works" : null,
-              changed: gone.length > 0,
               brings:
                 question.applicability?.kind !== "outside-checkin" &&
                 about.some(
@@ -68,7 +70,7 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
             ? correction(question, result, currentRules.text)
             : wholeRules(currentRules.text, question.quotes)
         ).filter(stands);
-        return { question, result, gone, knew: !isMissed(result) && !isHalf(result), applies, place, works, says };
+        return { question, result, knew: !isMissed(result) && !isHalf(result), applies, place, works, says };
       })
       .filter((i) => i.place.place !== "none" || !i.knew);
     const order = quiz
@@ -133,7 +135,26 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
             : arrival.arrivalDate >= today && unsaid.skipped.length + unsaid.unsure.length
               ? "ask"
               : "ok";
-    return {
+    const line: Line = {
+      building,
+      arrival,
+      quiz,
+      today,
+      state,
+      arrange,
+      issues,
+      topics: topicRules,
+      unasked,
+      unsaid,
+      arrivalQuestions: aboutOutside,
+      help,
+      settled: !!actions.settledAt,
+      actions,
+      blank,
+      rulesOnly: !quiz || (quizPaused && !attempt),
+      page: currentRules.text,
+    };
+    const row: DeskRow = {
       arrival,
       attempt,
       quiz,
@@ -144,23 +165,8 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
       unsaid,
       help,
       blank,
-      message: deskMessage({
-        building,
-        arrival,
-        quiz,
-        today,
-        state,
-        arrange,
-        issues,
-        topics: topicRules,
-        unasked,
-        unsaid,
-        arrivalQuestions: aboutOutside,
-        help,
-        blank,
-        rulesOnly: !quiz || (quizPaused && !attempt),
-        page: currentRules.text,
-      }),
+      message: deskMessage(line),
+      updates: house.updates?.get(arrival.id),
       quizPaused,
       stay: Object.values(stay ?? {})
         .filter((s) => isYes(s.answer))
@@ -170,7 +176,24 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
         changed: !!attempt && quiz!.rulesHash !== currentRules.hash,
         unreadSince: currentRules.cached ? (currentRules.failedSince ?? null) : null,
         readAt: currentRules.recordedAt,
+        updatesHeld: currentRules.confirmed === false,
       },
     };
+    if (row.updates?.changes.some(isDue)) {
+      const written = row.updates.history.some((entry) => !entry.undoneAt && entry.kind === "message");
+      row.message =
+        attempt?.submittedAt && !written && row.message
+          ? deskMessage({
+              ...line,
+              arrangementCheck: checksArrangement(row, row.updates.changes),
+              advice: changeParagraphs(row.updates.changes),
+              adviceRules: row.updates.changes
+                .filter(isDue)
+                .map((change) => change.after)
+                .filter(Boolean),
+            })
+          : updateMessage(row, row.updates.changes);
+    }
+    return row;
   });
 }

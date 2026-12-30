@@ -1,4 +1,38 @@
 /* The desk: one section for each day, the nearest first */
+.rule-updates { margin-block: 1.5rem 2rem; padding: 1.5rem; background: var(--paper); border-radius: .875rem; }
+.rule-updates > h2 { margin-top: 0; }
+.rule-updates > p { margin-bottom: 1rem; }
+.rule-updates .plain { padding-left: 0; }
+.rule-updates .do, .rule-updates .do form { display:flex; flex-wrap:wrap; gap:.5rem; }
+.word-change { background: var(--lamp); color: var(--lamp-ink); }
+.rule-change { padding-block: 1rem; border-top: 1px solid var(--line); }
+.rule-change h3 { font: 600 1.125rem var(--sans); }
+.rule-change small { margin-left: .75rem; color: var(--soft); font-weight: 450; }
+.rule-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.5rem; }
+.rule-pair h4 { margin: .75rem 0 .25rem; font: 550 .875rem var(--sans); }
+.rule-change > h4 { margin: .75rem 0 .25rem; font: 550 .875rem var(--sans); }
+.rule-updates .arrival .do { display: block; }
+.rule-updates .arrival .do form { display: flex; flex-wrap: wrap; gap: .5rem; }
+.update-link { grid-column: 1 / -1; flex-basis: 100%; min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: flex-end; }
+.day li.arrival + li.arrival { margin-top: .75rem; }
+.updates-status { margin: 1.5rem 1.125rem 2rem; padding-block: .75rem; }
+.desk-state { margin-top: .125rem; }
+.mark-row { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
+.mark-row form { display: inline-flex; }
+.arrival > .do { justify-self: end; justify-content: flex-end; max-width: 30rem; }
+.rule-updates > details > summary { min-height: 2.75rem; padding-block: .75rem; }
+.rule-updates .brief { padding-inline: 0; }
+.rule-updates textarea { display: block; max-width: 100%; }
+@media (max-width: 44rem) {
+  .update-link { justify-content: flex-start; }
+  .mark-row button.plain { padding-left: 0; margin-left: 0; }
+  .mark-row { flex-direction: column; align-items: flex-start; }
+  .arrival > .do { justify-self: stretch; width: 100%; max-width: none; }
+  .rule-updates { border-radius: 0; padding: 1.125rem; }
+  .rule-pair { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .rule-updates .do form { display: flex; }
+  .rule-updates .do button { min-height: 2.75rem; }
+}
 .day { margin-top: 1.75rem; }
 .day > h2 { font-size: 1.625rem; font-weight: 600; }
 .day > h2 span { margin-left: 0.375rem; color: var(--soft); font: 450 1rem var(--sans); }
@@ -10,9 +44,6 @@
 .staff > .notice + .notice { margin-top: 0.5rem; }
 #fresh:not([hidden]) { position: fixed; inset: auto 0 1rem; z-index: 2; display: flex; gap: 1rem; align-items: center; width: fit-content; max-width: calc(100% - 2rem); margin: 0 auto; padding: 0.5rem 0.5rem 0.5rem 1.25rem; background: var(--band); color: var(--band-ink); border: 1px solid var(--band-soft); border-radius: 0.75rem; }
 #fresh button { color: inherit; background: transparent; border-color: var(--band-soft); }
-.gone { margin-top: 0.5rem; padding-left: 0.75rem; border-left: 3px solid var(--edge); }
-.gone p { font-size: 0.9375rem; font-weight: 600; }
-.gone .says { opacity: 0.85; }
 .belief.knew { color: var(--soft); }
 .unasked .says + .says { font-weight: 560; }
 .did { grid-column: 1 / -1; padding: 0.625rem 0.875rem; margin-bottom: 0.75rem; background: var(--pick); border-radius: 0.5rem; font-weight: 600; }
@@ -70,3 +101,10 @@
 #copy-status:not(:empty) { position: sticky; bottom: 0; margin-top: 1rem; padding: 0.75rem 1.5rem; background: var(--wall); font-weight: 600; }
 .staff > .small { margin-top: 2rem; }
 .staff > .foot { margin-top: 1rem; }
+.rule-change .do { gap: 1.5rem; }
+.rule-change .do form > button.plain:first-of-type { margin-left: 0; padding-inline: 0; }
+.rule-change > details { display: inline-block; vertical-align: top; margin-right: 2rem; }
+.page-check { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.5rem; }
+.page-check > p { margin-block: 0.75rem; }
+.page-check button.plain:first-of-type { margin-left: 0; }
+.trip-review > summary .says { margin-block: 0.5rem; overflow-wrap: anywhere; }

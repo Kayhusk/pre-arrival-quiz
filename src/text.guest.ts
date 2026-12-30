@@ -1,5 +1,13 @@
 /** What a guest reads, and the messages the desk sends them. A sentence that starts with {desk} gets it with a capital letter. */
 export const guestText = {
+  "guest.done.oldquiz": "We checked your answers against the house rules as they were when you started the quiz.",
+  "guest.updates.title": "House rule updates",
+  "guest.updates.new": "New rule",
+  "guest.updates.changed": "Changed rule",
+  "guest.updates.removed": "No longer listed",
+  "guest.updates.before": "What it said before",
+  "guest.updates.read": "Read the current house rules",
+  "guest.updates.see": "See the update above",
   "guest.start.title": "Before you come to",
   "guest.start.for": "{name}, you arrive {day}.",
   "guest.start.for.past": "This page is for {name}.",
@@ -85,11 +93,6 @@ export const guestText = {
   "guest.opt.picked": "you picked this",
   "guest.done.knew": "You knew {r} of {n} rules.",
   "guest.done.points": "Your score is {s} out of {max}.",
-  "guest.changed": "The house rules have changed since you started. The rules on this page are still the same.",
-  "guest.changed.some": "The house rules have changed since you started. We marked what's different below.",
-  "guest.rule.gone": "This rule has changed.",
-  "guest.rule.current": "Read the house rules",
-  "guest.rule.then": "What it said before",
 
   "guest.wait": "There's nothing to answer right now, so please read the house rules.",
   "guest.wait.reply": "If you have a question, reply to the message with your link.",

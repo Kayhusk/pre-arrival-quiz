@@ -57,6 +57,45 @@ const cardOf = (page: string, name: string) => {
   return page.slice(from, end < 0 ? undefined : end);
 };
 
+test("every Copy button identifies its shown draft even outside a form", async () => {
+  const store = new Store();
+  await store.init();
+  try {
+    const arrival = await guest(store, "First advice", 1, ["early-check-in"]),
+      link = await guest(store, "Link only", 1, null),
+      past = await guest(store, "Already arrived", 0, ["early-check-in"]);
+    await store.db.query("UPDATE arrivals SET arrival_date=$2 WHERE id=$1", [past.id, addDays(today, -1)]);
+    let rows = await store.desk("harbor-lofts");
+    const check = (page: string, required: string[]) => {
+      const buttons = [...page.matchAll(/<button\b[^>]*data-copy="([^"]+)"[^>]*>/g)];
+      for (const id of required)
+        assert(
+          buttons.some((button) => button[1].slice(2) === id),
+          `Copy for ${id}`,
+        );
+      for (const [tag, target] of buttons) {
+        const row = rows.find((row) => row.arrival.id === target.slice(2))!;
+        assert(tag.includes(`data-draft-id="${row.updates!.copy.draftId}"`), tag);
+      }
+    };
+    check(deskPage("harbor-lofts", rows, at), [arrival.id, link.id, past.id]);
+    for (const id of [arrival.id, link.id, past.id]) {
+      const shown = rows.find((row) => row.arrival.id === id)!;
+      await store.mark(id, shown.attempt?.id ?? null, "sent", "", shown.actions.revision, shown.updates!.copy);
+    }
+    store.source = (id) => readRules(id).replace("4:00 PM", "5:00 PM");
+    rows = await store.desk("harbor-lofts");
+    check(deskPage("harbor-lofts", rows, at), [arrival.id, link.id, past.id]);
+    assert(deskPage("harbor-lofts", rows, at).includes(`data-copy="u-${link.id}"`));
+    for (const row of rows) row.updates!.copy.pageHash = null;
+    const withoutRules = deskPage("harbor-lofts", rows, at);
+    for (const [tag] of withoutRules.matchAll(/<button\b[^>]*data-copy="([^"]+)"[^>]*>/g))
+      assert(tag.includes('data-draft-id=""'), "a draft without a rules page cannot be kept by Copy");
+  } finally {
+    await store.close();
+  }
+});
+
 test("the desk goes by day: nobody who comes today or tomorrow and still needs something is folded away", async () => {
   const store = new Store();
   await store.init();
@@ -131,7 +170,7 @@ test("a guest who only missed something minor is one line, with the topic in it 
     for (const text of ["Copy message", 'value="sent"', "Picked “", "Show message"]) assert(card.includes(text), text);
     await store.mark(noise.id, (await store.latest(noise.id))!.id, "sent", "", (await row()).actions.revision);
     const after = await page({ guest: noise.id, did: "sent" });
-    assert(/<\/h3> <span>Message sent at [^<]+<\/span>/.test(after) && after.includes('value="undo"'));
+    assert(after.includes("Message sent at ") && after.includes("Undo send") && after.includes('value="undo"'));
     assert(/class="did"[^>]*>Marked as sent\.<\/p><details open>/.test(after));
   } finally {
     await store.close();
@@ -526,7 +565,7 @@ test("marks on a sample guest count on the day they were made", async () => {
   }
 });
 
-test("one changed word elsewhere on the rules page takes nothing from the desk", async () => {
+test("an unasked rule changes at the desk without losing the first message or claiming old advice still applies", async () => {
   const store = new Store();
   await store.init();
   try {
@@ -537,11 +576,12 @@ test("one changed word elsewhere on the rules page takes nothing from the desk",
     store.source = (id) => readRules(id).replace("never in the chute.", "and never in the chute.");
     const after = await store.desk("harbor-lofts"),
       page = deskPage("harbor-lofts", after, at);
-    assert.equal(after[0].message, before[0].message);
-    assert(page.includes("1 to contact, 1 not answered yet") && page.includes("Copy message"));
-    assert.equal(page.split("The house rules have changed.").length - 1, 1);
+    assert(after[0].message.includes("A spot must be booked") && after[0].message.includes("Does this work for you?"));
+    assert(page.includes("updates to send") && page.includes("Copy message"));
+    assert.equal(page.split('<section class="rule-updates"').length - 1, 1);
     assert(
-      page.includes("What these guests were told still applies.") && !page.includes("no longer in the house rules"),
+      !page.includes("What these guests were told still applies.") &&
+        after[0].updates!.changes.some((change) => change.after.includes("and never in the chute")),
     );
     // The quiz is paused for whoever hasn't started, so the desk offers the rules and not a link that leads nowhere.
     assert(page.includes("New guests get the house rules until there are new questions."));
@@ -552,7 +592,7 @@ test("one changed word elsewhere on the rules page takes nothing from the desk",
   }
 });
 
-test("a changed sentence is marked with what the guest was told, and never goes into a message", async () => {
+test("changed rules carry before and now, while ordinary arrangements keep their own controls", async () => {
   const store = new Store();
   await store.init();
   try {
@@ -568,33 +608,36 @@ test("a changed sentence is marked with what the guest was told, and never goes 
       row = (name: string) => rows.find((r) => r.arrival.guestName === name)!,
       page = deskPage("harbor-lofts", rows, at);
     // One of two sentences still stands: it goes into the message, the other doesn't.
-    assert(row("Van").message.includes("A spot must be booked in advance") && !row("Van").message.includes("2.0 m"));
     assert(
-      cardOf(page, "Van").includes("it&#39;s no longer in the house rules:") &&
-        cardOf(page, "Van").includes("Vehicles taller than 2.0 m") &&
-        cardOf(page, "Van").includes("leaves out what has changed"),
+      row("Van").message.includes("A spot must be booked in advance") &&
+        row("Van").message.includes("Before:") &&
+        row("Van").message.includes("1.8 m"),
+    );
+    assert(
+      !cardOf(page, "Van").includes("leaves out what has changed") &&
+        row("Van").updates!.changes.some((change) => change.before.includes("2.0 m")) &&
+        cardOf(page, "Van").includes('href="#update-'),
     );
     // Nothing left: no message, but the buttons and a next step.
-    assert.equal(row("Early").message, "");
+    assert(row("Early").message.includes("Early check-in costs $20"));
     const early = cardOf(page, "Early");
     assert(
-      !early.includes("data-copy") &&
-        early.includes('value="sent"') &&
+      early.includes('href="#update-') &&
         early.includes('value="arranged"') &&
-        early.includes("write to the guest yourself"),
+        !early.includes("write to the guest yourself"),
     );
     // Somebody who answered right was told the old sentence too.
-    assert.equal(row("Knew it").state, "contact");
+    assert.notEqual(row("Knew it").state, "contact");
     assert(
-      cardOf(page, "Knew it").includes("A rule we told them about has changed") &&
-        cardOf(page, "Knew it").includes("Knew the rule"),
+      cardOf(page, "Knew it").includes('href="#update-') &&
+        !cardOf(page, "Knew it").includes("leaves out what has changed"),
     );
   } finally {
     await store.close();
   }
 });
 
-test("a rules page that cannot be read keeps the desk, says since when, and is never called changed", async () => {
+test("a rules page that cannot be read keeps the desk, names its last read, and is never called changed", async () => {
   let now = new Date("2026-12-29T14:00:00Z");
   const store = new Store("memory://", undefined, () => now);
   await store.init();
@@ -617,11 +660,7 @@ test("a rules page that cannot be read keeps the desk, says since when, and is n
       page = deskPage("harbor-lofts", rows, "http://127.0.0.1:8813", now);
     assert.equal(rows[0].message, before[0].message);
     assert(page.includes("1 to contact") && page.includes("Copy message"));
-    assert(
-      page.includes(
-        "load the house rules since Tue, Dec 29, 9:05 AM. Until we can, this page uses the ones from Tue, Dec 29, 9:00 AM.",
-      ),
-    );
+    assert(page.includes("Check before sending. Last read Tue, Dec 29, 9:00 AM."));
     assert(!/rules have changed|told them about has changed/.test(page));
     const guest = resultPage(
       arrival,
@@ -814,7 +853,7 @@ test("a yes the rules page answers only under a heading reaches the desk with th
     assert(
       card.includes("We didn&#39;t ask them about this") &&
         card.includes('href="/rules/harbor-lofts?from=desk#part-3"') &&
-        card.includes(`${at}/rules/harbor-lofts#part-3`),
+        headed.message.includes("/rules/harbor-lofts#part-3"),
     );
     // A page that no longer says anything about visitors leaves nothing to arrange.
     assert.deepEqual((await row("# House rules\n\n## Quiet\n\nQuiet from 10 PM.\n")).unasked, []);

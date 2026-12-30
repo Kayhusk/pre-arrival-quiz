@@ -13,6 +13,7 @@ import type { QuizProvider } from "./quizzes.ts";
 import { readRules } from "./rules.ts";
 import type { RulesState } from "./rule-source.ts";
 import type { QuizGeneration } from "./generation.ts";
+import { setAudience } from "./store-updates.ts";
 
 export class Store {
   db: Database;
@@ -78,5 +79,6 @@ export class Store {
   reply = reply;
   desk = desk;
   mark = mark;
+  setAudience = setAudience;
   manager = manager;
 }

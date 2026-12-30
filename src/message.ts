@@ -8,6 +8,14 @@ import { arrivalDay } from "./dates.ts";
 import { onPage } from "./evidence.ts";
 import { topicInSentence } from "./subjects.ts";
 import { riskOf } from "./triage.ts";
+import { ruleKey } from "./rule-changes.ts";
+
+type HelpLine = Pick<DeskRow, "help"> & {
+  actions: Pick<DeskRow["actions"], "messageSentAt" | "settledAt" | "outcome">;
+};
+export const asksForHelp = (row: HelpLine) =>
+  !!row.help.length && !row.actions.settledAt && (!row.actions.messageSentAt || row.actions.outcome === "reopened");
+export const helpTopics = (row: Pick<DeskRow, "help">) => row.help.filter(Boolean).map(topicInSentence);
 
 export type Told = {
   question: Question;
@@ -17,6 +25,9 @@ export type Told = {
   /** Has read the rule since and says it works. */ works: boolean;
 };
 export type MessageFacts = {
+  arrangementCheck?: boolean;
+  advice?: string[];
+  adviceRules?: string[];
   /** "Hi Ana, this is the front desk at Harbor Lofts." */ hello: string;
   /** "tomorrow, Wed, Dec 30" */ arriving: string;
   past: boolean;
@@ -59,14 +70,28 @@ export function guestMessage({
   unsaid = [],
   page,
   stands,
+  advice = [],
+  adviceRules = [],
+  arrangementCheck = false,
 }: MessageFacts): string {
-  const said = new Set<string>(),
+  const said = new Set<string>(adviceRules),
     asked = help.some(Boolean)
       ? t("message.help", { topics: listed(help.filter(Boolean)) })
       : help.length
         ? t("message.help.any")
         : "";
   const byRisk = missed.toSorted((a, b) => Number(b.arrange) - Number(a.arrange) || b.risk - a.risk);
+  if (arrangementCheck && !asked)
+    return [
+      hello,
+      ...advice,
+      ...lines(byRisk),
+      ...extra(),
+      `${t("message.all")} ${rules}`,
+      t("updates.arrangement.ask"),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
   if (blank) {
     // Nobody reads eight rules in a message. What every guest has to do stands in full, the rest is a question.
     const plans = [
@@ -78,6 +103,7 @@ export function guestMessage({
     ];
     return [
       `${hello} ${t(past ? "message.blank.past" : "message.blank", { arriving })} ${rules}`,
+      ...advice,
       asked,
       ...extra(),
       ...lines(byRisk.filter((m) => m.arrange && m.question.everyone)),
@@ -98,13 +124,14 @@ export function guestMessage({
     grouped.set(heading, [...(grouped.get(heading) ?? []), words]);
   }
   const list = [...grouped].map(([heading, words]) => `${heading}: ${words.join(" ")}`);
-  if (!list.length && !asked) return "";
+  if (!list.length && !asked && !advice.length) return "";
   const all = `${t("message.all")} ${rules}`,
     works = [...missed, ...topics].every((m) => m.works);
   // One question per message: whoever asked for help is asked what they need, and only reads the rest.
   if (asked)
     return [
       `${hello} ${asked}`,
+      ...advice,
       ...(list.length ? [`${t(past ? "message.help.more.past" : "message.help.more")}\n${list.join("\n")}`, all] : []),
     ].join("\n\n");
   const open = tell ? "message.open.tell" : past ? "message.open.past" : works ? "message.open.works" : "message.open";
@@ -112,6 +139,7 @@ export function guestMessage({
   // Where the rules need no answer, the question about the trip is the only one. Otherwise it comes after "Does this work for you?".
   return [
     `${hello} ${t(open, { arriving })}`,
+    ...advice,
     list.join("\n"),
     reply && unsaid.length ? "" : t(reply ? "message.reply" : "message.ask"),
     unsaid.length ? asks(reply ? "message.plans" : "message.plans.too", unsaid) : "",
@@ -141,7 +169,10 @@ export function guestMessage({
   function lines(told: Told[]) {
     const out = new Map<string, string[]>();
     for (const { question, result } of told) {
-      const words = correction(question, result, page).filter((rule) => stands(rule) && !said.has(rule));
+      const words = correction(question, result, page).filter(
+        (rule) =>
+          stands(rule) && !said.has(rule) && !adviceRules.some((already) => ruleKey(already).includes(ruleKey(rule))),
+      );
       words.forEach((rule) => said.add(rule));
       const known = topics.find((topic) => topicsOf(question, config.topics).includes(topic.id)),
         heading = known?.says ?? about(question);
@@ -159,6 +190,11 @@ export type Line = Pick<
   DeskRow,
   "arrival" | "quiz" | "state" | "arrange" | "issues" | "unasked" | "unsaid" | "help" | "blank"
 > & {
+  arrangementCheck?: boolean;
+  actions: HelpLine["actions"];
+  advice?: string[];
+  adviceRules?: string[];
+  settled?: boolean;
   building: Building;
   /** The day at the house. */ today: string;
   /** All topics the guest said yes to. */ topics: Unasked[];
@@ -183,10 +219,14 @@ export function deskMessage(line: Line): string {
   if (state === "ask")
     return [
       `${hello} ${t("message.open.works", { arriving })}`,
+      ...(line.advice ?? []),
       asks("message.plans", unsaid),
       `${t("message.all")} ${rules}`,
     ].join("\n\n");
   return guestMessage({
+    arrangementCheck: line.arrangementCheck,
+    advice: line.advice,
+    adviceRules: line.adviceRules,
     hello,
     arriving,
     past,
@@ -208,10 +248,10 @@ export function deskMessage(line: Line): string {
           arrivalQuestions.flatMap((q) => q.quotes),
         ).filter(stands)
       : null,
-    help: line.help.map((id) => id && topicInSentence(id)),
-    tell: state === "tell" && !line.arrange,
-    blank: line.blank,
-    unsaid: past ? [] : unsaid,
+    help: asksForHelp(line) ? line.help.map((id) => id && topicInSentence(id)) : [],
+    tell: !!line.settled || (!!line.help.length && !asksForHelp(line)) || (state === "tell" && !line.arrange),
+    blank: line.blank && !line.settled,
+    unsaid: past || line.settled ? [] : unsaid,
     page,
     stands,
   });

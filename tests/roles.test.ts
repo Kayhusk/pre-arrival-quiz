@@ -22,6 +22,8 @@ test("booking, staff and generation have a role on both HTML and API paths", () 
     "/api/desk",
     "/api/desk/id/actions",
     "/desk/actions",
+    "/desk/audience",
+    "/desk/page-checks",
     "/arrivals",
     "/api/arrivals",
     "/buildings/pine-court",

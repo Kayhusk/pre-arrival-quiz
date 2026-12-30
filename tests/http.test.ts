@@ -10,6 +10,7 @@ import { handler } from "../src/http.ts";
 import { protectedHandler } from "../src/hosted.ts";
 import { seedDemo } from "../src/demo.ts";
 import { config, checkedSettings } from "../src/config.ts";
+import { dayInZone } from "../src/dates.ts";
 
 async function app(accessCode?: string, now = "2026-12-29T17:00:00Z") {
   const store = new Store("memory://", undefined, () => new Date(now));
@@ -70,7 +71,7 @@ test("an unauthenticated staff request never initializes the database", async ()
   const address = server.address();
   assert(address && typeof address !== "string");
   try {
-    for (const path of ["/desk", "/manager", "/api/desk"])
+    for (const path of ["/desk", "/manager", "/api/desk", "/desk/audience", "/desk/page-checks"])
       assert.equal((await fetch(`http://127.0.0.1:${address.port}${path}`)).status, 401);
     assert.equal(loads, 0);
   } finally {
@@ -470,8 +471,9 @@ test("the desk comes back at the guest somebody pressed a button for, and a conf
     const arrival = await instance.store.createArrival({
       buildingId: "harbor-lofts",
       guestName: "Desk place",
-      arrivalDate: "2026-12-30",
+      arrivalDate: dayInZone("America/Bogota", instance.store.now()),
     });
+    const copy = (await instance.store.desk("harbor-lofts"))[0].updates!.copy;
     const press = (state: string, revision: string, requestId: string = randomUUID()) =>
       fetch(
         instance.base + "/desk/actions",
@@ -483,10 +485,14 @@ test("the desk comes back at the guest somebody pressed a button for, and a conf
             state,
             revision,
             requestId,
+            messageKind: copy.kind,
+            pageHash: copy.pageHash!,
+            draftId: copy.draftId!,
           }),
         ),
       );
-    const back = (did: string) => `/desk?building=harbor-lofts&guest=${arrival.id}&did=${did}#arrival-${arrival.id}`;
+    const back = (did: string) =>
+      `/desk?building=harbor-lofts&guest=${arrival.id}&did=${did}${did === "sent" ? `&sentDraft=${copy.draftId}` : ""}#arrival-${arrival.id}`;
     const sent = await press("sent", "0");
     assert.equal(sent.status, 303);
     assert.equal(sent.headers.get("location"), back("sent"));
@@ -517,7 +523,14 @@ test("the desk comes back at the guest somebody pressed a button for, and a conf
           ...json(body),
           headers: { "content-type": "application/json", "idempotency-key": key },
         }),
-      sentAgain = { attemptId: null, revision: 3, action: "sent" },
+      sentAgain = {
+        attemptId: null,
+        revision: 3,
+        action: "sent",
+        messageKind: "invite",
+        pageHash: copy.pageHash,
+        draftId: copy.draftId,
+      },
       other = randomUUID();
     assert.deepEqual(
       [(await call(sentAgain, other)).status, (await call(sentAgain, other)).status, await revision()],
@@ -783,8 +796,12 @@ test("bad inputs stay clear failures and foreign origins cannot post forms", asy
     );
     assert.equal((await fetch(instance.base + "/api/guest/unknown")).status, 404);
     assert.equal(
-      (await fetch(instance.base + "/api/desk/unknown/actions", json({ attemptId: null, revision: 0, action: "sent" })))
-        .status,
+      (
+        await fetch(
+          instance.base + "/api/desk/unknown/actions",
+          json({ attemptId: null, revision: 0, action: "sent", draftId: "unknown" }),
+        )
+      ).status,
       404,
     );
     assert.equal((await fetch(instance.base + "/style.css")).status, 200);

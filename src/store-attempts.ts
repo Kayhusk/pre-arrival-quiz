@@ -46,11 +46,12 @@ export async function start(this: Store, token: string, retake = false): Promise
         "These questions are paused while the house rules are checked. You can still read the house rules.",
       );
     const attemptId = randomUUID();
-    await tx.query("INSERT INTO attempts(id,arrival_id,quiz_id,number) VALUES ($1,$2,$3,$4)", [
+    await tx.query("INSERT INTO attempts(id,arrival_id,quiz_id,number,started_at) VALUES ($1,$2,$3,$4,$5)", [
       attemptId,
       arrival.id,
       quiz.id,
       1,
+      this.now().toISOString(),
     ]);
     return attemptId;
   });
@@ -101,8 +102,8 @@ export async function submit(
     throw new AppError(409, "unanswered", "Some questions are still open. You can go back or send them like this.");
   const result = scoreQuiz(quiz, answers);
   const stored = await this.db.query(
-    "UPDATE attempts SET answers=$1,result=$2,submitted_at=CURRENT_TIMESTAMP,revision=revision+1 WHERE id=$3 AND revision=$4 AND submitted_at IS NULL RETURNING id",
-    [JSON.stringify(answers), JSON.stringify(result), id, revision],
+    "UPDATE attempts SET answers=$1,result=$2,submitted_at=$5,revision=revision+1 WHERE id=$3 AND revision=$4 AND submitted_at IS NULL RETURNING id",
+    [JSON.stringify(answers), JSON.stringify(result), id, revision, this.now().toISOString()],
   );
   const now = await this.attempt(token, id);
   if (!stored.rows.length && !now.submittedAt)
@@ -205,7 +206,7 @@ export async function reply(
       id,
     ]);
     await tx.query(
-      `UPDATE desk_actions SET revision=revision+1,last_action=''${said === "help" ? ",outcome=CASE WHEN settled_at IS NOT NULL OR message_sent_at IS NOT NULL THEN 'reopened' ELSE outcome END,settled_at=NULL,settled_by='',message_sent_at=NULL,sent_by=''" : ""} WHERE arrival_id=$1 AND context=$2`,
+      `UPDATE desk_actions SET revision=revision+1,last_action=''${said === "help" ? ",outcome='reopened',settled_at=NULL,settled_by=''" : ",outcome=CASE WHEN outcome='reopened' AND NOT EXISTS (SELECT 1 FROM guest_replies WHERE attempt_id=$2 AND reply='help') THEN '' ELSE outcome END"} WHERE arrival_id=$1 AND context=$2`,
       [attempt.arrivalId, id],
     );
   });

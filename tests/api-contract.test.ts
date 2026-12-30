@@ -42,6 +42,23 @@ test("API errors name their inputs, and guest questions say whether one or sever
       guestName: "API guest",
       arrivalDate: today,
     });
+    const row = (await (await fetch(base + "/api/desk?buildingId=harbor-lofts")).json()).arrivals[0];
+    assert(row.updates.copy.draftId);
+    assert.deepEqual(Object.keys(row.updates.copy).sort(), ["draftId", "kind", "pageHash"]);
+    assert(!Object.hasOwn(row.updates.copy, "leftOut"));
+    assert.deepEqual(
+      Object.keys(row.updates).sort(),
+      [
+        "arrangementNeedsCheck",
+        "baselineHash",
+        "changes",
+        "copy",
+        "history",
+        "observed",
+        "pageChecks",
+        "pageHash",
+      ].sort(),
+    );
     const reply = await (await fetch(base + "/api/guest/" + arrival.token)).json();
     const shown = reply.quiz.questions.find((q: { id: string }) => q.id === one.id);
     assert.equal(shown.pick, "one");

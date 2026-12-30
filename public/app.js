@@ -22,7 +22,7 @@ if (asked) {
 }
 
 // After an action the desk opens at that guest. Start reading there. Jumping to the guest takes the focus away, so this waits for it.
-addEventListener('load', () => document.querySelector('.did')?.focus({ preventScroll: true }));
+addEventListener('load', () => (document.querySelector('#rule-updates [role="status"], #rule-updates[role="status"]') ?? document.querySelector('.did'))?.focus({ preventScroll: true }));
 
 // Somebody comes back to the desk page: ask once whether it still reads the same. Nothing moves or closes by itself.
 const fresh = document.getElementById('fresh');
@@ -68,11 +68,28 @@ document.querySelectorAll('#quiz-making form').forEach(form=>form.addEventListen
 
 // The copy buttons only show when there is a script to serve them. Their words stand on the page.
 const status = document.getElementById('copy-status');
+const copiedKey = form => 'copied:' + form.elements.arrivalId.value;
+// A successful send clears only that copied draft; a failed press or a newer Copy keeps its evidence.
+try {
+  const accepted = new URL(location.href).searchParams, guest = accepted.get('guest'), draft = accepted.get('sentDraft');
+  if (accepted.get('did') === 'sent' && draft && sessionStorage.getItem('copied:' + guest) === draft) sessionStorage.removeItem('copied:' + guest);
+} catch { /* Copy will offer manual selection if this tab cannot keep its draft number. */ }
+document.querySelectorAll('form[action="/desk/actions"]').forEach(form => {
+  if (!form.elements.draftId) return;
+  form.dataset.drawn = form.elements.draftId.value;
+  form.addEventListener('submit', ({ submitter }) => {
+    form.elements.draftId.value = form.dataset.drawn;
+    if (submitter?.value !== 'sent') return;
+    try { form.elements.draftId.value = sessionStorage.getItem(copiedKey(form)) ?? form.dataset.drawn; }
+    catch { /* Without storage, the form still records the shown draft. */ }
+  });
+});
 document.querySelectorAll('[data-copy]').forEach(button => {
   const message = document.getElementById(button.dataset.copy), label = button.textContent;
   button.hidden = false;
   button.addEventListener('click', async () => {
     try {
+      if (button.dataset.draftId) sessionStorage.setItem('copied:' + button.dataset.copy.slice(2), button.dataset.draftId);
       await navigator.clipboard.writeText(message.value);
       button.textContent = status.dataset.copied;
       status.textContent = status.dataset.next ?? status.dataset.copied;

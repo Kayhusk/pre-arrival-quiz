@@ -6,6 +6,8 @@ import { addDays, dayInZone, readAt } from "./dates.ts";
 import { clock, hidden, rule, staffPage, unique } from "./staff-common.ts";
 import { requestId } from "./idempotency.ts";
 import type { DeskRow, Issue, Unasked } from "./model.ts";
+import { changesPanel, pendingUpdates } from "./updates-view.ts";
+import { changeHeading } from "./store-updates.ts";
 
 /** What this guest believed or left out, in the option's own words. */
 const belief = ({ question, result, knew }: Issue) => {
@@ -31,10 +33,9 @@ const topicCards = (issues: Issue[]) =>
       const here = issues.filter((i) => subjectName(i.question) === name),
         blocks: Issue[][] = [];
       for (const issue of here) {
-        const same =
-          issue.gone.length || issue.works
-            ? undefined
-            : blocks.find(([first]) => issue.says.length && issue.says.every((says) => first.says.includes(says)));
+        const same = issue.works
+          ? undefined
+          : blocks.find(([first]) => issue.says.length && issue.says.every((says) => first.says.includes(says)));
         if (same) same.push(issue);
         else blocks.push([issue]);
       }
@@ -47,7 +48,7 @@ const topicCards = (issues: Issue[]) =>
         const thoughts = unique(all.map((i) => `<p class="belief${i.knew ? " knew" : ""}">${h(belief(i))}</p>`)).join(
           "",
         );
-        return `<div class="believed">${thoughts}${says.map(rule).join("")}${issue.gone.length ? `<div class="gone"><p>${h(t("desk.gone"))}</p>${issue.gone.map(rule).join("")}</div>` : ""}${issue.works && !issue.knew ? `<p class="read">${h(t("desk.works"))}</p>` : ""}</div>`;
+        return `<div class="believed">${thoughts}${says.map(rule).join("")}${issue.works && !issue.knew ? `<p class="read">${h(t("desk.works"))}</p>` : ""}</div>`;
       };
       return `<li><h4>${subjectImage(here[0].question, 28)}${h(name)}</h4>${blocks.map(block).join("")}</li>`;
     })
@@ -62,7 +63,7 @@ const unaskedCards = (topics: Unasked[], page: string) =>
     )
     .join("");
 
-type Just = { guest: string; did: string };
+type Just = { guest: string; did: string; update?: boolean };
 /** `just` names the guest somebody has just pressed a button for: the page opens there and says what happened. */
 export function deskPage(
   buildingId: string,
@@ -75,6 +76,7 @@ export function deskPage(
     when = clock(b.timeZone, now);
   const recent = allRows.filter((r) => r.arrival.arrivalDate >= when.since),
     rows = recent.filter((r) => r.arrival.arrivalDate >= when.today);
+  const updates = changesPanel(buildingId, allRows, now, just);
   /** A time alone means today. */
   const time = (at: string) =>
     dayInZone(b.timeZone, new Date(at)) === when.today
@@ -91,14 +93,14 @@ export function deskPage(
   const button = (row: DeskRow, state: string, label: string, style = "") =>
     `<button${style && ` class="${style}"`} name="state" value="${state}" ${named(row, label)}>${h(label)}</button>`;
   const form = (row: DeskRow, buttons: string) =>
-    `<form method="post" action="/desk/actions">${hidden("requestId", requestId())}${hidden("revision", row.actions.revision)}${hidden("buildingId", b.id)}${hidden("arrivalId", row.arrival.id)}${hidden("attemptId", row.attempt?.submittedAt ? row.attempt.id : "")}${buttons}</form>`;
+    `<form method="post" action="/desk/actions">${hidden("requestId", requestId())}${hidden("revision", row.actions.revision)}${hidden("buildingId", b.id)}${hidden("arrivalId", row.arrival.id)}${hidden("attemptId", row.attempt?.submittedAt ? row.attempt.id : "")}${hidden("pageHash", row.updates?.copy.pageHash ?? "")}${hidden("messageKind", row.updates?.copy.kind ?? "")}${hidden("draftId", row.updates?.copy.draftId ?? "")}${buttons}</form>`;
   const copy = (row: DeskRow, label: string, style = "") =>
-    row.message
-      ? `<button type="button"${style && ` class="${style}"`} data-copy="m-${h(row.arrival.id)}" ${named(row, label)} hidden>${h(label)}</button>`
+    row.message && !pendingUpdates(row).length
+      ? `<button type="button"${style && ` class="${style}"`} data-copy="m-${h(row.arrival.id)}" data-draft-id="${h(row.updates?.copy.pageHash ? (row.updates.copy.draftId ?? "") : "")}" ${named(row, label)} hidden>${h(label)}</button>`
       : "";
   /** The whole message is visible: the field grows with its text, and where a browser can't do that, the rows are estimated for a phone. */
   const message = (row: DeskRow) => {
-    if (!row.message) return "";
+    if (!row.message || pendingUpdates(row).length) return "";
     const text = row.message.replaceAll(/(?<=\s)\/(guest|rules)\//g, `${origin}/$1/`);
     const lines = text
       .split("\n")
@@ -113,7 +115,7 @@ export function deskPage(
     if (arrival.id !== just.guest) return "";
     // The address stays in the browser: it must not claim something that has been undone since.
     const still = {
-      sent: !!actions.messageSentAt && !actions.settledAt,
+      sent: !!actions.messageSentAt,
       arranged: actions.outcome === "arranged",
       not_about: actions.outcome === "not_about",
       undo: true,
@@ -124,8 +126,12 @@ export function deskPage(
   };
   const holds = (list: DeskRow[]) => (list.some((r) => did(r)) ? " open" : "");
   const sample = (row: DeskRow) => (row.arrival.isDemo ? ` <small>${h(t("desk.sample"))}</small>` : "");
+  const updateLink = (row: DeskRow) =>
+    pendingUpdates(row).length
+      ? `<a class="update-link" href="#update-${h(row.arrival.id)}">${h(new Set(pendingUpdates(row).map(changeHeading)).size === 1 ? t("updates.pending.topic", { topic: changeHeading(pendingUpdates(row)[0]) }) : t("updates.pending.many"))}</a>`
+      : "";
   const line = (row: DeskRow, kind: string, state: string, does = "", cases = "", extra = "") =>
-    `<li class="arrival ${kind}" id="arrival-${h(row.arrival.id)}">${did(row)}<div class="who"><h3>${h(row.arrival.guestName)}${sample(row)}</h3><p>${state}</p></div>${does ? `<div class="do">${does}</div>` : ""}${cases ? `<ul class="cases">${cases}</ul>` : ""}${extra ? `<div class="extra">${extra}</div>` : ""}</li>`;
+    `<li class="arrival ${kind}" id="arrival-${h(row.arrival.id)}">${did(row)}<div class="who"><h3>${h(row.arrival.guestName)}${sample(row)}</h3><div class="desk-state">${state}</div></div>${does || pendingUpdates(row).length ? `<div class="do">${updateLink(row)}${does}</div>` : ""}${cases ? `<ul class="cases">${cases}</ul>` : ""}<div class="extra">${extra}</div></li>`;
 
   const unasked = (row: DeskRow, askedFor: boolean) =>
     unaskedCards(
@@ -141,13 +147,7 @@ export function deskPage(
         : t(row.help.includes("") ? "desk.why.help.both" : "desk.why.help", { topics });
     return row.blank
       ? t("desk.why.blank")
-      : t(
-          reasons.includes("changed")
-            ? "desk.why.changed"
-            : reasons.includes("arrange") || row.unasked.length
-              ? "desk.why.arrange"
-              : "desk.why.costly",
-        );
+      : t(reasons.includes("arrange") || row.unasked.length ? "desk.why.arrange" : "desk.why.costly");
   };
   /** Whoever comes today or tomorrow and still needs something never stands behind a closed fold. */
   const soonest = (row: DeskRow) => [when.today, addDays(when.today, 1)].includes(row.arrival.arrivalDate);
@@ -170,35 +170,53 @@ export function deskPage(
   const brief = (row: DeskRow, about: string, more: string) =>
     `<li class="arrival brief" id="arrival-${h(row.arrival.id)}">${did(row)}<details${did(row) && " open"}><summary><h3>${h(row.arrival.guestName)}${sample(row)}</h3> <span>${h(about)}</span></summary>${more}</details></li>`;
   const show = (row: DeskRow): string => {
-    const { messageSentAt: sent, settledAt, outcome } = row.actions,
-      undo = button(row, "undo", t("desk.undo"), "plain"),
+    const mark = row.updates?.history.find(
+      (entry) =>
+        !entry.undoneAt &&
+        (!row.attempt?.submittedAt || entry.kind !== "invite") &&
+        (row.actions.settledAt || ["message", "invite"].includes(entry.kind)),
+    );
+    const delivery = (kind: string) => ["message", "invite"].includes(kind);
+    const status = (text: string, sent: boolean) =>
+      `<div class="mark-row"><span>${h(text)}</span>${mark && delivery(mark.kind) === sent ? form(row, button(row, "undo", t(sent ? "desk.undo.send" : "desk.undo"), "plain")) : ""}</div>`;
+    const { messageSentAt: recordedSent, settledAt, outcome } = row.actions,
+      sent = outcome === "reopened" ? null : recordedSent,
       rest = row.issues.filter((i) => i.place.place !== "contact" && !i.knew),
       open = unsaid(row),
       quietly = (text: string) => (text ? `<br><span class="quiet">${h(text)}</span>` : ""),
       minor = row.issues.filter((i) => i.place.place === "tell"),
-      told = sent ? `<br>${h(t("desk.sentby.none", { time: time(sent) }))}` : "",
+      told = recordedSent
+        ? status(
+            t(row.state === "contact" && sent && !settledAt ? "desk.sentby" : "desk.sentby.none", {
+              time: time(recordedSent),
+            }),
+            true,
+          )
+        : "",
       send =
         copy(row, t("desk.copy"), !sent && soonest(row) ? "main" : "") +
-        form(row, sent ? undo : button(row, "sent", t("desk.sent")));
+        form(row, sent || pendingUpdates(row).length ? "" : button(row, "sent", t("desk.sent")));
     if (settledAt)
       return line(
         row,
         "line done",
-        h(
+        status(
           t(
             outcome === "arranged" ? "desk.arrangedby" : outcome === "not_about" ? "desk.notaboutby" : "desk.settledby",
             { time: time(settledAt) },
           ),
-        ),
-        copy(row, t("desk.copy")) + form(row, undo),
+          false,
+        ) +
+          (row.updates?.arrangementNeedsCheck ? `<p>${h(t("updates.arrangement.check"))}</p>` : "") +
+          (mark && delivery(mark.kind) ? status(t("desk.sentby.none", { time: time(mark.recordedAt!) }), true) : ""),
+        copy(row, t("desk.copy")) +
+          (row.updates?.arrangementNeedsCheck ? form(row, button(row, "arranged", t("desk.arranged"))) : ""),
         "",
         message(row),
       );
     if (row.state === "contact") {
-      const asked = row.help.map((id) => row.attempt!.stay?.[id]?.says),
-        stay = row.stay.filter((says) => sent || !asked.includes(says));
-      const gone = contacts(row).some((i) => i.gone.length),
-        state = `${outcome === "reopened" ? `<mark>${h(t("desk.new"))}</mark> ` : ""}<strong>${h(sent ? t("desk.sentby", { time: time(sent) }) : why(row))}</strong>${quietly(stay.join(" · "))}${quietly(open)}${gone ? `<br>${h(t(row.message ? "desk.partmessage" : "desk.nomessage"))}` : ""}`;
+      const stay = row.stay;
+      const state = `${outcome === "reopened" ? `<mark>${h(t("desk.new"))}</mark> ` : ""}<strong>${h(why(row))}</strong>${quietly(stay.join(" · "))}${quietly(open)}${told}`;
       return line(
         row,
         "card",
@@ -206,10 +224,9 @@ export function deskPage(
         copy(row, t("desk.copy"), sent ? "" : "main") +
           form(
             row,
-            (sent ? "" : button(row, "sent", t("desk.sent"))) +
-              button(row, "arranged", t("desk.arranged"), sent ? "main" : "") +
-              button(row, "not_about", t("desk.notabout")) +
-              (sent ? undo : ""),
+            (sent || pendingUpdates(row).length ? "" : button(row, "sent", t("desk.sent"))) +
+              button(row, "arranged", t("desk.arranged"), sent || pendingUpdates(row).length ? "main" : "") +
+              button(row, "not_about", t("desk.notabout")),
           ),
         // What the guest asked for stands first.
         unasked(row, true) + (row.blank ? "" : topicCards(contacts(row))) + unasked(row, false),
@@ -232,7 +249,9 @@ export function deskPage(
         "line",
         `${h(row.stay.join(" · "))}${row.arrange === "open" || minor.length ? "" : quietly(t(row.arrange === "works" ? "desk.quiet.works" : "desk.quiet"))}${quietly(open)}${told}`,
         copy(row, t("desk.copy")) +
-          (minor.length ? form(row, sent ? undo : button(row, "sent", t("desk.sent"))) : "") +
+          (minor.length
+            ? form(row, !sent && !pendingUpdates(row).length ? button(row, "sent", t("desk.sent")) : "")
+            : "") +
           form(row, button(row, "arranged", t("desk.arranged"))),
         "",
         message(row) + fold(minor, "desk.missedrules"),
@@ -242,18 +261,18 @@ export function deskPage(
         about = [unique(minor.map((i) => subjectName(i.question))).join(", "), unknown].filter(Boolean).join(". ");
       return brief(
         row,
-        sent ? t("desk.sentby.none", { time: time(sent) }) : about,
-        `<div class="do">${send}</div>${sent && unknown ? `<p class="quiet">${h(unknown)}</p>` : ""}${row.stay.length ? `<p class="quiet">${h(row.stay.join(" · "))}</p>` : ""}${minor.length ? `<ul class="cases">${topicCards(minor)}</ul>` : ""}${message(row)}`,
+        about,
+        `${told}<div class="do">${updateLink(row)}${send}</div>${row.stay.length ? `<p class="quiet">${h(row.stay.join(" · "))}</p>` : ""}${minor.length ? `<ul class="cases">${topicCards(minor)}</ul>` : ""}${message(row)}`,
       );
     }
-    return line(row, "line", h(row.stay.join(" · ")));
+    return line(row, "line", h(row.stay.join(" · ")) + told);
   };
   const group = (list: DeskRow[], label: "desk.without" | "desk.tell" | "desk.asks" | "desk.nothing") =>
     list.length
       ? `<details class="nothing"${holds(list)}><summary>${h(t(label, { x: list.length }))}</summary><ul>${list.map(show).join("")}</ul></details>`
       : "";
   /** Under a heading and in sight. */
-  const titled = (list: DeskRow[], label: "desk.arrange" | "desk.ask" | "desk.why.tell") =>
+  const titled = (list: DeskRow[], label: "desk.arrange" | "desk.ask" | "desk.why.tell" | "updates.pending.many") =>
     list.length ? `<div class="arrange"><p>${h(t(label))}</p><ul>${list.map(show).join("")}</ul></div>` : "";
   const day = (date: string) => {
     const here = recent.filter((r) => r.arrival.arrivalDate === date).sort((a, c) => rank(a) - rank(c)),
@@ -274,10 +293,13 @@ export function deskPage(
         group(inSight ? [] : ask, "desk.asks") +
         group(inSight ? [] : tell, "desk.tell") +
         group(
-          here.filter((r) => r.state === "ok"),
+          here.filter((r) => r.state === "ok" && !pendingUpdates(r).length),
           "desk.nothing",
         );
-    return `<section class="day"><h2>${h(name)}${name === full ? "" : ` <span>${h(full)}</span>`}</h2>${first.length ? `<ul>${first.join("")}</ul>` : ""}${titled(arrange, "desk.arrange")}${inSight ? titled(ask, "desk.ask") + titled(tell, "desk.why.tell") : ""}${folds && `<div class="folds">${folds}</div>`}</section>`;
+    return `<section class="day"><h2>${h(name)}${name === full ? "" : ` <span>${h(full)}</span>`}</h2>${first.length ? `<ul>${first.join("")}</ul>` : ""}${titled(arrange, "desk.arrange")}${inSight ? titled(ask, "desk.ask") + titled(tell, "desk.why.tell") : ""}${titled(
+      here.filter((r) => r.state === "ok" && pendingUpdates(r).length),
+      "updates.pending.many",
+    )}${folds && `<div class="folds">${folds}</div>`}</section>`;
   };
 
   const dates = unique(rows.map((r) => r.arrival.arrivalDate)).sort(),
@@ -292,7 +314,7 @@ export function deskPage(
   const near = rows.filter((r) => r.arrival.arrivalDate <= when.soon),
     far = rows.filter((r) => r.arrival.arrivalDate > when.soon);
   const isContact = (r: DeskRow) => r.state === "contact" && !closed(r),
-    needs = (r: DeskRow) => isContact(r) && !r.actions.messageSentAt;
+    needs = (r: DeskRow) => isContact(r) && (!r.actions.messageSentAt || r.actions.outcome === "reopened");
   const count = {
     a: near.filter(needs).length,
     r: near.filter((r) => ["quiet", "tell"].includes(r.state) && arranges(r) && !closed(r)).length,
@@ -307,25 +329,17 @@ export function deskPage(
       count.w && t("desk.sum.waiting", count),
       count.y && t("desk.sum.past", count),
       count.n && t("desk.sum.none", count),
+      updates.count && t(updates.count === 1 ? "updates.one" : "updates.many", { n: updates.count }),
     ]
       .filter(Boolean)
       .join(", ") || t("desk.sum.clear");
 
-  const told = recent.filter((r) => r.issues.some((i) => i.gone.length)).length,
-    unread = recent.find((r) => r.rules.unreadSince)?.rules,
-    changed = recent.some((r) => r.rules.changed),
+  const unread = recent.find((r) => r.rules.unreadSince)?.rules,
     paused = recent.some((r) => r.quizPaused && r.quiz),
     none = recent.some((r) => r.quizPaused && !r.quiz);
   const notices = [
-    unread &&
-      t("desk.unread", { since: readAt(unread.unreadSince!, b.timeZone), read: readAt(unread.readAt!, b.timeZone) }),
-    (changed || paused) &&
-      [
-        told === 1 ? t("desk.changed.one") : told ? t("desk.changed.some", { c: told }) : t("desk.changed.none"),
-        paused && t("desk.paused"),
-      ]
-        .filter(Boolean)
-        .join(" "),
+    unread && t(unread.updatesHeld ? "updates.held" : "desk.unread", { read: readAt(unread.readAt!, b.timeZone) }),
+    paused && t("desk.paused"),
     none && t("desk.noquiz"),
   ]
     .filter(Boolean)
@@ -339,7 +353,7 @@ export function deskPage(
     "desk",
     t("desk.title", { building: b.name }),
     rows.length || count.y ? summary : t("desk.empty"),
-    `${notices}${rows.length && !soon.length ? `<p class="calm">${h(t("desk.soon.none", { d: config.soonDays }))}</p>` : ""}${soon
+    `<p class="quiet">${h(t("desk.older.check", { d: config.pastDays }))}</p>${notices}${updates.html}${rows.length && !soon.length ? `<p class="calm">${h(t("desk.soon.none", { d: config.soonDays }))}</p>` : ""}${soon
       .filter((d) => d === when.today)
       .map(day)
       .join("")}${pastDates.includes(when.yesterday) ? day(when.yesterday) : ""}${soon

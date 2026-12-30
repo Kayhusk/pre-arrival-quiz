@@ -89,7 +89,6 @@ const where = (question: Question, result: Facts["result"], said: Stay | null = 
       topicsOf(question, topics).some(
         (id) => isYes(said?.[id]?.answer) && topics.some((t) => t.id === id && t.stay && !t.stay.onlyAdds),
       ),
-    changed: false,
     ...more,
   });
   return place.place === "contact" ? place.reason : place.place;
@@ -159,7 +158,6 @@ test("who stands on the list of the desk: the reviewed cases, by their number", 
       where(rules.towing, wrong, car, { reply: "works" }),
       "arrange",
     ],
-    ["the page has changed since", where(rules.towing, right, car, { changed: true }), "changed"],
   ];
   assert.deepEqual(
     cases.map(([name, got]) => `${name}: ${got}`),
@@ -170,10 +168,7 @@ test("who stands on the list of the desk: the reviewed cases, by their number", 
 test("what a question does not say about itself is taken as important", () => {
   const silent = { ...rules.gym, consequences: undefined };
   assert.equal(where(silent, wrong), "tell");
-  assert.equal(
-    placeOf({ question: {}, result: wrong, applies: "maybe", reply: null, changed: false }).place,
-    "contact",
-  );
+  assert.equal(placeOf({ question: {}, result: wrong, applies: "maybe", reply: null }).place, "contact");
 });
 
 test('a "no" only switches off what means nothing without that thing', () => {

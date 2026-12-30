@@ -11,6 +11,7 @@ import { rulesPage } from "./rules-view.ts";
 import { once, onceIfAsked } from "./once.ts";
 import { json, html, redirect, revision, formBody, objectBody } from "./http-common.ts";
 import { becauseOf } from "./request-log.ts";
+import { audienceDecisions } from "./store-updates.ts";
 
 /** Where "Go on" leads: the trip questions, the first question not seen yet, the first one left open, then the page before sending. */
 function goOn(quiz: Quiz, attempt: Attempt): string {
@@ -122,6 +123,7 @@ export async function guestRoutes(
           note === "late",
           store.now(),
           await store.replies(id),
+          await audienceDecisions(store.db, arrival.buildingId),
         ),
       );
   } else if (step === "stay")

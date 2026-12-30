@@ -5,7 +5,7 @@ import { config } from "./config.ts";
 /** What the guest pressed under a topic on the result page. */
 export type Reply = "works" | "help";
 /** Why the desk has to talk to a guest about a rule. The page puts it into words, nothing reads those words back. */
-export type Reason = "help" | "arrange" | "costly" | "changed";
+export type Reason = "help" | "arrange" | "costly";
 /** contact: somebody has to do something. tell: worth a word, nothing depends on it. quiet: the guest knows it and the desk still has to arrange it. */
 export type Place = { place: "contact"; reason: Reason } | { place: "tell" | "quiet" | "none" };
 export type Facts = {
@@ -14,7 +14,6 @@ export type Facts = {
   applies: Applies;
   reply: Reply | null;
   /** The guest said yes to a topic this rule concerns, and that topic is not just an arrival time. */ brings?: boolean;
-  /** The guest was told something that is no longer on the rules page. */ changed: boolean;
 };
 
 /** Half right is not missed. */
@@ -27,21 +26,20 @@ const can = ({ consequences }: Facts["question"], kinds: string[] | null) =>
 const severe = ["losing-stay", "lockout", "towing"];
 
 /** One rule of one guest. "I need help" isn't decided here: it belongs to a topic and always reaches the desk. */
-export function placeOf({ question, result, applies, reply, changed, brings = false }: Facts): Place {
+export function placeOf({ question, result, applies, reply, brings = false }: Facts): Place {
   if (applies === "no") return { place: "none" };
   // About a second car or a late arrival, and this guest has neither.
-  if (applies === "unlikely") return { place: (isMissed(result) && can(question, null)) || changed ? "tell" : "none" };
+  if (applies === "unlikely") return { place: isMissed(result) && can(question, null) ? "tell" : "none" };
   // Whatever isn't said about a question counts as something to arrange, so that nothing is lost in silence.
   const arrange = question.beforeArrival ?? true,
     missed = isMissed(result) || (applies === "yes" && arrange && isHalf(result));
-  if (changed && arrange) return { place: "contact", reason: "changed" };
   if (missed) {
     // "Works for me" is no booking: what has to be arranged stays until somebody has arranged it.
     if (arrange) return { place: "contact", reason: "arrange" };
     if (applies === "yes" && can(question, null) && reply !== "works") return { place: "contact", reason: "costly" };
     return { place: can(question, null) ? "tell" : "none" };
   }
-  if (changed || (isHalf(result) && (arrange || can(question, severe)))) return { place: "tell" };
+  if (isHalf(result) && (arrange || can(question, severe))) return { place: "tell" };
   return { place: applies === "yes" && arrange && brings ? "quiet" : "none" };
 }
 

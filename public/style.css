@@ -206,6 +206,7 @@ button:disabled {opacity:.65;cursor:wait}
 .guest .open-list ~ .small {margin-top:1.6rem}
 .guest .section {margin-block-start:2.25rem}
 .guest .section h2 {padding-bottom:.6rem; border-bottom:2px solid var(--ink)}
+.guest #house-rule-updates > article {margin-block-start:1rem}
 .guest .section > p, .guest .section > form, .guest .section > .rules-link {margin-top:.75rem}
 
 /* A page with a few words only (a broken link) stands in the middle of a phone, like the sign-in. */

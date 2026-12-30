@@ -729,12 +729,15 @@ test("a page that changed and then went down: the desk keeps both facts, and com
       html = deskPage("harbor-lofts", [row], "http://127.0.0.1:8813", x.store.now());
     assert(row.rules.changed && row.rules.unreadSince && row.quizPaused);
     assert(
-      row.message.includes("A spot must be booked") && !row.message.includes("2.0 m") && !row.message.includes("1.8 m"),
+      row.message.includes("A spot must be booked") &&
+        row.message.includes("1.8 m") &&
+        row.message.includes("Before:") &&
+        row.message.includes("Now:"),
     );
     assert(
-      html.includes("been able to load the house rules since") &&
-        html.includes("The house rules have changed. One guest was told something that no longer applies.") &&
-        html.includes("Vehicles taller than 2.0 m") &&
+      html.includes("Check before sending. Last read") &&
+        html.includes("Rule changes") &&
+        row.updates!.changes.some((change) => change.before.includes("2.0 m") && change.after.includes("1.8 m")) &&
         html.includes("Arranged</button>"),
     );
     const next = await x.store.createArrival({

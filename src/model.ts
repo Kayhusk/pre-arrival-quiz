@@ -72,11 +72,10 @@ export type ActionState = {
   settledBy: string;
   revision: number;
 };
-/** A rule the desk may have to talk about. `gone`: sentences the guest was shown that are no longer on the rules page. `knew`: answered right, but the page has changed since. */
+/** A rule the desk may have to talk about. `knew`: the guest answered it right. */
 export type Issue = {
   question: Question;
   result: QuestionResult;
-  gone: string[];
   knew: boolean;
   applies: Applies;
   place: Place;
@@ -84,7 +83,7 @@ export type Issue = {
   says: string[];
 };
 /** `changed`: the page differs from the one this guest's questions were made from. `unreadSince`: the page can't be read, everything stands as on the page from `readAt`. */
-export type RulesNote = { changed: boolean; unreadSince: string | null; readAt: string | null };
+export type RulesNote = { changed: boolean; unreadSince: string | null; readAt: string | null; updatesHeld?: boolean };
 /** A topic the guest said yes to and no question was about: what the house says on it. */
 export type Unasked = {
   id: string;
@@ -94,6 +93,7 @@ export type Unasked = {
   works: boolean;
 };
 export type DeskRow = {
+  updates?: import("./store-updates.ts").Updates;
   arrival: Arrival;
   attempt: Attempt | null;
   quiz: Quiz | null;

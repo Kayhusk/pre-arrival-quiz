@@ -315,16 +315,18 @@ test("after the rules page changed: what still stands stays, an old sentence is 
   const picks = { [parking.id]: [wrongIn(live, parking.id).id] },
     more = result(live, picks, { rulesText: live.rulesText + "\nOne more line." });
   assert(
-    more.includes("The rules on this page are still the same.") &&
+    more.includes("House rule updates") &&
+      more.includes("One more line.") &&
+      !more.includes("The rules on this page are still the same.") &&
       more.includes(h(parking.condition)) &&
       !more.includes("This rule has changed."),
   );
   const other = result(live, picks, { rulesText: "Other rules" }),
     outside = other.replace(/<details>[^]*?<\/details>/g, "");
   assert(
-    other.includes("We marked what&#39;s different below.") &&
-      outside.includes("This rule has changed.") &&
-      !outside.includes("&ldquo;") &&
+    other.includes("No longer listed") &&
+      outside.includes("See the update above") &&
+      !outside.includes(h(parking.quotes[0])) &&
       other.includes("What it said before"),
   );
 });

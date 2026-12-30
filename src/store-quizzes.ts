@@ -29,22 +29,34 @@ export async function rules(this: Store, buildingId: string): Promise<RulesState
       cached: false,
       recordedAt: null as string | null,
       failedSince: null as string | null,
+      confirmed: true,
     };
   } catch {
-    const quiz = this.lastRead.has(buildingId) ? null : await this.currentQuiz(buildingId);
-    const last = this.lastRead.get(buildingId) ?? {
-      text: quiz!.rulesText,
-      readAt: quiz!.recordedAt,
-      failedSince: null,
-    };
+    const seen = (
+      await this.db.query<{ body: string; at: string }>(
+        "SELECT body,seen_at::text AS at FROM rule_pages WHERE building_id=$1 ORDER BY seen_at DESC LIMIT 1",
+        [buildingId],
+      )
+    ).rows[0];
+    const local = this.lastRead.get(buildingId);
+    const remembered =
+      seen && (!local || Date.parse(seen.at) > Date.parse(local.readAt))
+        ? {
+            text: seen.body,
+            readAt: seen.at,
+            failedSince: local?.failedSince ?? null,
+          }
+        : local;
+    const quiz = remembered ? null : await this.currentQuiz(buildingId);
+    const last = remembered ?? { text: quiz!.rulesText, readAt: quiz!.recordedAt, failedSince: null as string | null };
     last.failedSince ??= now;
-    this.lastRead.set(buildingId, last);
     return {
       text: last.text,
       hash: sourceHash(last.text),
       cached: true,
       recordedAt: last.readAt,
       failedSince: last.failedSince,
+      confirmed: !!remembered,
     };
   }
 }

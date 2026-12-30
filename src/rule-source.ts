@@ -11,6 +11,8 @@ export type RulesState = {
   recordedAt: string | null;
   failedSince?: string | null;
   allowCached?: boolean;
+  /** False for a quiz stand-in, rather than a successfully read source page. */
+  confirmed?: boolean;
 };
 type SourceRow = {
   source_url: string;
@@ -145,7 +147,7 @@ export class RuleSource {
         ON CONFLICT(building_id) DO UPDATE SET source_url=$2,rules_text=$3,rules_hash=$4,checked_at=$5,tried_at=$6,failed_since=NULL,last_error=NULL`,
         [buildingId, building.rulesUrl, text, hash, stamp, this.now().toISOString()],
       );
-      return { text, hash, cached: false, recordedAt: stamp };
+      return { text, hash, cached: false, recordedAt: stamp, confirmed: true };
     } catch (error) {
       // A quiz that ran out of time says nothing about the address.
       if (signal?.aborted) throw error;
@@ -172,12 +174,28 @@ export class RuleSource {
   /** The outcome of the last reading, without asking the address. */
   private async saved(buildingId: string, row: SourceRow): Promise<RulesState> {
     if (row.rules_text !== null && row.rules_hash) {
-      const page = { text: row.rules_text, hash: row.rules_hash, recordedAt: row.checked_at };
+      const page = { text: row.rules_text, hash: row.rules_hash, recordedAt: row.checked_at, confirmed: true };
       return row.failed_since
         ? { ...page, cached: true, failedSince: row.failed_since, allowCached: true }
         : { ...page, cached: false };
     }
-    // A checked quiz is also a source snapshot. It may keep serving while its address is down.
+    const seen = (
+      await this.db.query<{ body: string; hash: string; at: string }>(
+        "SELECT body,hash,seen_at::text AS at FROM rule_pages WHERE building_id=$1 ORDER BY seen_at DESC LIMIT 1",
+        [buildingId],
+      )
+    ).rows[0];
+    if (seen)
+      return {
+        text: seen.body,
+        hash: seen.hash,
+        recordedAt: seen.at,
+        cached: true,
+        failedSince: row.failed_since,
+        allowCached: true,
+        confirmed: true,
+      };
+    // The quiz stays readable but cannot create a new update draft.
     const previous = (
       await this.db.query<{ definition: { rulesText: string; rulesHash: string; recordedAt: string } }>(
         `SELECT q.definition FROM quiz_versions q JOIN current_quizzes c ON c.quiz_id=q.id WHERE c.building_id=$1`,
@@ -192,6 +210,7 @@ export class RuleSource {
         recordedAt: previous.recordedAt,
         failedSince: row.failed_since,
         allowCached: true,
+        confirmed: false,
       };
     throw new AppError(
       502,

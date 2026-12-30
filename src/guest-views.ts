@@ -1,5 +1,7 @@
 import { subjectImage } from "./subjects.ts";
 import { config, getBuilding } from "./config.ts";
+import { pageRules, ruleChanges, ruleKey } from "./rule-changes.ts";
+import { changeLabel } from "./store-updates.ts";
 import { t } from "./text.ts";
 import { onPage, inReadingOrder } from "./evidence.ts";
 import { correction } from "./message.ts";
@@ -166,14 +168,28 @@ export function resultPage(
   late = false,
   _now = new Date(),
   replies: Record<string, Reply> = {},
+  decisions: import("./rule-changes.ts").RuleDecision[] = [],
 ) {
   const b = getBuilding(arrival.buildingId),
     desk = sentenceStart(b.desk),
     link = rulesLink(arrival),
     path = root(arrival.token, attempt.id),
     { topics } = config;
-  const stands = onPage(current.rulesText),
+  const currentWords = pageRules(current.rulesText)
+    .map((rule) => ruleKey(rule.text))
+    .join(" ");
+  const stands = (rule: string) => currentWords.includes(ruleKey(rule)),
     stay = attempt.stay ?? {};
+  const allChanges = ruleChanges(quiz.rulesText, current.rulesText, attempt.stay, decisions);
+  const changes = allChanges.filter((change) => !change.suppressed);
+  const related = (rule: string, before: string) =>
+    before && (ruleKey(before).includes(ruleKey(rule)) || ruleKey(rule).includes(ruleKey(before)));
+  const currentEvidence = (rule: string) =>
+    stands(rule)
+      ? [rule]
+      : allChanges
+          .filter((change) => change.suppressed && change.after && related(rule, change.before))
+          .map((change) => change.after);
   const results = new Map(attempt.result!.questions.map((r) => [r.questionId, r])),
     of = (q: Question) => results.get(q.id)!;
   const right = (q: Question) => !isMissed(of(q)) && !isHalf(of(q)),
@@ -189,8 +205,14 @@ export function resultPage(
   const told = (q: Question) =>
     right(q) ? wholeRules(quiz.rulesText, q.quotes) : correction(q, of(q), quiz.rulesText);
   const holds = (rules: string[]) => {
-    const gone = rules.some((rule) => !stands(rule));
-    return `${rules.filter(stands).map(quote).join("")}${gone ? `<p>${h(t("guest.rule.gone"))} <a href="${link}">${h(t("guest.rule.current"))}</a></p><details><summary>${h(t("guest.rule.then"))}</summary>${rules.map(quote).join("")}</details>` : ""}`;
+    const moved = (rule: string) => changes.some((change) => related(rule, change.before));
+    if (rules.some(moved))
+      return `${rules
+        .filter((rule) => !moved(rule))
+        .flatMap(currentEvidence)
+        .map(quote)
+        .join("")}<p><a href="#house-rule-updates">${h(t("guest.updates.see"))}</a></p>`;
+    return [...new Set(rules.flatMap(currentEvidence))].map(quote).join("");
   };
   /** Several rules under one heading. Two picks that the same sentence says no to stand together above it. What the guest has read further up (`read`) isn't repeated. */
   const answers = (questions: Question[], read: string[] = []) => {
@@ -251,7 +273,7 @@ export function resultPage(
   const only = missed.length ? asked.find(({ about }) => missed.every((q) => about.includes(q))) : undefined;
   if (only) asked.sort((a, c) => Number(c === only) - Number(a === only));
   const above = only ? [] : missed.flatMap(told);
-  const toldHere = [...missed, ...placed].flatMap(told).filter(stands);
+  const toldHere = [...missed, ...placed].flatMap(told).flatMap(currentEvidence);
   /** Then what the guest told us about: every other rule of the house on it, whatever we asked, and whether it works for this guest. */
   const mine = asked
     .map((topicAsked) => {
@@ -263,7 +285,10 @@ export function resultPage(
         // Whoever arrives early or late and was asked about exactly that needs no check-out rules on top.
         more =
           isYes(said.answer) && !(topic?.stay?.onlyAdds && outsideHours(quiz.questions, b.checkInHours).length)
-            ? rulesLeft(current.rulesText, words, toldHere)
+            ? rulesLeft(current.rulesText, words, [
+                ...toldHere,
+                ...changes.map((change) => change.after).filter(Boolean),
+              ])
             : [];
       // Somebody who isn't sure yet only gets a card if there is a question to go back to.
       if (!about.length && !more.length && (!isYes(said.answer) || known)) return "";
@@ -320,10 +345,9 @@ export function resultPage(
           .join("")}</ul></li>`,
     )
     .join("");
-  const news =
-    current.rulesText === quiz.rulesText
-      ? ""
-      : `<p class="notice">${h(t(quiz.questions.some((q) => told(q).some((rule) => !stands(rule))) ? "guest.changed.some" : "guest.changed"))}</p>`;
+  const news = changes.length
+    ? `<section class="section" id="house-rule-updates"><h2>${h(t("guest.updates.title"))}</h2>${changes.map((change) => `<article><h3>${h(changeLabel(change))}</h3>${change.wordingOnly && !change.after ? "" : `<p>${h(t(change.wordingOnly ? "updates.wording.current" : !change.after ? "guest.updates.removed" : change.before ? "guest.updates.changed" : "guest.updates.new"))}</p>`}${change.after ? quote(change.after) : ""}${change.before && !(change.wordingOnly && !change.unit.before) ? `<details><summary>${h(t(change.wordingOnly ? "updates.wording.earlier" : "guest.updates.before"))}</summary>${quote(change.before)}</details>` : ""}</article>`).join("")}<a href="${link}">${h(t("guest.updates.read"))}</a></section>`
+    : "";
   return layout(
     t("guest.done.tab"),
     `
@@ -341,7 +365,7 @@ export function resultPage(
       parts.filter((p) => p.some),
     )}<a class="rules-link" href="${link}">${h(t("guest.done.rules"))}</a></section>
     <section class="section" id="topic-"><h2>${h(t("guest.ask.title"))}</h2>${b.deskContact ? `<a class="button" href="${h(b.deskContact)}">${h(t("guest.ask.call", { desk: b.desk }))}</a>` : ""}${ask}</section>
-    <details class="all"><summary>${h(t("guest.done.all"))}</summary><ol>${all}</ol></details>
+    ${current.rulesText !== quiz.rulesText ? `<p class="quiet">${h(t("guest.done.oldquiz"))}</p>` : ""}<details class="all"><summary>${h(t("guest.done.all"))}</summary><ol>${all}</ol></details>
     <p class="score">${h(t("guest.done.knew", { r: quiz.questions.filter(right).length, n: quiz.questions.length }))} ${h(t("guest.done.points", { s: attempt.result!.finalScore.toFixed(1), max: Number(quiz.settingsSnapshot?.maxPoints ?? config.maxPoints) }))}</p>`,
   );
 }
