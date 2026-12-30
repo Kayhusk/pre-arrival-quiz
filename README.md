@@ -31,6 +31,15 @@ npm ci && npm run build && npm start   # Node 24
 
 Open `http://127.0.0.1:8813`; `npm run seed:demo` in a second terminal adds sample guests. For another rules page, change `rulesUrl` in `config.json`, restart, and open **Manager > Questions**.
 
+**See a rule change reach the front desk** (local, no keys)
+
+1. In `config.json`, set the `rulesUrl` of Harbor Lofts to `"/rules/harbor-lofts"`. The app then reads the rules file in this folder. Run `npm start`.
+2. In a second terminal, run `npm run seed:demo` for sample guests. Open `http://127.0.0.1:8813/desk?building=harbor-lofts` and press **Mark as sent** for Sam Rivera, who comes by car. Sam now has the pre-arrival message.
+3. In `rules/house-rules-harbor-lofts.md`, change `$18` to `$25` and save. Wait 30 seconds and reload the desk. **Rule changes** shows both prices and a draft for Sam only. Mia Grant and Paul Shaw have no car and are left out.
+4. Go to Sam's update and press **Mark as sent**. The app sends nothing itself. Change the price back to `$18`, wait and reload. Only Sam needs a correction.
+
+How it works: [the approach in five lines](docs/change-1.md) and [its limits](docs/change-1-limits.md).
+
 ## ASSUMPTIONS
 
 **The five decisions**

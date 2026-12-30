@@ -20,10 +20,14 @@ On `127.0.0.1` with neither `DESK_ACCESS_CODE` nor `MANAGER_ACCESS_CODE` set, bo
 | Role | Routes |
 | --- | --- |
 | Public | `GET /`, `POST /try`, `GET /rules/:id`, `GET /raw-rules/:id`, `GET /api/health`, `GET /api/buildings`, assets, `/guest/:token` (start, stay, answer, check, submit, reply), `/api/guest/:token` (`GET`, `POST /attempts`, `PUT /stay`, `PATCH`, `POST /submit`, `POST /replies`) |
-| Front desk | `GET /desk`, `POST /desk/actions`, `GET /desk/links/:token`, `POST /desk/sample-guests`, `GET /buildings/:id`, `POST /arrivals`, `POST /api/arrivals`, `GET /api/desk`, `POST /api/desk/:arrivalId/actions` |
+| Front desk | `GET /desk`, `POST /desk/actions`, `POST /desk/audience`, `POST /desk/page-checks`, `GET /desk/links/:token`, `POST /desk/sample-guests`, `GET /buildings/:id`, `POST /arrivals`, `POST /api/arrivals`, `GET /api/desk`, `POST /api/desk/:arrivalId/actions` |
 | Manager | `GET /manager`, `GET /manager/quizzes`, `POST /manager/quizzes`, `POST /manager/use` (HTML form only: `buildingId`, `runId`, `requestId`; re-fetches rules and discards the draft if they changed), `POST /manager/remove`, `GET /api/manager`, `GET /api/buildings/:id/quizzes`, `POST /api/buildings/:id/quizzes` |
 
 `GET /api/desk` and `GET /api/manager` need `?buildingId=`: `400` without it, `404` for an unknown building. Guest questions carry `pick` (`one` or `several`) and the `instruction` the page shows.
+
+For a desk send, copy `updates.copy.draftId` from the row into `draftId`, alongside its `attemptId`, action revision and `action: "sent"`. The server keeps that draft's rules version and omissions, including for an old tab marked after a newer draft. Missing, unknown or another booking's draft returns 409. A stored draft is never a sent message. Arranged and Not about this guest close only the day task; they never mark a rule update as delivered. Arranged keeps its own rules version for the reminder to check an arrangement again.
+
+Desk rows list `arrival`, `attempt`, `state`, `stay`, `help`, `blank`, `issues`, `unasked`, `unsaid`, `message`, `actions`, `rules`, `quizPaused` and `updates`. Updates list `changes`, `observed`, `baselineHash`, `pageHash`, `copy` (`draftId`, `pageHash`, `kind`), journal metadata in `history`, `arrangementNeedsCheck` and pending `pageChecks` (`id`, `places`). Internal omission lists stay on the server. Page checks are acknowledged by the desk form with its `requestId`; that action never records a send.
 
 Responses serialize fields explicitly. Guest routes hide keys, quotes, and weights before submission, and omit rejected candidates, costs, and other guests' counts afterwards. Desk routes never expose keys for unsubmitted attempts. Generation routes omit candidate keys.
 
