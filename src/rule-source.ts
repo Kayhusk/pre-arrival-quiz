@@ -2,6 +2,7 @@ import { AppError, config, getBuilding } from "./config.ts";
 import type { Database } from "./database.ts";
 import { sourceHash, readRules } from "./rules.ts";
 import { bounded } from "./deadline.ts";
+import { failure, logLine } from "./run-log.ts";
 
 export type RulesState = {
   text: string;
@@ -149,6 +150,7 @@ export class RuleSource {
       // A quiz that ran out of time says nothing about the address.
       if (signal?.aborted) throw error;
       const code = error instanceof AppError ? error.code : "rules_unreachable";
+      logLine({ step: "rules-page", building: buildingId, ok: false, ...failure(error) });
       await this.db.query(
         `INSERT INTO rule_sources(building_id,source_url,failed_since,last_error,tried_at) VALUES ($1,$2,$3,$4,$5)
         ON CONFLICT(building_id) DO UPDATE SET failed_since=CASE WHEN rule_sources.source_url=$2 THEN COALESCE(rule_sources.failed_since,$3) ELSE $3 END,

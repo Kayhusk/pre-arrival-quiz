@@ -193,7 +193,9 @@ test("a guest with nothing to do has no message waiting that nobody can see", as
   const store = new Store();
   await store.init({ loadCheckedQuizzes: async () => checkedRecordings() });
   try {
-    const row = await (await sent(store, "Leo", { visitors: "yes", parking: "no", "check-in": "no" })).row();
+    const row = await (
+      await sent(store, "Leo", { visitors: "yes", pets: "no", parking: "no", "check-in": "no" })
+    ).row();
     assert.deepEqual([row.state, row.arrange, row.message], ["ok", "", ""]);
   } finally {
     await store.close();

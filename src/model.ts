@@ -97,11 +97,13 @@ export type DeskRow = {
   arrival: Arrival;
   attempt: Attempt | null;
   quiz: Quiz | null;
-  state: "contact" | "tell" | "quiet" | "ok" | "none";
+  /** ask: nothing missed that the desk has to mention, but they didn't say if they bring or do something that has to be arranged. */ state:
+    "contact" | "tell" | "quiet" | "ask" | "ok" | "none";
   /** Something to arrange although nothing was missed, and what the guest says about it. "": nothing. "open": not everything about it was asked. */ arrange:
     "" | "open" | "right" | "works";
   issues: Issue[];
   unasked: Unasked[];
+  unsaid: Unsaid;
   help: string[];
   stay: string[];
   blank: boolean;
@@ -112,5 +114,5 @@ export type DeskRow = {
 };
 /** Not answered: never seen, or passed with Next. */
 export const isOpen = (attempt: Attempt, questionId: string) => attempt.answers[questionId]?.leftOpen ?? true;
-import type { Applies, Stay } from "./stay.ts";
+import type { Applies, Stay, Unsaid } from "./stay.ts";
 import type { Place } from "./triage.ts";

@@ -9,6 +9,7 @@ import { doorPage } from "./door.ts";
 import { localOpen, requiredRole, roleCode, staffCodes, type Codes, type StaffRole } from "./roles.ts";
 import type { Store } from "./store.ts";
 import { setTimeout as pause } from "node:timers/promises";
+import { watched } from "./request-log.ts";
 import { AppError, config } from "./config.ts";
 
 const assets = new Set(["/door.css", "/fonts/dm-sans.woff2", "/fonts/source-serif-4-normal.woff2"]);
@@ -43,7 +44,8 @@ export function protectedHandler(
   options: { local?: boolean } = {},
 ) {
   const open = options.local === true && localOpen(origin, codes);
-  return async (req: IncomingMessage, res: ServerResponse) => {
+  return (req: IncomingMessage, res: ServerResponse) => watched(req, res, () => guard(req, res));
+  async function guard(req: IncomingMessage, res: ServerResponse): Promise<unknown> {
     const listener = req.socket.localAddress + ":" + req.socket.localPort;
     if (
       options.local === true &&
@@ -188,5 +190,5 @@ export function protectedHandler(
     const other = role === "desk" ? "manager" : "desk";
     const switching = signedIn(req.headers.cookie, roleCode(codes, other), origin + "/" + other);
     return door(res, role, url.searchParams.get("access"), false, switching ? other : undefined);
-  };
+  }
 }

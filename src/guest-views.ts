@@ -192,12 +192,13 @@ export function resultPage(
     const gone = rules.some((rule) => !stands(rule));
     return `${rules.filter(stands).map(quote).join("")}${gone ? `<p>${h(t("guest.rule.gone"))} <a href="${link}">${h(t("guest.rule.current"))}</a></p><details><summary>${h(t("guest.rule.then"))}</summary>${rules.map(quote).join("")}</details>` : ""}`;
   };
-  /** Several rules under one heading. Two picks that the same sentence says no to stand together above it. */
-  const answers = (questions: Question[]) => {
+  /** Several rules under one heading. Two picks that the same sentence says no to stand together above it. What the guest has read further up (`read`) isn't repeated. */
+  const answers = (questions: Question[], read: string[] = []) => {
     const blocks: { thoughts: string[]; rules: string[] }[] = [];
     for (const q of questions) {
-      const rules = told(q),
+      const rules = told(q).filter((rule) => !read.includes(rule)),
         same = rules.length ? blocks.find((block) => rules.every((rule) => block.rules.includes(rule))) : undefined;
+      if (!rules.length && right(q)) continue;
       if (same) same.thoughts.push(thought(q));
       else
         blocks.push({
@@ -219,12 +220,21 @@ export function resultPage(
   const press = (topic: string, value: string, label: string, style = "") =>
     `<form method="post" action="${path}/reply">${hidden("topic", topic)}${hidden("requestId", requestId())}<button${style && ` class="${style}"`} name="reply" value="${value}">${h(label)}</button></form>`;
   const reply = (...parts: string[]) => `<div class="reply">${parts.join("")}</div>`;
-  /** The questions a topic's card answers. A question about two topics stands under the first one. */
+  /** What the guest got wrong comes before everything else: first what they told us about, then what has to happen before they arrive. */
+  const missed = quiz.questions.filter((q) => !right(q) && concerns(q));
+  const rank = (q: Question) => (appliesTo(q, attempt.stay, topics) === "yes" ? 0 : q.beforeArrival ? 1 : 2),
+    mistakes = [0, 1, 2].flatMap((n) =>
+      inReadingOrder(
+        quiz,
+        missed.filter((q) => rank(q) === n),
+      ),
+    );
+  /** The questions a topic's card answers for. A question about two topics belongs to the first one. */
   const placed = new Set<Question>();
   const asked = Object.entries(stay)
     .filter(([, said]) => said.answer !== "no")
     .map(([id, said]) => {
-      const rules = inReadingOrder(
+      const about = inReadingOrder(
         quiz,
         quiz.questions.filter(
           (q) =>
@@ -234,14 +244,19 @@ export function resultPage(
             appliesTo(q, attempt.stay, topics) === (isYes(said.answer) ? "yes" : "maybe"),
         ),
       );
-      rules.forEach((q) => placed.add(q));
-      return { id, said, rules };
+      about.forEach((q) => placed.add(q));
+      return { id, said, about };
     });
-  const missed = quiz.questions.filter((q) => !right(q) && !placed.has(q) && concerns(q));
-  const toldHere = [...placed, ...missed].flatMap(told).filter(stands);
-  /** What the guest told us about comes first: every rule of the house on it, whatever we asked, and whether it works for this guest. */
+  /** Is everything the guest missed about one thing they told us, it stays together in that card, and the card comes first. */
+  const only = missed.length ? asked.find(({ about }) => missed.every((q) => about.includes(q))) : undefined;
+  if (only) asked.sort((a, c) => Number(c === only) - Number(a === only));
+  const above = only ? [] : missed.flatMap(told);
+  const toldHere = [...missed, ...placed].flatMap(told).filter(stands);
+  /** Then what the guest told us about: every other rule of the house on it, whatever we asked, and whether it works for this guest. */
   const mine = asked
-    .map(({ id, said, rules }) => {
+    .map((topicAsked) => {
+      const { id, said, about } = topicAsked,
+        missedHere = topicAsked === only ? about.filter((q) => !right(q)) : [];
       const topic = topics.find((topic) => topic.id === id),
         words = topic?.words ?? [id],
         known = quiz.questions.some((q) => topicsOf(q, topics).includes(id)),
@@ -251,16 +266,20 @@ export function resultPage(
             ? rulesLeft(current.rulesText, words, toldHere)
             : [];
       // Somebody who isn't sure yet only gets a card if there is a question to go back to.
-      if (!rules.length && !more.length && (!isYes(said.answer) || known)) return "";
+      if (!about.length && !more.length && (!isYes(said.answer) || known)) return "";
       toldHere.push(...more);
       const answered = replies[id],
-        arrange = rules.some((q) => q.beforeArrival);
-      const label = rules.length ? "guest.done.also" : known ? "guest.done.says" : "guest.done.unasked.topic";
+        arrange = about.some((q) => q.beforeArrival),
+        knew = answers([...missedHere, ...about.filter(right)], above);
+      const label = about.length ? "guest.done.also" : known ? "guest.done.says" : "guest.done.unasked.topic";
       const also = more.length
         ? `<div class="block also"><p class="quiet">${h(t(label))}</p>${more.map(quote).join("")}</div>`
         : "";
+      const rest = about.length
+        ? `<p>${h(t("guest.done.above"))}</p>`
+        : `<p>${h(t("guest.done.unasked.topic"))} <a href="${link}#${partAbout(current.rulesText, words)}">${h(t("guest.done.unasked.link"))}</a></p>`;
       return `<section class="topic" id="topic-${h(id)}"><h3>${h(said.says)}</h3>
-      ${answers(rules) + also || `<p>${h(t("guest.done.unasked.topic"))} <a href="${link}#${partAbout(current.rulesText, words)}">${h(t("guest.done.unasked.link"))}</a></p>`}
+      ${knew + also || rest}
       ${
         answered
           ? reply(
@@ -271,14 +290,6 @@ export function resultPage(
       }</section>`;
     })
     .join("");
-  const before = inReadingOrder(
-      quiz,
-      missed.filter((q) => q.beforeArrival),
-    ),
-    later = inReadingOrder(
-      quiz,
-      missed.filter((q) => !q.beforeArrival),
-    );
 
   // The page never promises more than it told: every heading with a rule that no question carried is named.
   const parts = partsNotTold(current.rulesText, [
@@ -320,8 +331,8 @@ export function resultPage(
     <p class="quiet">${h(t("guest.done.sent", { desk }))}</p>
     ${late ? `<p class="notice" role="status">${h(t("guest.done.late", { desk: b.desk }))}</p>` : ""}${news}
     ${quiz.questions.every(right) ? `<p>${h(t("guest.done.allright"))}</p>` : ""}
-    ${mine || before.length ? `<section class="section"><h2>${h(t("guest.done.before"))}</h2>${mine}${cards(before)}</section>` : ""}
-    ${later.length ? `<section class="section"><h2>${h(t("guest.done.know"))}</h2>${cards(later)}</section>` : ""}
+    ${mistakes.length && !only ? `<section class="section"><h2>${h(t("guest.done.missed"))}</h2>${cards(mistakes)}</section>` : ""}
+    ${mine ? `<section class="section"><h2>${h(t("guest.done.before"))}</h2>${mine}</section>` : ""}
     <section class="section">${parts.length ? `<h2>${h(t("guest.done.unasked"))}</h2>` : ""}${links(
       "guest.done.unasked.all",
       parts.filter((p) => !p.some),

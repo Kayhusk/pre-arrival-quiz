@@ -1,9 +1,13 @@
-import type { Question, QuestionResult, Unasked } from "./model.ts";
+import type { DeskRow, Question, QuestionResult, Unasked } from "./model.ts";
 import { wholeRules } from "./whole-rule.ts";
 import { listed, t } from "./text.ts";
 import { rulesLeft } from "./rules-page.ts";
 import { topicsOf } from "./stay.ts";
-import { config } from "./config.ts";
+import { config, type Building } from "./config.ts";
+import { arrivalDay } from "./dates.ts";
+import { onPage } from "./evidence.ts";
+import { topicInSentence } from "./subjects.ts";
+import { riskOf } from "./triage.ts";
 
 export type Told = {
   question: Question;
@@ -25,6 +29,7 @@ export type MessageFacts = {
   /** Topics the guest asked for help with, as they stand inside a sentence; '' for something else. */ help: string[];
   /** Nothing depends on it and nothing has to be arranged, it is only good to tell them. */ tell: boolean;
   /** Sent without one answer. */ blank: boolean;
+  /** What they left out of "Your stay" or aren't sure about, as long as asking still helps. */ unsaid?: string[];
   /** The rules page as it is now. */ page: string;
   /** Is this sentence still on it? */ stands: (sentence: string) => boolean;
 };
@@ -51,6 +56,7 @@ export function guestMessage({
   help,
   tell,
   blank,
+  unsaid = [],
   page,
   stands,
 }: MessageFacts): string {
@@ -76,7 +82,7 @@ export function guestMessage({
       ...extra(),
       ...lines(byRisk.filter((m) => m.arrange && m.question.everyone)),
       plans.length
-        ? `${t("message.plans")}\n${plans.map((plan) => `- ${plan}`).join("\n")}`
+        ? asks("message.plans", plans)
         : asked
           ? ""
           : t(past ? "message.blank.ask.past" : "message.blank.ask"),
@@ -102,12 +108,17 @@ export function guestMessage({
       ...(list.length ? [`${t(past ? "message.help.more.past" : "message.help.more")}\n${list.join("\n")}`, all] : []),
     ].join("\n\n");
   const open = tell ? "message.open.tell" : past ? "message.open.past" : works ? "message.open.works" : "message.open";
+  const reply = tell || works;
+  // Where the rules need no answer, the question about the trip is the only one. Otherwise it comes after "Does this work for you?".
   return [
     `${hello} ${t(open, { arriving })}`,
     list.join("\n"),
-    t(tell || works ? "message.reply" : "message.ask"),
+    reply && unsaid.length ? "" : t(reply ? "message.reply" : "message.ask"),
+    unsaid.length ? asks(reply ? "message.plans" : "message.plans.too", unsaid) : "",
     all,
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   /** What the guest is bringing or expecting, with what the house says about it. */
   function extra() {
@@ -138,4 +149,70 @@ export function guestMessage({
     }
     return [...out].map(([heading, words]) => `- ${heading}: ${words.join(" ")}`);
   }
+}
+
+const asks = (label: "message.plans" | "message.plans.too", says: string[]) =>
+  [t(label), ...says.map((topic) => `- ${topic}`)].join("\n");
+
+/** A line of the desk, as far as its message needs it. */
+export type Line = Pick<
+  DeskRow,
+  "arrival" | "quiz" | "state" | "arrange" | "issues" | "unasked" | "unsaid" | "help" | "blank"
+> & {
+  building: Building;
+  /** The day at the house. */ today: string;
+  /** All topics the guest said yes to. */ topics: Unasked[];
+  /** The questions on arriving outside check-in hours. */ arrivalQuestions: Question[];
+  /** There is no quiz to send this guest to. */ rulesOnly: boolean;
+  /** The rules page as it is now. */ page: string;
+};
+/** The message the desk copies for one guest: the way to the quiz, or what they missed and have to arrange. '' if there is nothing to say. */
+export function deskMessage(line: Line): string {
+  const { arrival, building, quiz, today, state, issues, arrivalQuestions, page } = line,
+    stands = onPage(page);
+  const arriving = arrivalDay(arrival.arrivalDate, today),
+    past = arrival.arrivalDate < today,
+    hello = t("message.hello", { name: arrival.guestName, desk: building.desk, building: building.name }),
+    rules = `/rules/${building.id}`,
+    unsaid = [...line.unsaid.skipped, ...line.unsaid.unsure];
+  if (state === "ok") return "";
+  if (state === "none")
+    return past || line.rulesOnly
+      ? `${hello} ${t(past ? "message.rules.past" : "message.rules")} ${rules}\n\n${t("message.reply")}`
+      : `${hello} ${t("message.quiz", { n: quiz!.questions.length, arriving })} /guest/${arrival.token}`;
+  if (state === "ask")
+    return [
+      `${hello} ${t("message.open.works", { arriving })}`,
+      asks("message.plans", unsaid),
+      `${t("message.all")} ${rules}`,
+    ].join("\n\n");
+  return guestMessage({
+    hello,
+    arriving,
+    past,
+    rules,
+    missed: issues
+      .filter((i) => !i.knew && i.applies !== "no")
+      .map((i) => ({
+        question: i.question,
+        result: i.result,
+        works: i.works,
+        arrange: i.question.beforeArrival ?? true,
+        risk: riskOf(i.question, i.applies),
+      })),
+    unasked: line.unasked,
+    topics: line.topics,
+    arrivalRules: arrivalQuestions.length
+      ? wholeRules(
+          page,
+          arrivalQuestions.flatMap((q) => q.quotes),
+        ).filter(stands)
+      : null,
+    help: line.help.map((id) => id && topicInSentence(id)),
+    tell: state === "tell" && !line.arrange,
+    blank: line.blank,
+    unsaid: past ? [] : unsaid,
+    page,
+    stands,
+  });
 }

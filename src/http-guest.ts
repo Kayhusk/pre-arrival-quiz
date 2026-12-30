@@ -10,6 +10,7 @@ import { checkPage, notSure, questionPage, resultPage, start, stayPage, waitingP
 import { rulesPage } from "./rules-view.ts";
 import { once, onceIfAsked } from "./once.ts";
 import { json, html, redirect, revision, formBody, objectBody } from "./http-common.ts";
+import { becauseOf } from "./request-log.ts";
 
 /** Where "Go on" leads: the trip questions, the first question not seen yet, the first one left open, then the page before sending. */
 function goOn(quiz: Quiz, attempt: Attempt): string {
@@ -65,6 +66,7 @@ export async function guestRoutes(
         attempt = await store.start(arrival.token);
       } catch (error) {
         if (!notNow(error)) throw error;
+        becauseOf(res, error);
         redirect(res, home);
         return true;
       }
@@ -93,6 +95,7 @@ export async function guestRoutes(
       );
     } catch (error) {
       if (!notNow(error)) throw error;
+      becauseOf(res, error);
       html(res, waitingPage(arrival, store.now()));
     }
     return true;

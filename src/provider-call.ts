@@ -26,16 +26,17 @@ export function callFailure(error: unknown) {
     name: typeof name === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) ? name : "Error",
     ...(typeof e?.status === "number" && Number.isInteger(e.status) ? { status: e.status } : {}),
     ...(typeof code === "string" &&
-    [
-      "ECONNRESET",
-      "ETIMEDOUT",
-      "ECONNREFUSED",
-      "EPIPE",
-      "ENOTFOUND",
-      "generation_timeout",
-      "writer_form",
-      "judge_form",
-    ].includes(code)
+    // The five signs are PostgreSQL's own number for what went wrong, such as 53300 for too many connections.
+    (/^[0-9A-Z]{5}$/.test(code) ||
+      [
+        "ECONNRESET",
+        "ETIMEDOUT",
+        "ECONNREFUSED",
+        "ENOTFOUND",
+        "generation_timeout",
+        "writer_form",
+        "judge_form",
+      ].includes(code))
       ? { code }
       : {}),
   };

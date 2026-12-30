@@ -303,7 +303,8 @@ test("REST journeys for both buildings: hidden key, submission, repeated send, s
       };
       assert.equal(manager.firstAttempts, 1);
       const staff = await (await fetch(instance.base + `/desk?building=${quiz.buildingId}`)).text();
-      assert(staff.includes("Nothing to do (1)") && !/score/i.test(staff));
+      // Everything right, but this guest never said how they arrive.
+      assert(/Good to ask them/.test(staff) && !/Nothing to do|score/i.test(staff));
     }
   } finally {
     await instance.close();
@@ -356,7 +357,7 @@ test('plain HTML forms work without JavaScript: the stay may stay empty, a pick 
     page = await (await fetch(instance.base + path + "?q=0")).text();
     assert(response.headers.get("location")!.endsWith("/stay"));
     assert(page.includes('name="notSure"'));
-    assert(page.includes("Pick everything that&#39;s right."));
+    assert(page.includes("Pick what&#39;s right."));
     const id = path.split("/").at(-1)!;
     const saved = await fetch(
       instance.base + path + "/answer",

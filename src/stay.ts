@@ -88,6 +88,23 @@ export const outsideHours = (questions: Question[], hours: string[] = []) =>
     );
   });
 
+/** What the guest left out of "Your stay" or isn't sure about, in the desk's words, as far as a yes would mean something to arrange. */
+export type Unsaid = { skipped: string[]; unsure: string[]; /** Nothing was answered at all. */ all: boolean };
+export function unsaidOf(stay: Stay | null, questions: Question[], topics: Topic[], rulesText: string): Unsaid {
+  const asked = stayQuestions(topics, rulesText),
+    answer = (topic: Topic) => stay?.[topic.id]?.answer;
+  const matters = asked.filter((topic) => {
+    const about = questions.filter((q) => topicsOf(q, topics).includes(topic.id));
+    return topic.stay!.onlyAdds || !about.length || about.some((q) => q.beforeArrival);
+  });
+  const says = (some: Topic[]) => some.map((topic) => topic.stay!.says);
+  return {
+    skipped: says(matters.filter((topic) => !answer(topic))),
+    unsure: says(matters.filter((topic) => answer(topic) === "unsure")),
+    all: !asked.some(answer),
+  };
+}
+
 /** Topics the guest said yes to and the quiz has no question about. */
 export const notAsked = (stay: Stay | null, questions: Question[], topics: Topic[]) =>
   Object.entries(stay ?? {})
