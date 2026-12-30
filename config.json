@@ -24,6 +24,7 @@
     ]
   },
   "rulesMemorySeconds": 30,
+  "updateEveryoneWords": ["\\beveryone\\b", "\\beverybody\\b", "\\ball guests\\b"],
   "partsShown": 10,
   "generation": {
     "totalTimeoutMs": 240000,
@@ -144,6 +145,7 @@
     },
     {
       "id": "pets",
+      "updatesMayExclude": true,
       "name": "Animals",
       "drawing": "animal",
       "words": [
@@ -159,6 +161,7 @@
     },
     {
       "id": "parking",
+      "updatesMayExclude": true,
       "name": "Parking",
       "drawing": "car",
       "words": [
@@ -214,8 +217,7 @@
       "words": [
         "\\b(?:deposit)\\b",
         "\\b(?:damage)\\b",
-        "\\b(?:refund)\\b",
-        "\\b(?:charged)\\b"
+        "\\b(?:refund)\\b"
       ]
     },
     {

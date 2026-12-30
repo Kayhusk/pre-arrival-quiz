@@ -5,6 +5,7 @@ const leans = [
   /^(it|its|they|their|this|that|these|those|he|she|instead|otherwise|then|if so|if not|the (first|second|third|former|latter|same)|both|neither)\b/i,
   /\b(before|after|until|by) (that|then)\b/i,
 ];
+export const leansOnTheOneBefore = (sentence: string) => leans.some((pattern) => pattern.test(sentence));
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
 const pages = new Map<string, string[][]>();
 
@@ -51,7 +52,7 @@ export function wholeRule(page: string, quote: string): string {
       if (position < at + wanted.length) to = i;
       position += sentence.length + 1;
     }
-    while (from > 0 && leans.some((pattern) => pattern.test(block[from]))) from--;
+    while (from > 0 && leansOnTheOneBefore(block[from])) from--;
     return block.slice(from, to + 1).join(" ");
   }
   return wanted;
