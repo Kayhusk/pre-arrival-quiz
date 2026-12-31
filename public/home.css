@@ -35,3 +35,8 @@
   .directory nav.doors {display:grid; grid-template-columns:1fr 1fr; width:100%}
   .doors span {grid-column:1/-1; margin:0}
 }
+/* Three houses stand side by side where there is room, instead of leaving one alone in a second row. */
+@media (min-width: 64rem) {
+  .directory:has(.place:nth-child(3)) {width:min(100% - 2rem, 74rem)}
+  .directory .choices:has(.place:nth-child(3)) {grid-template-columns:repeat(3, minmax(0, 1fr)); gap:1.5rem}
+}

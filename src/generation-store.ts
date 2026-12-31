@@ -7,6 +7,7 @@ import { validateQuiz } from "./quizzes.ts";
 import { saveRules } from "./rule-registry.ts";
 import type { KnownRule, RuleMatch } from "./rule-registry.ts";
 import { assertNotPulled } from "./withdraw.ts";
+import { managedRules } from "./managed-rules.ts";
 
 /** A finished set of questions with the proof for its rule ids. `missing`: topics the building wants asked and no question passed about. */
 export type Draft = { quiz: Quiz; matches: RuleMatch[]; known: KnownRule[]; missing: string[] };
@@ -214,6 +215,8 @@ export class GenerationStore {
   }
   private async activate(tx: Queries, quiz: Quiz, baseId: string | null, proof?: Pick<Draft, "matches" | "known">) {
     validateQuiz(quiz);
+    await tx.query("SELECT building_id FROM rule_documents WHERE building_id=$1 FOR SHARE", [quiz.buildingId]);
+    const edited = await managedRules(tx, quiz.buildingId);
     const current =
       (
         await tx.query<{ quiz_id: string }>("SELECT quiz_id FROM current_quizzes WHERE building_id=$1 FOR UPDATE", [
@@ -228,7 +231,7 @@ export class GenerationStore {
         [quiz.buildingId],
       )
     ).rows[0];
-    if (!source?.rules_hash || source.rules_hash !== quiz.rulesHash)
+    if ((edited?.hash ?? source?.rules_hash) !== quiz.rulesHash)
       throw new AppError(409, "rules_changed", "The rules changed. These questions were not used.");
     await assertNotPulled(tx, quiz);
     if (proof) await saveRules(tx, quiz.buildingId, quiz.questions, quiz.rulesText, proof.matches, proof.known);

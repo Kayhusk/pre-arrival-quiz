@@ -9,6 +9,10 @@
   },
   "hostedDailyQuizLimit": 10,
   "bodyLimitBytes": 65536,
+  "rulesEditor": {
+    "historyPageSize": 5,
+    "ruleLimitBytes": 8192
+  },
   "guestNameLimit": 80,
   "smallSampleSize": 10,
   "arrivalWindowDays": 14,
@@ -121,6 +125,28 @@
         "deposits",
         "pets",
         "visitors"
+      ]
+    },
+    {
+      "id": "linden-house",
+      "name": "Linden House",
+      "desk": "the front desk",
+      "deskContact": "",
+      "arrivalNote": "The door code goes out either way.",
+      "rulesUrl": "/rules/linden-house",
+      "art": "linden.svg",
+      "timeZone": "America/New_York",
+      "rulesFile": "house-rules-linden-house.md",
+      "intro": "Check-in opens at **4:00 PM**.",
+      "checkInHours": [
+        "Check-in opens at **4:00 PM**."
+      ],
+      "mustAsk": [
+        "parking",
+        "check-in",
+        "visitors",
+        "noise",
+        "pets"
       ]
     }
   ],

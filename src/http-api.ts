@@ -1,7 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { config, getBuilding } from "./config.ts";
 import { Store } from "./store.ts";
-import { readRules } from "./rules.ts";
 import { publicGenerationRun } from "./generation-public.ts";
 import { startGeneration } from "./generation-jobs.ts";
 import { checkedRequestKey } from "./idempotency.ts";
@@ -47,7 +46,7 @@ export async function apiRoutes(
   }
   liveMatch = /^\/raw-rules\/([^/]+)$/.exec(path);
   if (method === "GET" && liveMatch) {
-    const text = readRules(getBuilding(liveMatch[1]).id);
+    const { text } = await store.rules(getBuilding(liveMatch[1]).id);
     res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8" });
     res.end(text);
     return true;

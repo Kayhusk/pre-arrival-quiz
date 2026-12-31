@@ -22,6 +22,7 @@ export type Settings = {
   maxQuestions: number;
   maxCorrectOptions: number;
   bodyLimitBytes: number;
+  rulesEditor: { historyPageSize: number; ruleLimitBytes: number };
   guestNameLimit: number;
   smallSampleSize: number;
   arrivalWindowDays: number;
@@ -92,6 +93,8 @@ export type Building = {
 export function checkedSettings(input: unknown): Settings {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Settings must be an object.");
   const value = input as Settings;
+  if (!value.rulesEditor || Object.values(value.rulesEditor).some((n) => !Number.isSafeInteger(n) || n <= 0))
+    throw new Error("Invalid rules editor settings.");
   for (const key of ["maxPoints", "weightRatio", "minQuestions", "maxQuestions", "maxCorrectOptions"] as const) {
     if (key in value && value[key] !== quizContract[key]) throw new Error("The quiz contract is fixed: " + key);
     Object.defineProperty(value, key, { value: quizContract[key], enumerable: false, configurable: true });

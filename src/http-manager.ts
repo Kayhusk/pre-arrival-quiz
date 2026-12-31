@@ -9,6 +9,8 @@ import { Store } from "./store.ts";
 import * as staff from "./staff.ts";
 import { generationPanel } from "./generation-view.ts";
 import { becauseOf } from "./request-log.ts";
+import { editorState, saveRules } from "./managed-rules.ts";
+import { rulesEditPage } from "./rules-edit-view.ts";
 
 import { json, html, redirect, formBody, apiBuilding } from "./http-common.ts";
 
@@ -27,6 +29,44 @@ export async function managerRoutes(
         promote?: (buildingId: string, runId: string, identity: RequestIdentity) => Promise<unknown>;
       })
     | undefined = store.generation;
+  if (path === "/manager/rules" && method === "GET") {
+    const id = getBuilding(url.searchParams.get("building") ?? config.buildings[0].id).id;
+    const state = await editorState(store, id, url.searchParams.get("before"));
+    state.saved = url.searchParams.get("saved") === state.version;
+    html(res, rulesEditPage(id, state, store.now()));
+    return true;
+  }
+  if (path === "/manager/rules" && method === "POST") {
+    const data = await formBody(req),
+      id = getBuilding(data.get("buildingId") ?? "").id;
+    const input = {
+      buildingId: id,
+      version: data.get("version") ?? "",
+      action: data.get("action") ?? "",
+      line: data.get("line") ?? "",
+      text: data.get("text") ?? "",
+      restoreVersion: data.get("restoreVersion") ?? "",
+    };
+    try {
+      const saved = await saveRules(store, input, {
+        key: checkedRequestKey(data.get("requestId")),
+        role: "manager",
+        path,
+      });
+      redirect(
+        res,
+        "/manager/rules?building=" + encodeURIComponent(id) + "&saved=" + encodeURIComponent(saved.version) + "#saved",
+      );
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      becauseOf(res, error);
+      const state = await editorState(store, id);
+      state.error = error.code;
+      state.draft = { action: input.action, line: input.line, text: input.text };
+      html(res, rulesEditPage(id, state, store.now()), error.status);
+    }
+    return true;
+  }
   async function questions(
     id: string,
     notice: { removed?: string; error?: string; removing?: boolean } = {},

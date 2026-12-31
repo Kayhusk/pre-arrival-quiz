@@ -3,6 +3,7 @@ import { sourceHash } from "./rules.ts";
 import type { Quiz } from "./model.ts";
 import type { RulesState } from "./rule-source.ts";
 import type { Store } from "./store.ts";
+import { managedRules } from "./managed-rules.ts";
 
 export async function quiz(this: Store, id: string): Promise<Quiz> {
   const result = await this.db.query<{ definition: Quiz }>("SELECT definition FROM quiz_versions WHERE id=$1", [id]);
@@ -18,6 +19,8 @@ export async function currentQuiz(this: Store, buildingId: string): Promise<Quiz
   return this.quiz(result.rows[0].quiz_id);
 }
 export async function rules(this: Store, buildingId: string): Promise<RulesState> {
+  const edited = await managedRules(this.db, buildingId);
+  if (edited) return edited;
   if (this.rulesReader) return this.rulesReader(buildingId);
   const now = this.now().toISOString();
   try {

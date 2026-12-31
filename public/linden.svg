@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 188">
+<style>
+.sky{fill:#cfe6e0}.sun{fill:#ffdca0}.far{fill:#a9cdc3}.hill{fill:#7fb3a6}.dark{fill:#143938}.light{fill:#ffedba}.brick{fill:#c2603f}.side{fill:#99452c}.roof{fill:#2b5d5a}.stone{fill:#ffe3b0}.leaf{fill:#4b8a72}.deep{fill:#2c6b5c}.lime{fill:#8fb568}.path{fill:#f1c48c}
+@media(prefers-color-scheme:dark){.sky{fill:#1d3a4a}.sun{fill:#ffe6ae}.far{fill:#2b5261}.hill{fill:#265058}.dark{fill:#0a232e}.light{fill:#ffd27d}.brick{fill:#96493a}.side{fill:#6f342b}.roof{fill:#143a42}.stone{fill:#c99b73}.leaf{fill:#2f6757}.deep{fill:#1d4a45}.lime{fill:#5c8552}.path{fill:#80604c}}
+</style>
+<defs>
+<g id="sash"><path class="stone" d="M-3-3h24v5H-3zM-4 30h26v4H-4z"/><path class="dark" d="M0 0h18v30H0z"/><path class="light" d="M2 3h6v11H2zm8 0h6v11h-6zM2 16h6v12H2zm8 0h6v12h-6z"/></g>
+<g id="row"><use href="#sash"/><use href="#sash" x="34"/><use href="#sash" x="68"/><use href="#sash" x="102"/></g>
+<g id="lime"><path class="dark" d="M-4 0l2-46h4l2 46z"/><ellipse class="deep" cy="-70" rx="34" ry="38"/><ellipse class="leaf" cx="-5" cy="-76" rx="27" ry="30"/><path class="lime" d="M-22-88q8-16 24-15-3 11-24 15zm6 24q14-8 24 2-12 7-24-2zm18-24q10-3 14 7-11 1-14-7z"/></g>
+</defs>
+<path class="sky" d="M0 0h480v188H0z"/><circle class="sun" cx="92" cy="50" r="27"/>
+<path class="far" d="M0 92q58-34 118-12t104-6 128 2 130-14v126H0z"/>
+<path class="hill" d="M0 122q80-22 168-8t312-10v84H0z"/>
+<path class="side" d="M150 50l24-12v112h-24z"/><path class="brick" d="M174 38h148v112H174z"/>
+<path class="roof" d="M146 50l28-32h140l14 20H174z"/><path class="dark" d="M174 36h152v5H174zM196 8h13v20h-13zM286 8h13v20h-13z"/>
+<path class="stone" d="M174 92h148v4H174z"/>
+<use href="#row" x="187" y="50"/><use href="#sash" x="187" y="106"/><use href="#sash" x="289" y="106"/>
+<path class="stone" d="M229 150v-36a19 19 0 0138 0v36z"/><path class="deep" d="M234 150v-35a14 14 0 0128 0v35z"/><path class="light" d="M238 114a10 10 0 0120 0z"/><path class="stone" d="M222 150h52v5h-52zm-5 5h62v5h-62z"/>
+<path class="leaf" d="M0 150h217v38H0zm279 0h201v38H279z"/>
+<path class="path" d="M217 160h62l34 28H183z"/>
+<path class="deep" d="M150 152q4-13 16-11 8-9 18 0 12-5 20 3 9-1 11 8zm131 0q3-10 14-9 9-8 19 1 11-3 15 8z"/>
+<use href="#lime" transform="translate(52 170) scale(1.25)"/><use href="#lime" transform="translate(120 158) scale(.72)"/>
+<use href="#lime" transform="translate(376 164) scale(1.1)"/><use href="#lime" transform="translate(446 176) scale(1.42)"/>
+<path class="dark" d="M346 188v-17h3v17zm18 0v-17h3v17zm18 0v-17h3v17zm18 0v-17h3v17zm18 0v-17h3v17zm18 0v-17h3v17zm-94-14h120v3H342z"/>
+</svg>

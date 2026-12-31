@@ -43,7 +43,7 @@ export function clock(timeZone: string, now: Date) {
 
 export function staffPage(
   buildingId: string,
-  page: "desk" | "manager" | "quizzes" | "booking",
+  page: "desk" | "manager" | "quizzes" | "booking" | "rules",
   title: string,
   summary: string,
   content: string,
@@ -59,14 +59,18 @@ export function staffPage(
       ? link("/desk?building=" + id, t("nav.arrivals"), page === "desk") +
         link("/buildings/" + id, t("nav.book"), page === "booking")
       : link("/manager?building=" + id, t("nav.missed"), page === "manager") +
-        link("/manager/quizzes?building=" + id, t("nav.ai"), page === "quizzes"));
+        link("/manager/quizzes?building=" + id, t("nav.ai"), page === "quizzes") +
+        link("/manager/rules?building=" + id, t("nav.rules"), page === "rules"));
   const buildings = config.buildings
     .map((b) => {
       const key = encodeURIComponent(b.id);
       return link(
         page === "booking"
           ? "/buildings/" + key
-          : "/" + (page === "quizzes" ? "manager/quizzes" : page) + "?building=" + key,
+          : "/" +
+              (page === "quizzes" ? "manager/quizzes" : page === "rules" ? "manager/rules" : page) +
+              "?building=" +
+              key,
         b.name,
         b.id === buildingId,
       );

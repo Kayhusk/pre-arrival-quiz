@@ -3,10 +3,12 @@ import type { Database } from "./database.ts";
 import { sourceHash, readRules } from "./rules.ts";
 import { bounded } from "./deadline.ts";
 import { failure, logLine } from "./run-log.ts";
+import { managedRules } from "./managed-rules.ts";
 
 export type RulesState = {
   text: string;
   hash: string;
+  version?: string;
   cached: boolean;
   recordedAt: string | null;
   failedSince?: string | null;
@@ -99,6 +101,8 @@ export class RuleSource {
   }
   /** For page views: what was read, or tried in vain, within the last seconds. The database keeps it, so every server instance and every new quiz agree on it. */
   async recent(buildingId: string): Promise<RulesState> {
+    const edited = await managedRules(this.db, buildingId);
+    if (edited) return edited;
     const building = getBuilding(buildingId),
       row = await this.row(buildingId),
       age = this.now().getTime() - (row?.tried ?? -Infinity);
@@ -118,6 +122,8 @@ export class RuleSource {
   }
   /** Always asks the address. */
   async refresh(buildingId: string, signal?: AbortSignal): Promise<RulesState> {
+    const edited = await managedRules(this.db, buildingId);
+    if (edited) return edited;
     const building = getBuilding(buildingId),
       address = new URL(building.rulesUrl, this.origin);
     const stamp = this.now().toISOString();

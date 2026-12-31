@@ -24,6 +24,7 @@ import { failure, logged, logLine } from "./run-log.ts";
 import { chooseCandidates } from "./selection.ts";
 import type { Store } from "./store.ts";
 import { requiredTopics } from "./topics.ts";
+import { managedRules } from "./managed-rules.ts";
 export { candidateProblems, numbers, wantedProbability } from "./generation-checks.ts";
 export type { CheckedCandidate, Rejection, GenerationReport } from "./generation-types.ts";
 
@@ -292,12 +293,15 @@ export class QuizGeneration {
         [buildingId],
       )
     ).rows[0];
+    const edited = await managedRules(db, buildingId);
     const latest =
+      edited?.hash ??
       (
         await db.query<{ rules_hash: string | null }>("SELECT rules_hash FROM rule_sources WHERE building_id=$1", [
           buildingId,
         ])
-      ).rows[0]?.rules_hash ?? report.rulesHash;
+      ).rows[0]?.rules_hash ??
+      report.rulesHash;
     report.fallbackQuizId = current && (!latest || current.rules_hash === latest) ? current.id : null;
     await this.jobs.finish(id, report);
   }
