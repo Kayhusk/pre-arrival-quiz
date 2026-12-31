@@ -122,9 +122,9 @@ export function questionPage(
     ${elsewhere ? `<p class="notice" role="status">${h(t("guest.elsewhere"))}</p>` : ""}
     <form method="post" action="${root(arrival.token, attempt.id)}/answer">
       ${hidden("revision", attempt.revision)}${hidden("questionId", question.id)}${hidden("index", index)}${onlyOpen ? hidden("open", "1") : ""}
-      <fieldset aria-describedby="how">
+      <fieldset${one ? "" : ' aria-describedby="how"'}>
         <legend><h1>${h(question.prompt)}</h1></legend>
-        <p id="how" class="quiet">${h(t(one ? "guest.q.one" : "guest.q.several"))}</p>
+        ${one ? "" : `<p id="how" class="quiet">${h(t("guest.q.several"))}</p>`}
         <div class="options">${question.options.map((o) => option("optionIds", o.id, !!answer?.optionIds.includes(o.id), o.text)).join("")}</div>
         ${option(one ? "optionIds" : "notSure", one ? notSure : "1", !!answer?.unsure, t("guest.q.unsure"), " unsure")}
       </fieldset>

@@ -358,7 +358,7 @@ test('plain HTML forms work without JavaScript: the stay may stay empty, a pick 
     page = await (await fetch(instance.base + path + "?q=0")).text();
     assert(response.headers.get("location")!.endsWith("/stay"));
     assert(page.includes('name="notSure"'));
-    assert(page.includes("Pick what&#39;s right."));
+    assert(page.includes("Choose all that apply."));
     const id = path.split("/").at(-1)!;
     const saved = await fetch(
       instance.base + path + "/answer",

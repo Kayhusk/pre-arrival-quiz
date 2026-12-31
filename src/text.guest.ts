@@ -31,7 +31,7 @@ export const guestText = {
 
   "guest.q.progress": "Question {k} of {n}",
   "guest.q.one": "Pick one.",
-  "guest.q.several": "Pick what's right.",
+  "guest.q.several": "Choose all that apply.",
   "guest.q.unsure": "I'm not sure",
   "guest.q.next": "Next",
   "guest.q.back": "Back",

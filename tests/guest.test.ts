@@ -111,13 +111,15 @@ test('a question that takes one answer has round buttons, with "not sure" as one
   const one = questionPage(dana(live), attempt, quiz, 0),
     several = questionPage(dana(live), attempt, quiz, 1);
   assert(
-    one.includes("Pick one.") &&
+    !one.includes("Pick one.") &&
+      !one.includes('aria-describedby="how"') &&
+      !one.includes('id="how"') &&
       one.split('type="radio" name="optionIds"').length === 6 &&
       !one.includes('type="checkbox"') &&
       !one.includes("notSure"),
   );
   assert(
-    several.includes("Pick what&#39;s right.") &&
+    several.includes("Choose all that apply.") &&
       several.split('type="checkbox"').length === 6 &&
       several.includes('name="notSure"'),
   );

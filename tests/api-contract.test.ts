@@ -64,7 +64,7 @@ test("API errors name their inputs, and guest questions say whether one or sever
     assert.equal(shown.pick, "one");
     assert.equal(shown.instruction, "Pick one.");
     for (const q of reply.quiz.questions) {
-      assert(q.instruction.startsWith("Pick "));
+      assert.equal(q.instruction, q.pick === "one" ? "Pick one." : "Choose all that apply.");
       assert(!Object.hasOwn(q, "correctOptionIds"));
     }
   } finally {
