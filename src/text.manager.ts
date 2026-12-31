@@ -7,15 +7,18 @@ export const managerText = {
   "mgr.samples": "Includes {n} sample guests.",
   "mgr.older.one": "1 answer is left out because the rule changed.",
   "mgr.older": "{n} answers are left out because the rules changed.",
-  "mgr.few": "Wait until {n} guests have answered before you change a house rule.",
+  "mgr.few.one": "Only 1 guest has answered so far.",
+  "mgr.few": "Only {n} guests have answered so far, so one guest changes these numbers a lot.",
+  "mgr.counted.one": "Only 1 guest has answers that still count here.",
+  "mgr.counted": "Only {n} guests have answers that still count here, so one guest changes these numbers a lot.",
   "mgr.empty": "Nobody has answered yet.",
-  "mgr.changed":
-    "The house rules have changed, and nobody has answered since. The list starts again with the next guest.",
+  "mgr.changed": "The house rules have changed, and nobody has answered since.",
   "mgr.write": "Write new questions with AI",
 
   // After the share: "40% missed it (2 of 5 guests)".
   "mgr.each": "missed it ({n} of {s} guests)",
-  "mgr.each.one": "missed it (1 of 1 guest)",
+  "mgr.missed.one": "guest missed it",
+  "mgr.missed": "guests missed it",
   "mgr.split.wrong": "{w} picked a wrong answer",
   "mgr.split.incomplete": "{n} knew part of it",
   "mgr.split.unsure.one": "1 wasn't sure",

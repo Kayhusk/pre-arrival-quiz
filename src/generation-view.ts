@@ -8,20 +8,31 @@ import { config, getBuilding } from "./config.ts";
 import { h } from "./view-common.ts";
 import { t } from "./text.ts";
 import { questionsProblem, questionsOutProblem } from "./text.questions.ts";
-import { enough, missedRules } from "./learning.ts";
+import { missedRules } from "./learning.ts";
 import type { Store } from "./store.ts";
 
 type Report = Awaited<ReturnType<Store["manager"]>>;
 function nextPanel(current: Quiz | null, report: Report) {
   const missed = missedRules(report.rules);
+  if (current?.rulesHash === report.rulesHash) {
+    // Answers to the old question still count on the list, but not here.
+    const newer = missed.map(({ ruleId }) => {
+      if (!current.generation?.learned?.some((old) => old.asked && old.ruleId === ruleId)) return null;
+      return report.rules.find((r) => r.ruleId === ruleId)?.again?.since.shown ?? 0;
+    });
+    const n = newer[0];
+    if (newer.length && n !== null && newer.every((count) => count !== null && count < config.smallSampleSize)) {
+      const message = newer.some((count) => count !== n)
+        ? t("questions.few.mixed")
+        : t(n === 0 ? "questions.few.none" : n === 1 ? "questions.few.one" : "questions.few", { n });
+      return `<p>${h(message)}</p>`;
+    }
+    const total = report.firstAttempts;
+    // Different quiz versions can be based on the same rules.
+    if (total && total < config.smallSampleSize)
+      return `<p>${h(t(total === 1 ? "questions.few.rules.one" : "questions.few.rules", { n: total }))}</p>`;
+  }
   if (!missed.length) return "";
-  const waiting = missed.every(
-    (l) =>
-      current?.rulesHash === report.rulesHash &&
-      current.generation?.learned?.some((old) => old.asked && old.ruleId === l.ruleId) &&
-      !enough(report.rules.find((r) => r.ruleId === l.ruleId)?.again?.since ?? { shown: 0, didntKnow: 0 }),
-  );
-  if (waiting) return `<p>${h(t("questions.wait", { n: config.smallSampleSize }))}</p>`;
   return `<p>${h(t("questions.next"))}</p><ul class="learn">${missed.map((l) => `<li>${h(t("questions.next.rule", { subject: l.subject, n: l.didntKnow, s: l.shown }))} ${l.wrongPick ? h(t("questions.pick", { option: l.wrongPick })) : ""}</li>`).join("")}</ul>`;
 }
 
@@ -118,7 +129,12 @@ export function generationPanel(
     notice.error ??
     (status === "expired" ? "generation_expired" : status === "failed" ? String(report?.error ?? "failed") : "");
   const errors = notice.removing ? questionsOutProblem : questionsProblem;
-  const errorKey = Object.hasOwn(errors, problem) ? errors[problem] : "questions.problem.failed";
+  const errorKey =
+    !ready && !notice.error && status === "failed"
+      ? "questions.problem.previous"
+      : Object.hasOwn(errors, problem)
+        ? errors[problem]
+        : "questions.problem.failed";
   const steps = Array.isArray(report?.steps) ? report.steps : [];
   const step = report?.step ?? steps.at(-1)?.step;
   const feedback = problem
@@ -156,7 +172,7 @@ export function generationPanel(
     ${counts?.rulesAvailable && ready && !running && !held ? nextPanel(current, counts) : ""}
     ${current && (write || use) ? `<p id="replace">${h(t(held ? "questions.replace.held" : "questions.replace"))}</p>` : ""}
     ${write}${use}
-    ${!running && !held && (!feedback || !ready) ? `<p>${h(t(ready ? "questions.how" : "questions.problem.ai"))}</p>` : ""}
+    ${!running && !held && (!feedback || (!ready && errorKey !== "questions.problem.ai")) ? `<p>${h(t(ready ? "questions.how" : "questions.problem.ai"))}</p>` : ""}
     ${
       !current || stale
         ? `<p>${h(t(stale ? "questions.old" : "questions.none"))}</p>`

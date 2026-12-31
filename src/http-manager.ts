@@ -59,7 +59,7 @@ export async function managerRoutes(
     const id = url.searchParams.get("building") ?? config.buildings[0].id;
     const report = await store.manager(id),
       current = await store.currentQuiz(id).catch(() => null);
-    html(res, staff.managerPage(id, report, store.now(), current));
+    html(res, staff.managerPage(id, report, store.now(), current, store.generation?.ready() ?? false));
     return true;
   }
   if (method === "POST" && path === "/manager/remove") {

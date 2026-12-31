@@ -786,7 +786,8 @@ test("equal numbers on the manager page: the wrong belief comes before the gap",
     const page = managerPage("harbor-lofts", report);
     assert(
       page.includes("1 of 1 guest answered the questions") &&
-        page.includes("Wait until 10 guests have answered before you change a house rule."),
+        page.includes("Only 1 guest has answered so far.") &&
+        /<strong>1 of 1<\/strong>.*guest missed it/.test(page),
     );
   } finally {
     await store.close();

@@ -1,5 +1,5 @@
 import { addDays, dayInZone, readAt } from "../src/dates.ts";
-import { getBuilding } from "../src/config.ts";
+import { config, getBuilding } from "../src/config.ts";
 import { readRules, LiveStore, checkedRecordings, Store } from "./store-fixture.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -92,11 +92,21 @@ test("the manager sees the height most guests missed before the one wrong pick a
     const row = report.rules[0];
     assert.deepEqual([row.shown, row.didntKnow, row.incomplete, row.wrong, row.unsure], [6, 4, 2, 1, 1]);
     const html = managerPage(house, report, now(), quiz);
-    assert.match(html, /67%/);
+    assert.match(html, /<strong>4 of 6<\/strong>.*guests missed it/);
+    assert.doesNotMatch(html, /%<\/strong>|class="bar"/);
     const first = html.indexOf("Vehicles taller than 2.0 m");
     assert(first > 0 && first < html.indexOf("is towed"), "height comes before towing");
     assert.match(html, /2 guests missed this part/);
     assert.equal(row.mostCommonWrongPick, tow.text);
+    for (let i = row.shown; i < config.smallSampleSize; i++) await guest(store, {}, house);
+    const full = await store.manager(house);
+    const atLimit = managerPage(house, full, now(), quiz);
+    assert.match(atLimit, /%<\/strong>.*missed it/);
+    assert(atLimit.includes(`(4 of ${config.smallSampleSize} guests)`));
+    assert.match(atLimit, /class="bar"/);
+    const mixed = managerPage(house, { ...full, rules: [row] }, now(), quiz);
+    assert.match(mixed, /<strong>4 of 6<\/strong>.*guests missed it/);
+    assert.doesNotMatch(mixed, /%<\/strong>|class="bar"/);
   } finally {
     await store.close();
   }
@@ -118,7 +128,13 @@ test("Questions shows every choice in order, marks the key and warns before repl
       last = found;
     }
   }
-  assert(!generationPanel(quiz.buildingId, false, quiz, null).includes("switch back"));
+  const disconnected = generationPanel(quiz.buildingId, false, quiz, null);
+  assert(!disconnected.includes("switch back"));
+  assert.doesNotMatch(disconnected, /README|[Ww]rite new questions/);
+  const refused = generationPanel(quiz.buildingId, false, quiz, null, null, undefined, false, {
+    error: "recorded_mode",
+  });
+  assert.equal(refused.match(/connect the AI/g)?.length, 1);
 });
 
 test("unrelated edits and an outage preserve the ranking but never feed the writer", async () => {
@@ -144,6 +160,14 @@ test("unrelated edits and an outage preserve the ranking but never feed the writ
     const original = await store.manager(building);
     rules = rules.replace("full kitchen", "complete kitchen");
     const edited = await store.manager(building);
+    const questions = await (await fetch(url + "/manager/quizzes?building=" + building)).text();
+    assert(
+      questions.includes(
+        h("New questions can't be written here yet. Please ask whoever set this up to connect the AI."),
+      ),
+    );
+    assert.match(questions, /The house rules have changed, so new guests get the house rules instead of questions/);
+    assert.doesNotMatch(questions, /README|[Ww]rite new questions|action="\/manager\/quizzes"/);
     assert.notEqual(edited.rulesHash, original.rulesHash);
     assert.equal(edited.firstAttempts, 2);
     assert.deepEqual(edited.rules, original.rules);
@@ -202,6 +226,10 @@ test("changed option evidence retires only those answers, even when the saved pa
     assert.deepEqual([pool.didntKnow, pool.shown], [0, 1]);
     assert.deepEqual(pool.before, { didntKnow: 2, shown: 2 });
     assert.match(managerPage(building, report), /Before the house rules changed, 2 of 2/);
+    assert.match(
+      managerPage(building, { ...report, earlierAttempts: 2, totalArrivals: 5 }),
+      /Only 3 guests have answers that still count here/,
+    );
     assert.equal((await store.manager(building, { includeDemo: false })).firstAttempts, 1);
     rules = "";
     assert.deepEqual((await store.manager(building)).rules, report.rules);
@@ -294,9 +322,10 @@ test("manager API counts identical questions across quiz IDs but keeps different
     assert.match(page, /No &lt;deposit&gt;/);
     assert(!page.includes("<deposit>"));
     assert.match(page, /1 of 3/);
-    assert.match(page, /%<\/strong>.*missed it \(\d+ of 5 guests\)/);
+    assert.match(page, /<strong>\d+ of 5<\/strong>.*guests missed it/);
+    assert.doesNotMatch(page, /%<\/strong>|Write new questions with AI|Wait until/);
     // While there are few guests in all, that is said once above the list, and not at every rule.
-    const few = page.indexOf("Wait until 10 guests have answered before you change a house rule.");
+    const few = page.indexOf("Only 5 guests have answered so far, so one guest changes these numbers a lot.");
     assert(few > 0 && few < page.indexOf('class="missed"') && !page.includes("Few guests so far"));
     assert(
       page.includes("/manager/quizzes?building=") &&

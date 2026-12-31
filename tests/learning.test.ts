@@ -159,7 +159,12 @@ const wrongTexts = parking.options
 test("what most guests got wrong is asked again from another side, and the page compares before and since", async () => {
   const x = await setup();
   try {
-    await x.guests(11, 12);
+    await x.guests(1, 1);
+    assert.match(await x.view("/manager/quizzes"), /Only 1 guest has answered questions about these rules/);
+    await x.guests(2, 2);
+    assert.match(await x.view("/manager/quizzes"), /Only 3 guests have answered questions about these rules/);
+    await x.guests(8, 9);
+    assert.match(await x.view("/manager"), /Write new questions with AI/);
     assert.match(
       await x.view("/manager/quizzes"),
       /another way of asking about what most guests missed:[\s\S]+Parking: 11 of 12 guests missed it\. Their most common wrong answer was/,
@@ -208,8 +213,12 @@ test("what most guests got wrong is asked again from another side, and the page 
       page1,
       /There's a new question about parking\. 11 of 12 guests missed the old one\.[\s\S]+Nobody has answered the new one yet/,
     );
-    assert.match(await x.view("/manager/quizzes"), /Wait until 10 guests have answered these/);
+    assert.match(await x.view("/manager/quizzes"), /Nobody has answered the new questions yet/);
     await x.guests(1, 3);
+    assert.match(
+      await x.view("/manager/quizzes"),
+      /Only 3 guests have answered these so far. New ones would rest on very little/,
+    );
     page1 = await x.view();
     assert.match(page1, /So far, 1 of 3 missed the new one\./);
     assert.match(page1, /1 of 3 missed the new question\. With the old one it was 11 of 12\./);
@@ -379,7 +388,7 @@ test("answers under an older rules page teach nothing", async () => {
     x.setPage(readRules(house) + "\nThe lobby has a new sofa.");
     x.later(config.rulesMemorySeconds);
     const page = await x.view("/manager/quizzes");
-    assert.match(page, /The house rules have changed since these questions were written/);
+    assert.match(page, /The house rules have changed, so new guests get the house rules instead of questions/);
     assert(!page.includes("what most guests missed"));
     await x.make();
     assert.deepEqual(x.asked[0].again, []);

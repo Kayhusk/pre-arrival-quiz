@@ -13,14 +13,20 @@ export const questionsText = {
   "questions.replace.held": "If you use this set, new guests get it right away and you can't switch back.",
   "questions.now": "Guests get these {n} questions. Last changed {date}.",
   "questions.none": "There are no questions yet, so guests get the house rules.",
-  "questions.old":
-    "The house rules have changed since these questions were written, so new guests get the house rules instead. Please write new questions.",
+  "questions.old": "The house rules have changed, so new guests get the house rules instead of questions.",
 
   // Before the button: what the new questions will be about. {subject} is the topic's name.
   "questions.next": "New questions will try another way of asking about what most guests missed:",
   "questions.next.rule": "{subject}: {n} of {s} guests missed it.",
   "questions.pick": "Their most common wrong answer was “{option}”.",
-  "questions.wait": "Wait until {n} guests have answered these before you write more.",
+  "questions.few.none": "Nobody has answered the new questions yet.",
+  "questions.few.one": "Only 1 guest has answered these so far. New ones would rest on very little.",
+  "questions.few": "Only {n} guests have answered these so far. New ones would rest on very little.",
+  "questions.few.mixed": "Few guests have answered the new questions so far. New ones would rest on very little.",
+  "questions.few.rules.one":
+    "Only 1 guest has answered questions about these rules. New questions would rest on very little.",
+  "questions.few.rules":
+    "Only {n} guests have answered questions about these rules. New questions would rest on very little.",
 
   // While the AI writes, and afterwards.
   "questions.running":
@@ -34,6 +40,7 @@ export const questionsText = {
   "questions.keep.none": "Guests get the house rules until there are questions.",
 
   // What went wrong. The page picks the text by the error's code, see questionsProblem below.
+  "questions.problem.previous": "The last attempt to write questions failed. {keep}",
   "questions.problem.failed": "Something went wrong while the AI was writing. {keep} Please try again.",
   "questions.problem.time": "The AI took too long, so we stopped it. {keep} Please try again.",
   "questions.problem.few":
@@ -50,12 +57,10 @@ export const questionsText = {
   "questions.problem.limit.all":
     "All tries for today are used up, counting every building. {keep} You can write new ones tomorrow.",
   "questions.problem.limit.unset": "New questions can't be written here yet, because no daily limit is set. {keep}",
-  "questions.problem.ai":
-    "The AI isn't connected here, so you can't write new questions. The README says how to connect it.",
-  "questions.problem.stale":
-    "The current questions changed after these were written, so these can't be used any more. Please write new ones.",
+  "questions.problem.ai": "New questions can't be written here yet. Please ask whoever set this up to connect the AI.",
+  "questions.problem.stale": "The current questions changed after these were written, so these can't be used any more.",
   "questions.problem.rules":
-    "The house rules changed after these questions were written, so they can't be used any more. Please write new ones.",
+    "The house rules changed after these questions were written, so they can't be used any more.",
   "questions.problem.unreachable":
     "We couldn't load the house rules just now, so nothing changed. {keep} Please try again in a moment.",
   "questions.problem.draft": "These questions aren't waiting any more. Below are the ones guests get now.",
@@ -75,11 +80,11 @@ export const questionsText = {
   "questions.out.anyway": "Take it out anyway",
   "questions.out.no": "Keep it",
   "questions.out.done": "The question is out. New guests get the other {n}.",
-  "questions.out.few": "Guests need at least {min} questions, so you can't take one out. Write new questions first.",
+  "questions.out.few": "Guests need at least {min} questions, so you can't take one out.",
   "questions.out.reason": "Please say why you're taking it out.",
   "questions.out.changed":
     "The questions have changed since you opened this page, so nothing was taken out. These are the current ones.",
-  "questions.out.rules": "The house rules have changed, so nothing was taken out. Write new questions first.",
+  "questions.out.rules": "The house rules have changed, so nothing was taken out.",
   "questions.out.unread": "We can't load the house rules right now, so nothing was taken out. Please try again later.",
 
   // What these questions ask again because guests kept missing it. {about} is the topic in small letters.
