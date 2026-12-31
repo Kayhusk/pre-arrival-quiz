@@ -85,6 +85,10 @@ test("two first saves cannot overwrite each other and every older version remain
       current = await editorState(store, id);
     }
     const versions = [];
+    assert(
+      current.history?.some((v) => v.original),
+      "The original stays on the first page after many saves.",
+    );
     let page = current;
     for (;;) {
       versions.push(...(page.history ?? []));

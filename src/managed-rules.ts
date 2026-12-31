@@ -52,10 +52,20 @@ export async function editorState(store: Store, buildingId: string, before?: str
   }
   const history = (
     await store.db.query<Version>(
-      `SELECT ${columns} FROM rule_edits WHERE building_id=$1 AND ($2::bigint IS NULL OR sequence<$2::bigint) ORDER BY rule_edits.sequence DESC LIMIT $3`,
+      `SELECT ${columns} FROM rule_edits WHERE building_id=$1 AND NOT original AND ($2::bigint IS NULL OR sequence<$2::bigint) ORDER BY rule_edits.sequence DESC LIMIT $3`,
       [buildingId, cursor, config.rulesEditor.historyPageSize + 1],
     )
   ).rows;
+  const shownHistory = history.slice(0, config.rulesEditor.historyPageSize);
+  if (!before) {
+    const original = (
+      await store.db.query<Version>(
+        `SELECT ${columns} FROM rule_edits WHERE building_id=$1 AND original ORDER BY rule_edits.sequence ASC LIMIT 1`,
+        [buildingId],
+      )
+    ).rows[0];
+    if (original) shownHistory.push(original);
+  }
   const current = page.version
     ? (await store.db.query<Version>(`SELECT ${columns} FROM rule_edits WHERE version=$1`, [page.version])).rows[0]
     : undefined;
@@ -77,7 +87,7 @@ export async function editorState(store: Store, buildingId: string, before?: str
     quizMatches: quiz?.rulesHash === page.hash,
     aiReady: store.generation?.ready() ?? false,
     running: !!run && ["running", "queued"].includes(run.status),
-    history: history.slice(0, config.rulesEditor.historyPageSize),
+    history: shownHistory,
     historyOpen: !!before,
     historyBefore:
       history.length > config.rulesEditor.historyPageSize

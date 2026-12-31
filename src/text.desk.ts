@@ -84,7 +84,7 @@ export const deskText = {
   "updates.many": "{n} updates to send",
   "updates.guest.past": "{n} already arrived",
   "desk.older.check":
-    "Guests who arrived more than {d} days ago aren't listed here, so this page doesn't say if a rule change affects them.",
+    "Guests who arrived more than {d} days ago aren't on this page. This page doesn't say if a rule change affects them.",
   "updates.before": "Before",
   "updates.now": "Now",
   "updates.afterEdit": "After this edit",
