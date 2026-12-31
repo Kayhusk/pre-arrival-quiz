@@ -24,8 +24,7 @@ export async function seedDemo(base: string, code = "", _now = new Date()) {
     throw new Error("Use only the app origin.");
   if (code && url.protocol !== "https:" && url.hostname !== "127.0.0.1")
     throw new Error("Use HTTPS for staff sign-in.");
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (code) headers.origin = url.origin;
+  const headers: Record<string, string> = { "content-type": "application/json", origin: url.origin };
   if (code) headers.authorization = "Basic " + Buffer.from("desk:" + code.trim()).toString("base64");
   const response = await fetch(url.origin + "/desk/sample-guests", {
     method: "POST",

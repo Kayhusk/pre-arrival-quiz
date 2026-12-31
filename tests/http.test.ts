@@ -15,10 +15,6 @@ import { dayInZone } from "../src/dates.ts";
 async function app(accessCode?: string, now = "2026-12-29T17:00:00Z") {
   const store = new Store("memory://", undefined, () => new Date(now));
   await store.init();
-  const serve =
-    accessCode === undefined
-      ? handler(store, "http://127.0.0.1:0")
-      : protectedHandler(async () => store, "http://127.0.0.1:0", { desk: accessCode });
   const server = createServer((req, res) => {
     // Vercel documents request.body as a lazy getter; native streams must work without accessing it.
     Object.defineProperty(req, "body", {
@@ -26,6 +22,11 @@ async function app(accessCode?: string, now = "2026-12-29T17:00:00Z") {
         throw new Error("The optional helper was accessed.");
       },
     });
+    const origin = "http://127.0.0.1:" + req.socket.localPort;
+    const serve =
+      accessCode === undefined
+        ? handler(store, origin)
+        : protectedHandler(async () => store, origin, { desk: accessCode }, { staffPagesNeedCode: true });
     return serve(req, res);
   });
   server.listen(0, "127.0.0.1");
@@ -64,6 +65,7 @@ test("an unauthenticated staff request never initializes the database", async ()
       },
       "https://demo.example",
       { desk: "unit-test-code-for-demo-only" },
+      { staffPagesNeedCode: true },
     ),
   );
   server.listen(0, "127.0.0.1");
@@ -94,6 +96,7 @@ test("public pages, files and API retain origin checks and noindex", async () =>
       },
       "http://127.0.0.1:0",
       {},
+      { staffPagesNeedCode: true },
     ),
   );
   server.listen(0, "127.0.0.1");
@@ -814,7 +817,7 @@ test("bad inputs stay clear failures and foreign origins cannot post forms", asy
           headers: {
             "content-type": "application/json",
             "idempotency-key": randomUUID(),
-            origin: "http://127.0.0.1:0",
+            origin: instance.base,
           },
         })
       ).status,

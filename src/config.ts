@@ -12,6 +12,7 @@ export type Settings = {
   host: string;
   port: number;
   dataDir: string;
+  staffPagesNeedCode: boolean;
   maxPoints: number;
   weightRatio: number;
   demoAccess: { sessionDays: number; minimumLength: number; failureDelayMs: number };
@@ -93,6 +94,7 @@ export type Building = {
 export function checkedSettings(input: unknown): Settings {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Settings must be an object.");
   const value = input as Settings;
+  if (typeof value.staffPagesNeedCode !== "boolean") throw new Error("Set whether staff pages need a code.");
   if (!value.rulesEditor || Object.values(value.rulesEditor).some((n) => !Number.isSafeInteger(n) || n <= 0))
     throw new Error("Invalid rules editor settings.");
   for (const key of ["maxPoints", "weightRatio", "minQuestions", "maxQuestions", "maxCorrectOptions"] as const) {

@@ -109,6 +109,18 @@ document.querySelectorAll("#quiz-making form").forEach((form) =>
   }),
 );
 
+// House rules: "Change" and "Add a rule" put the cursor where the typing starts. The one price in a rule is selected, so a new one replaces it.
+document.querySelectorAll("details.edit").forEach((details) =>
+  details.addEventListener("toggle", () => {
+    if (!details.open) return;
+    const field = details.querySelector("textarea"),
+      prices = [...field.value.matchAll(/\$(\d+(?:\.\d+)?)/g)];
+    field.focus({ preventScroll: true });
+    if (prices.length === 1) field.setSelectionRange(prices[0].index + 1, prices[0].index + prices[0][0].length);
+    details.scrollIntoView({ block: "nearest" });
+  }),
+);
+
 // The copy buttons only show when there is a script to serve them. Their words stand on the page.
 const status = document.getElementById("copy-status");
 const copiedKey = (form) => "copied:" + form.elements.arrivalId.value;

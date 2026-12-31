@@ -40,7 +40,7 @@ export function home(open = false, full = false, paused = new Map<string, string
       <a href="/desk">${h(t("nav.desk"))}</a>
       <a href="/manager">${h(t("nav.manager"))}</a>
     </nav>
-    ${open ? `<p class="quiet small">${h(t("home.open"))}</p>` : ""}`,
+    ${open ? `<p class="quiet small">${h(t(config.staffPagesNeedCode ? "home.open" : "home.demo"))}</p>` : ""}`,
     "directory",
   );
 }

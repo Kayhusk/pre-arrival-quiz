@@ -29,6 +29,7 @@ async function serve(store: Store, code: string = sample, other = manager) {
       },
       origin,
       { desk: code, manager: other },
+      { staffPagesNeedCode: true },
     ),
   );
   server.listen(0, "127.0.0.1");

@@ -15,7 +15,7 @@ Each area lives in small single-purpose files.
 
 `src/roles.ts` maps every parsed pathname to `public`, `desk`, `manager`, or `unknown` (404). One signed cookie is active per browser (`origin + "/" + role`, Secure, HttpOnly, SameSite=Lax); switching roles replaces it, and `POST /sign-out` clears the cookie in this browser (a copied session cookie remains valid for up to `demoAccess.sessionDays`, 3 days, unless the code changes). API callers may also pass the role code as the HTTP Basic password. Wrong codes pause for 1 second.
 
-On `127.0.0.1` with neither `DESK_ACCESS_CODE` nor `MANAGER_ACCESS_CODE` set, both staff roles open locally and say so. Online, a missing, short (under 20 characters), or duplicated code closes that role. `http://localhost:8813` forwards to `127.0.0.1`. API errors return `{ "error", "message" }` with standard statuses (400, 401, 403, 404, 409, 421, 502 to 504).
+`staffPagesNeedCode: false` in `config.json` deliberately opens the demo's desk, manager and rule editor. Guests are made up. Set it to `true` to restore the sign-in: online, a missing, short (under 20 characters), or duplicated code closes that role. With that setting on, local `127.0.0.1` still opens without codes when neither code is configured. Staff writes in the open demo require the exact app Origin, including API requests. `http://localhost:8813` forwards to `127.0.0.1`. API errors return `{ "error", "message" }` with standard statuses (400, 401, 403, 404, 409, 421, 502 to 504).
 
 | Role | Routes |
 | --- | --- |
@@ -35,7 +35,7 @@ Responses serialize fields explicitly. Guest routes hide keys, quotes, and weigh
 
 ### API walkthrough (local)
 
-With the app running on `http://127.0.0.1:8813` without staff codes, paste this end-to-end walkthrough (online, add `-u "desk:$DESK_ACCESS_CODE"` to step 1). It uses `curl` and Node 24 only:
+With the app running on `http://127.0.0.1:8813`, paste this end-to-end walkthrough. If codes are turned back on online, add `-u "desk:$DESK_ACCESS_CODE"` to step 1. It uses `curl` and Node 24 only:
 
 ```sh
 BASE=http://127.0.0.1:8813
@@ -44,6 +44,7 @@ KEY="api-demo-$(date +%s)-0001"
 
 # 1. Book a guest (requires Idempotency-Key: 16 to 128 letters, digits, - or _)
 TOKEN=$(curl -fsS -X POST "$BASE/api/arrivals" \
+  -H "Origin: $BASE" \
   -H 'Content-Type: application/json' \
   -H "Idempotency-Key: $KEY" \
   -d "{\"buildingId\":\"harbor-lofts\",\"guestName\":\"Sam Rivera\",\"arrivalDate\":\"$DAY\"}" \
@@ -77,6 +78,7 @@ curl -fsS "$BASE/api/guest/$TOKEN" | node -e "const d=JSON.parse(require('fs').r
 SQL migrations in `migrations/` run in order against PGlite locally (`data/postgres`, or `DATA_DIR`) and PostgreSQL online.
 
 - **Questions and rules:** `quiz_versions` stores immutable question sets, source hashes, weights, and run metadata. `current_quizzes` holds the live pointer per building. `building_rules` stores stable per-building rule IDs with meaning, section, topics, evidence, applicability, and `retired`. `pulled_questions` tracks taken-out questions so a pulled question stays out for that rule until its sentence in the house rules changes.
+- **Saved rule pages:** `rule_edits` retains the original page and every save, Undo and restore. `rule_documents` points to the current version. The editor locks that pointer and checks the form's version before writing. Each save immediately records both pages for desk comparisons; no guest history is rewritten. The current source is an indexed read; older versions are paged using `rulesEditor.historyPageSize`. Rule fields and whole pages use the configured byte limits. Database failures surface as failures rather than falling back to the original file.
 - **Guests and desk:** `arrivals` stores bookings, tokens, `is_demo`, and `demo_days` (only seeded samples move with the clock; visitor trials keep fixed dates). `attempts` enforces one open draft per arrival, storing `stay`, optimistic `revision`, picks, `result`, and `submitted_at`. `guest_replies` holds editable `works` or `help` replies per topic while answers stay locked. `desk_actions` tracks sent and closed states (`arranged`, `not_about`, `reopened`), revision, and `last_action`.
 - **Runs and guards:** `generation_runs` (`running`, `active`, `failed`, `expired`, `pending` with `draft`), `generation_locks`, `generation_budgets` (per building/day), `hosted_generation_budgets` (UTC day), `trial_days`, `rule_sources` (stored text, hash, `tried_at`, `failed_since`), and `request_results` (idempotency keyed by request ID, role, path, and SHA-256 of canonical body).
 
@@ -84,10 +86,10 @@ SQL migrations in `migrations/` run in order against PGlite locally (`data/postg
 
 `src/config.ts` validates `config.json` at startup.
 
-- **In `config.json`:** `buildings` (id, name, desk, contact, `rulesUrl`, `timeZone`, `rulesFile`, `intro`, and `mustAsk`, which must leave at least one free slot under 8), one shared `topics` registry (id, name, drawing, match words, optional "Your stay" wording), sample limits (`demoDailyLimit: 100`, `demoGuestNames`), windows (`arrivalWindowDays: 14`, `soonDays: 2`, `pastDays: 7`, `smallSampleSize: 10`, `flagShare: 0.7`, `rulesMemorySeconds: 30`), AI models and budgets (`claude-opus-5-6`, `typesafe-ai/jev-1.16.0`, `dailyLimit: 3`, `hostedDailyQuizLimit: 10`, `totalTimeoutMs: 240000`, `writerTimeoutMs: 140000`, `judgeTimeoutMs: 6000`, `sourceTimeoutMs: 6000`, `refillTimeoutMs: 90000`, `activationReserveMs: 10000`, `retryBaseMs: 500`, `retryMaxMs: 5000`, `beliefMinGuests: 5`, `beliefMinShare: 0.5`), and PostgreSQL pool limits.
+- **In `config.json`:** `buildings` (id, name, desk, contact, `rulesUrl`, `timeZone`, `rulesFile`, `intro`, and `mustAsk`, which must leave at least one free slot under 8), one shared `topics` registry (id, name, drawing, match words, optional "Your stay" wording), sample limits (`demoDailyLimit: 100`, `demoGuestNames`), windows (`arrivalWindowDays: 14`, `soonDays: 2`, `pastDays: 7`, `smallSampleSize: 10`, `flagShare: 0.7`, `rulesMemorySeconds: 30`), AI models and budgets (`claude-opus-5-6`, `typesafe-ai/jev-1.16.0`, `dailyLimit: 20`, `hostedDailyQuizLimit: 20`, `totalTimeoutMs: 240000`, `writerTimeoutMs: 140000`, `judgeTimeoutMs: 6000`, `sourceTimeoutMs: 6000`, `refillTimeoutMs: 90000`, `activationReserveMs: 10000`, `retryBaseMs: 500`, `retryMaxMs: 5000`, `beliefMinGuests: 5`, `beliefMinShare: 0.5`), and PostgreSQL pool limits.
 - **Fixed in code on purpose:** `src/quiz-contract.ts` locks `options: 4`, `maxPoints: 4`, `weightRatio: 1.1`, `minQuestions: 5`, `maxQuestions: 8`, and `maxCorrectOptions: 2`; startup rejects overrides. `src/judge-limits.ts` locks measured cutoffs (`wholePage: 0.8`, `wording: 0.6`, `quoted: 0.5`, `beforeArrival: 0.5`), and `writerEffort` stays `medium`.
 
-To add a building, add one entry under `buildings` and its rules page as a file in `rules/` (`rulesFile`); `rulesUrl` is the address the live app reads. To change a rule, edit the page. Neither needs code, and the tests stay green: a saved set whose page has changed is not used, and guests read the house rules until there are new questions.
+To add a building, add one entry under `buildings` and its rules page as a file in `rules/` (`rulesFile`); `rulesUrl` is the address the live app reads. To change a rule, use Manager > House rules. Until its first online save, editing its bundled file also works locally. Neither needs code, and the tests stay green: a saved set whose page has changed is not used, and guests read the house rules until there are new questions.
 
 ## Making questions step by step
 

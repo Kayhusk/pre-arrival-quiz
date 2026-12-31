@@ -300,5 +300,6 @@ export function deskPage(
     t("desk.title", { building: b.name }),
     summary,
     `${notice}${updates.notice}${!recent.length ? `<p class="desk-empty">${h(t("desk.empty"))}</p>` : ""}${guests}${paused ? `<p class="quiet desk-limit">${h(t("desk.paused"))}</p>` : ""}<p class="quiet desk-limit">${h(t("desk.older.check", { d: config.pastDays }))}</p>${updates.html}<p id="copy-status" role="status" data-copied="${h(t("desk.copied"))}" data-next="${h(t("desk.copy.next"))}" data-failed="${h(t("desk.copy.failed"))}"></p>${dialog}`,
+    n ? `<p class="quiet">${h(t("desk.send.how"))}</p>` : "",
   );
 }

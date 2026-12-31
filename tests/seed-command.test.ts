@@ -32,6 +32,7 @@ test("the README seed command fills a local open desk, while protected and forei
         store,
         `http://127.0.0.1:${address.port}`,
         mode === "protected" ? { desk: "unit-test-desk-code-for-seeding" } : {},
+        true,
       ),
     );
     try {

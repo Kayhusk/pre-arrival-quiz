@@ -2,12 +2,13 @@
   "host": "127.0.0.1",
   "port": 8813,
   "dataDir": "./data/postgres",
+  "staffPagesNeedCode": false,
   "demoAccess": {
     "sessionDays": 3,
     "minimumLength": 20,
     "failureDelayMs": 1000
   },
-  "hostedDailyQuizLimit": 10,
+  "hostedDailyQuizLimit": 20,
   "bodyLimitBytes": 65536,
   "rulesEditor": {
     "historyPageSize": 5,
@@ -39,7 +40,7 @@
     "refillTimeoutMs": 90000,
     "activationReserveMs": 10000,
     "sourceLimitBytes": 131072,
-    "dailyLimit": 3,
+    "dailyLimit": 20,
     "candidateCount": 10,
     "refillExtra": 3,
     "learnRules": 3,

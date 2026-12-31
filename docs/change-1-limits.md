@@ -2,7 +2,7 @@
 
 ## Check the desk before guests arrive
 
-Nobody checks the rules in the background or sends automatic texts. If the entrance closes at 9 PM and nobody checks before an 11 PM arrival, a guest could find a locked door. The next view reads local files. Online checks can reuse a copy for the interval in `config.json`.
+Nobody checks the rules in the background or sends automatic texts. If the entrance closes at 9 PM and nobody checks before an 11 PM arrival, a guest could find a locked door. A save on **Manager > House rules** records the change immediately; refresh the desk to see it. A configured external rules address can reuse a copy for the interval in `config.json`.
 
 There's no booking sync, check-out date or individual staff login. Check longer stays yourself. By default, guests leave the desk list seven days after arrival (`pastDays`).
 
@@ -10,7 +10,7 @@ A rules edit pauses the quiz and trip questions for new guests until staff make 
 
 ## Check who needs each change
 
-The two sample buildings have preset groups. No hotel employee has checked them. A front door notice under Parking could affect everyone. Under **Rule changes this week**, use **Change who this is for**, check the names and send missing messages.
+The three sample buildings have preset groups. No hotel employee has checked them. A front door notice under Parking could affect everyone. Under **Rule changes this week**, use **Change who this is for**, check the names and send missing messages.
 
 For a building with no saved quiz or earlier rules page, changes made before its first read can't be recovered. Check older guests yourself.
 

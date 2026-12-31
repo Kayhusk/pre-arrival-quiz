@@ -77,7 +77,7 @@ export function staffPage(
     })
     .join("");
   const exit = showLocalNotice()
-    ? `<span class="local">${h(t("nav.local"))}</span>`
+    ? `<span class="local">${h(t(config.staffPagesNeedCode ? "nav.local" : "nav.demo"))}</span>`
     : `<form action="/sign-out" method="post"><button class="exit">${h(t("nav.exit"))}</button></form>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${h(title)}</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/staff.css">${page === "booking" ? '<link rel="stylesheet" href="/home.css">' : ""}<script src="/app.js" defer></script></head><body class="staff-page"><a class="skip" href="#content">${h(t("nav.skip"))}</a><header class="band"><div><nav aria-label="${h(t("nav.pages"))}">${pages}${exit}</nav><nav aria-label="${h(t("nav.buildings"))}">${buildings}</nav><h1>${h(title)}</h1>${summary ? `<p class="sum">${h(summary)}</p>` : ""}</div></header><main class="staff" id="content">${before}${content}<footer class="foot">${h(t("demo.note"))}</footer></main>${page === "desk" ? `<p id="fresh" role="status" hidden>${h(t("desk.fresh"))} <button type="button">${h(t("desk.refresh"))}</button></p>` : ""}</body></html>`;
 }

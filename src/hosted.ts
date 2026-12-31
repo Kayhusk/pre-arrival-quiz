@@ -14,8 +14,13 @@ import { AppError, config } from "./config.ts";
 
 const assets = new Set(["/door.css", "/fonts/dm-sans.woff2", "/fonts/source-serif-4-normal.woff2"]);
 
-export function localHandler(store: Store, origin: string, codes = staffCodes()) {
-  return protectedHandler(async () => store, origin, codes, { local: true });
+export function localHandler(
+  store: Store,
+  origin: string,
+  codes = staffCodes(),
+  staffPagesNeedCode = config.staffPagesNeedCode,
+) {
+  return protectedHandler(async () => store, origin, codes, { local: true, staffPagesNeedCode });
 }
 
 function door(res: ServerResponse, role: StaffRole, retry: string | null, closed: boolean, switching?: StaffRole) {
@@ -32,7 +37,7 @@ function redirect(res: ServerResponse, url: URL) {
 function resume(url: URL, form: URLSearchParams) {
   const building = config.buildings.find((b) => b.id === form.get("buildingId"));
   if (url.pathname === "/arrivals") url.pathname = building ? "/buildings/" + building.id : "/desk";
-  if (url.pathname.startsWith("/manager/")) url.pathname = "/manager/quizzes";
+  if (url.pathname.startsWith("/manager/") && url.pathname !== "/manager/rules") url.pathname = "/manager/quizzes";
   if (url.pathname.startsWith("/desk/")) url.pathname = "/desk";
   if (building && !url.pathname.startsWith("/buildings/")) url.searchParams.set("building", building.id);
 }
@@ -41,9 +46,11 @@ export function protectedHandler(
   load: () => Promise<Store>,
   origin: string,
   codes: Codes,
-  options: { local?: boolean } = {},
+  options: { local?: boolean; staffPagesNeedCode?: boolean } = {},
 ) {
-  const open = options.local === true && localOpen(origin, codes);
+  const local = options.local === true && localOpen(origin, codes);
+  const needsCode = options.staffPagesNeedCode ?? config.staffPagesNeedCode;
+  const open = local || !needsCode;
   return (req: IncomingMessage, res: ServerResponse) => watched(req, res, () => guard(req, res));
   async function guard(req: IncomingMessage, res: ServerResponse): Promise<unknown> {
     const listener = req.socket.localAddress + ":" + req.socket.localPort;
@@ -70,7 +77,7 @@ export function protectedHandler(
       return;
     }
     // Only startup settings can grant open access. Host can only narrow it.
-    if (open) {
+    if (local) {
       if (origin !== "http://" + listener || req.headersDistinct.host?.length !== 1 || req.headers.host !== listener) {
         res.writeHead(421);
         res.end();
@@ -117,6 +124,11 @@ export function protectedHandler(
       return redirect(res, new URL("/", origin));
     }
     const role = requiredRole(url.pathname);
+    if (!read && role !== "public" && !needsCode && req.headers.origin !== origin) {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
     if (!read && req.headers.origin && req.headers.origin !== origin) {
       res.writeHead(403);
       res.end();

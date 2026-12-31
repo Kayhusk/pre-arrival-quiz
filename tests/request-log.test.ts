@@ -38,7 +38,8 @@ async function asked(
   }
 }
 const app = (store: Store) => handler(store, origin);
-const locked = (store: Store) => protectedHandler(async () => store, origin, { desk: "d".repeat(24) });
+const locked = (store: Store) =>
+  protectedHandler(async () => store, origin, { desk: "d".repeat(24) }, { staffPagesNeedCode: true });
 const form = (fields: Record<string, string>) => ({
   method: "POST",
   redirect: "manual" as const,

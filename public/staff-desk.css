@@ -499,6 +499,17 @@
   margin: 1rem 0;
   min-width: 0;
 }
+@media (min-width: 44rem) {
+  /* Two columns, so Save stands in the same window as the choices. */
+  .audience-form fieldset {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 0.75rem;
+  }
+  .audience-form .reader-choice:first-of-type {
+    grid-column: 1 / -1;
+  }
+}
 .audience-form legend {
   margin-bottom: 0.5rem;
   font-weight: 650;

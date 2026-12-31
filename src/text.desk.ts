@@ -38,7 +38,7 @@ export const deskText = {
   "updates.proposal": "Our guess",
   "updates.unanswered": "Guests who haven't told us yet count in every group they might belong to.",
   "updates.former": "Guests this rule used to be for count in every group.",
-  "updates.save.note": "This writes the messages. You still send each one yourself.",
+  "updates.save.note": "The app then writes the messages. You send them from your own phone or email.",
   "updates.save": "Save",
   "updates.pick": "Please pick who needs to know.",
   "updates.saved": "Saved. {n} guests need a message now.",
@@ -84,7 +84,7 @@ export const deskText = {
   "updates.many": "{n} updates to send",
   "updates.guest.past": "{n} already arrived",
   "desk.older.check":
-    "Guests who arrived more than {d} days ago aren't on this page. If a rule change affects them, please tell them yourself.",
+    "Guests who arrived more than {d} days ago aren't listed here, so this page doesn't say if a rule change affects them.",
   "updates.before": "Before",
   "updates.now": "Now",
   "updates.afterEdit": "After this edit",
@@ -199,7 +199,9 @@ export const deskText = {
 
   "desk.copy": "Copy message",
   "desk.copied": "Copied",
-  "desk.copy.next": "Copied. Now send it to the guest yourself.",
+  "desk.copy.next": "Copied. Paste it into a text or email to the guest, then press “Mark as sent”.",
+  "desk.send.how":
+    "The app writes each message. You copy it, send it from your own phone or email, and press “Mark as sent”.",
   "desk.copy.failed": "Copying didn't work. The message is selected, so you can copy it by hand.",
   "desk.show": "Show message",
   "desk.message": "Message to {name}",

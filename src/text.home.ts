@@ -8,6 +8,7 @@ export const homeText = {
   "home.try": "Try it as a guest",
   "home.staff": "For staff",
   "home.open": "On this computer, both staff areas are open without a code.",
+  "home.demo": "Staff pages of this demo are open on purpose so anybody can try them. Guests are made up.",
   "home.limit": "There are no more sample guests today. Please try again tomorrow, or add a booking at the front desk.",
   "nav.home": "Home",
   "nav.desk": "Front desk",
@@ -22,6 +23,7 @@ export const homeText = {
   "nav.skip": "Skip to content",
   "nav.back": "Back to start",
   "nav.local": "Open without a code on this computer",
+  "nav.demo": "Demo staff pages are open",
   "door.desk": "Front desk",
   "door.manager": "Manager",
   // The role inside a sentence.
