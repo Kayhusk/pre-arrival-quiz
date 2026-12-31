@@ -110,8 +110,6 @@ export const deskText = {
   "updates.removed": "No longer listed",
   "updates.gone": "Gone from the page",
   "updates.removed.card": "This line is no longer in the house rules.",
-  "updates.wording.earlier": "Earlier wording",
-  "updates.wording.current": "Current wording",
   "updates.maybe": "May apply",
   "updates.pending.topic": "{topic} update to send",
   "updates.pending.many": "Updates to send",

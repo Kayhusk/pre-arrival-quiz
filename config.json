@@ -24,7 +24,7 @@
     ]
   },
   "rulesMemorySeconds": 30,
-  "partsShown": 10,
+  "partsShown": 3,
   "generation": {
     "totalTimeoutMs": 240000,
     "leaseGraceMs": 15000,

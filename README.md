@@ -47,8 +47,8 @@ How it works: [the approach in five lines](docs/change-1.md) and [its limits](do
 **The five decisions**
 
 1. **Unsupported question:** Whatever the rules page doesn't support is dropped, with one more round if too little is left. Guests never see an unchecked question.
-2. **"Passed" and staff views:** Nobody fails. Guests see "You knew 6 of 8 rules" before their score. The front desk sees whom to contact, what to arrange, and which guests are worth a question or a word. The manager sees **Missed rules**, without guest names.
-3. **Retakes:** One locked try. Reloading restores progress. After sending, a guest can still press **That works for me** or **I need help with this**.
+2. **"Passed" and staff views:** Nobody fails. Guests see which rules apply to their stay and what they missed. The results page shows no score. The front desk sees whom to contact, what to arrange, and which guests are worth a question or a word. The manager sees **Missed rules**, without guest names.
+3. **Retakes:** One locked try. Reloading restores progress. After sending, a guest can still press **Yes, that all works** or **I need help with this**.
 4. **Immutable once answered:** Nothing changes under a sent answer. A new rule or question makes a new version.
 5. **"Most missed" list:** The manager rewords the rule, or takes the question out for new guests. Misses never change the key.
 

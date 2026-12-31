@@ -165,7 +165,29 @@ export async function replies(this: Store, attemptId: string): Promise<Record<st
   return Object.fromEntries(rows.map((row) => [row.topic, row.reply]));
 }
 
-/** "That works for me", "I need help with this", or null to take it back. Pressed after sending: never touches answers or points, twice is once. Asking for help opens a line again that the desk had closed. */
+/** A single answer for the visible topics. A stale form must never replace or withdraw help. */
+export async function confirmStay(store: Store, token: string, id: string, topics: string[], said: unknown) {
+  const attempt = await store.attempt(token, id);
+  if (!attempt.submittedAt) throw new AppError(409, "not_sent", "Send your answers first.");
+  const offered = Object.entries(attempt.stay ?? {})
+    .filter(([, value]) => value.answer !== "no")
+    .map(([topic]) => topic);
+  if ((said !== "works" && said !== null) || !topics.length || !topics.every((topic) => offered.includes(topic)))
+    throw new AppError(400, "invalid_reply", "Choose a topic of this stay.");
+  if (said === "works")
+    await store.db.query(
+      "INSERT INTO guest_replies(attempt_id,topic,reply) SELECT $1,topic,'works' FROM unnest($2::text[]) AS topic ON CONFLICT (attempt_id,topic) DO NOTHING",
+      [id, topics],
+    );
+  else
+    await store.db.query("DELETE FROM guest_replies WHERE attempt_id=$1 AND topic=ANY($2::text[]) AND reply='works'", [
+      id,
+      topics,
+    ]);
+  return store.replies(id);
+}
+
+/** A reply to one topic, or null to take it back. Asking for help reopens a line the desk had closed. */
 export async function reply(
   this: Store,
   token: string,

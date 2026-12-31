@@ -1,16 +1,16 @@
 import { subjectImage } from "./subjects.ts";
 import { config, getBuilding } from "./config.ts";
-import { pageRules, ruleChanges, ruleKey, isDue } from "./rule-changes.ts";
-import { changeHeading, changeLabel, changeSource, changeText } from "./store-updates.ts";
+import { pageRules, quoteLines, ruleChanges, ruleKey, isDue } from "./rule-changes.ts";
+import { changeHeading, changePieces } from "./store-updates.ts";
 import { t } from "./text.ts";
 import { onPage, inReadingOrder } from "./evidence.ts";
 import { correction } from "./message.ts";
 import { wholeRules } from "./whole-rule.ts";
 import { appliesTo, isYes, outsideHours, stayQuestions, topicsOf } from "./stay.ts";
-import { isHalf, isMissed } from "./triage.ts";
+import { isHalf, isMissed, riskOf } from "./triage.ts";
 import type { StayAnswer, Topic } from "./stay.ts";
 import type { Reply } from "./triage.ts";
-import { partAbout, partsNotTold, rulesLeft } from "./rules-page.ts";
+import { rulesLeft } from "./rules-page.ts";
 import { isOpen } from "./model.ts";
 import type { Arrival, Attempt, Question, Quiz } from "./model.ts";
 import { requestId } from "./idempotency.ts";
@@ -45,7 +45,7 @@ export function start(
     <p class="rule">${whom(arrival, today)}${b.intro && onPage(rulesText)(b.intro) ? ` <br>${clean(b.intro)}` : ""}</p>
     <p>${h(t("guest.start.what", { n: quiz.questions.length, desk: sentenceStart(b.desk) }))}</p>
     <p>${h(t("guest.start.unsure"))}</p>
-    <p class="quiet small">${h(t("guest.start.score"))}</p>
+    <p class="quiet small">${h(t("guest.start.choices"))}</p>
     <form method="post" action="/guest/${h(arrival.token)}/start"><button class="main">${h(t(attempt ? "guest.start.resume" : "guest.start.button"))}</button></form>
     <p><a class="rules-link" href="${rulesLink(arrival)}">${h(t("guest.start.rules"))}</a></p>
     <p class="quiet small">${h(t("guest.start.who"))}</p>`,
@@ -221,11 +221,11 @@ export function resultPage(
         .join("")}<p><a href="#house-rule-updates">${h(t("guest.updates.see"))}</a></p>`;
     return [...new Set(rules.flatMap(currentEvidence))].map(quote).join("");
   };
-  /** Several rules under one heading. Two picks that the same sentence says no to stand together above it. What the guest has read further up (`read`) isn't repeated. */
-  const answers = (questions: Question[], read: string[] = []) => {
+  /** Two picks corrected by the same sentence stand together above it. */
+  const answers = (questions: Question[]) => {
     const blocks: { thoughts: string[]; rules: string[] }[] = [];
     for (const q of questions) {
-      const rules = told(q).filter((rule) => !read.includes(rule)),
+      const rules = told(q),
         same = rules.length ? blocks.find((block) => rules.every((rule) => block.rules.includes(rule))) : undefined;
       if (!rules.length && right(q)) continue;
       if (same) same.thoughts.push(thought(q));
@@ -235,32 +235,24 @@ export function resultPage(
           rules: rules.filter((rule) => !blocks.some((block) => block.rules.includes(rule))),
         });
     }
-    return blocks.map((block) => `<div class="block">${block.thoughts.join("")}${holds(block.rules)}</div>`).join("");
-  };
-  const cards = (questions: Question[]) =>
-    [...new Set(questions.map((q) => q.condition))]
-      .map(
-        (about) =>
-          `<article class="answer"><h3>${h(about)}</h3>${answers(questions.filter((q) => q.condition === about))}</article>`,
-      )
+    // Never leave a wrong pick standing alone when the sentence that corrected it is gone.
+    return blocks
+      .map((block) => {
+        const correction = holds(block.rules);
+        return correction ? `<div class="block">${block.thoughts.join("")}${correction}</div>` : "";
+      })
       .join("");
-
+  };
   /** Every button is a form with its own key, so that the browser's Back can still lead to the other one. */
   const press = (topic: string, value: string, label: string, style = "") =>
     `<form method="post" action="${path}/reply">${hidden("topic", topic)}${hidden("requestId", requestId())}<button${style && ` class="${style}"`} name="reply" value="${value}">${h(label)}</button></form>`;
   const reply = (...parts: string[]) => `<div class="reply">${parts.join("")}</div>`;
-  /** What the guest got wrong comes before everything else: first what they told us about, then what has to happen before they arrive. */
   const missed = quiz.questions.filter((q) => !right(q) && concerns(q));
-  const rank = (q: Question) => (appliesTo(q, attempt.stay, topics) === "yes" ? 0 : q.beforeArrival ? 1 : 2),
-    mistakes = [0, 1, 2].flatMap((n) =>
-      inReadingOrder(
-        quiz,
-        missed.filter((q) => rank(q) === n),
-      ),
-    );
   /** The questions a topic's card answers for. A question about two topics belongs to the first one. */
   const placed = new Set<Question>();
-  const asked = Object.entries(stay)
+  const asked = topics
+    .filter(({ id }) => Object.hasOwn(stay, id))
+    .map(({ id }) => [id, stay[id]] as const)
     .filter(([, said]) => said.answer !== "no")
     .map(([id, said]) => {
       const about = inReadingOrder(
@@ -276,118 +268,111 @@ export function resultPage(
       about.forEach((q) => placed.add(q));
       return { id, said, about };
     });
-  /** Is everything the guest missed about one thing they told us, it stays together in that card, and the card comes first. */
-  const only = missed.length ? asked.find(({ about }) => missed.every((q) => about.includes(q))) : undefined;
-  if (only) asked.sort((a, c) => Number(c === only) - Number(a === only));
-  const above = only ? [] : missed.flatMap(told);
-  const toldHere = [...missed, ...placed].flatMap(told).flatMap(currentEvidence);
-  /** Then what the guest told us about: every other rule of the house on it, whatever we asked, and whether it works for this guest. */
+  const toldHere = [...new Set([...missed, ...placed])].flatMap(told).flatMap(currentEvidence);
+  const visible: string[] = [];
   const mine = asked
-    .map((topicAsked) => {
-      const { id, said, about } = topicAsked,
-        missedHere = topicAsked === only ? about.filter((q) => !right(q)) : [];
-      const topic = topics.find((topic) => topic.id === id),
-        words = topic?.words ?? [id],
-        known = quiz.questions.some((q) => topicsOf(q, topics).includes(id)),
-        // Whoever arrives early or late and was asked about exactly that needs no check-out rules on top.
-        more =
-          isYes(said.answer) && !(topic?.stay?.onlyAdds && outsideHours(quiz.questions, b.checkInHours).length)
-            ? rulesLeft(current.rulesText, words, [
-                ...toldHere,
-                ...changes.map((change) => change.after).filter(Boolean),
-              ])
-            : [];
-      // Somebody who isn't sure yet only gets a card if there is a question to go back to.
-      if (!about.length && !more.length && (!isYes(said.answer) || known)) return "";
-      toldHere.push(...more);
-      const answered = replies[id],
-        arrange = about.some((q) => q.beforeArrival),
-        knew = answers([...missedHere, ...about.filter(right)], above);
-      const label = about.length ? "guest.done.also" : known ? "guest.done.says" : "guest.done.unasked.topic";
-      const also = more.length
-        ? `<div class="block also"><p class="quiet">${h(t(label))}</p>${more.map(quote).join("")}</div>`
+    .map(({ id, said, about }) => {
+      const topic = topics.find((topic) => topic.id === id)!;
+      const extra =
+        isYes(said.answer) && !(topic.stay?.onlyAdds && outsideHours(quiz.questions, b.checkInHours).length)
+          ? rulesLeft(current.rulesText, topic.words, [...toldHere, ...changes.map((c) => c.after).filter(Boolean)])
+          : [];
+      if (!about.length && !extra.length && !isYes(said.answer)) return "";
+      toldHere.push(...extra);
+      visible.push(id);
+      const wrong = about.filter((q) => !right(q));
+      const primary = wrong.length ? wrong : about.slice(0, 1);
+      const main = answers(primary);
+      const shown = new Set(primary.flatMap(told));
+      const rest = [
+        ...new Set([
+          ...about
+            .filter(right)
+            .flatMap(told)
+            .filter((rule) => !shown.has(rule))
+            .flatMap(currentEvidence),
+          ...extra,
+        ]),
+      ];
+      const first =
+        main ||
+        (rest.length ? quote(rest.shift()!) : `<p><a href="${link}">${h(t("guest.done.unasked.link"))}</a></p>`);
+      const more = rest.length
+        ? `<details class="also"><summary>${h(t(rest.length === 1 ? "guest.done.more.one" : "guest.done.more", { n: rest.length }))}</summary>${rest.map(quote).join("")}</details>`
         : "";
-      const rest = about.length
-        ? `<p>${h(t("guest.done.above"))}</p>`
-        : `<p>${h(t("guest.done.unasked.topic"))} <a href="${link}#${partAbout(current.rulesText, words)}">${h(t("guest.done.unasked.link"))}</a></p>`;
-      return `<section class="topic" id="topic-${h(id)}"><h3>${h(said.says)}</h3>
-      ${knew + also || rest}
-      ${
-        answered
+      const help =
+        replies[id] === "help"
           ? reply(
-              `<p role="status">${h(t(answered === "help" ? "guest.reply.help.said" : arrange ? "guest.reply.works.arrange" : "guest.reply.works.said", { desk }))}</p>`,
+              `<p role="status">${h(t("guest.reply.help.said", { desk }))}</p>`,
               press(id, "", t("guest.reply.change"), "plain"),
             )
-          : `<p class="ask">${h(t("guest.reply.ask"))}</p>${reply(press(id, "works", t("guest.reply.works")), press(id, "help", t("guest.reply.help")))}`
-      }</section>`;
+          : reply(press(id, "help", t("guest.reply.help")));
+      return `<section class="topic" id="topic-${h(id)}"><h3>${h(said.says)}</h3>${first}${more}${help}</section>`;
     })
     .join("");
 
-  // The page never promises more than it told: every heading with a rule that no question carried is named.
-  const parts = partsNotTold(current.rulesText, [
-    ...quiz.questions.flatMap((q) => [...(q.contextQuotes ?? []), ...q.quotes]),
-    ...toldHere,
-  ]);
-  const links = (label: "guest.done.unasked.all" | "guest.done.unasked.some", some: typeof parts) => {
-    const items = `<ul class="parts">${some.map((p) => `<li><a href="${link}#${p.id}">${h(p.title)}</a></li>`).join("")}</ul>`;
-    return !some.length
-      ? ""
-      : some.length > config.partsShown
-        ? `<details><summary>${h(t(label))} ${h(t("guest.done.unasked.many", { x: some.length }))}</summary>${items}</details>`
-        : `<p>${h(t(label))}</p>${items}`;
-  };
+  // Send exactly the cards the guest saw. Help requests stay independent.
+  const remaining = visible.filter((id) => replies[id] !== "help");
+  const confirmed = remaining.every((id) => replies[id] === "works");
+  const all = remaining.length === visible.length;
+  const prompt = confirmed
+    ? t(all ? "guest.reply.works.said" : "guest.reply.rest.said") + " " + t("guest.reply.works.arrange")
+    : t(all ? "guest.reply.ask" : "guest.reply.rest");
+  const confirm = remaining.length
+    ? `<div class="confirm" id="stay-reply">
+    <p${confirmed ? ' role="status"' : ""}>${h(prompt)}</p>
+    <form method="post" action="${path}/reply">${hidden("requestId", requestId())}${remaining.map((id) => hidden("worksFor", id)).join("")}
+    <button class="${confirmed ? "plain" : "main"}" name="reply" value="${confirmed ? "" : "works"}">${h(t(confirmed ? "guest.reply.change" : "guest.reply.works"))}</button></form></div>`
+    : "";
+
+  const risk = (q: Question) => riskOf(q, appliesTo(q, attempt.stay, topics));
+  const others = inReadingOrder(
+    quiz,
+    missed.filter((q) => !placed.has(q)),
+  ).sort((a, b) => risk(b) - risk(a));
+  const facts = new Set([...placed].flatMap(told));
+  const mistakes = others.flatMap((q) => {
+    const rules = told(q).filter((r) => !facts.has(r));
+    rules.forEach((r) => facts.add(r));
+    const body = holds(rules);
+    return body ? [`<article class="answer"><h3>${h(q.condition)}</h3>${body}</article>`] : [];
+  });
+  const folded = mistakes.slice(config.partsShown);
+  const otherRules = mistakes.length
+    ? `<section class="section"><h2>${h(t(mine ? "guest.done.alsoMissed" : "guest.done.missed"))}</h2>
+    ${mistakes.slice(0, config.partsShown).join("")}
+    ${folded.length ? `<details><summary>${h(t("guest.done.rest", { n: folded.length }))}</summary>${folded.join("")}</details>` : ""}</section>`
+    : "";
   const ask =
     replies[""] === "help"
       ? reply(`<p role="status">${h(t("guest.ask.said", { desk }))}</p>`, press("", "", t("guest.ask.undo"), "plain"))
       : `<p>${h(t("guest.ask.text", { desk: b.desk }))}</p>${reply(press("", "help", t("guest.ask.button")))}`;
-  const all = quiz.questions
-    .map(
-      (q) =>
-        `<li><h3>${h(q.prompt)}</h3>${concerns(q) ? "" : `<p class="quiet">${h(t("guest.done.no"))}</p>`}${thought(q)}<ul class="picks">${q.options
-          .filter((o) => q.correctOptionIds.includes(o.id))
-          .map(
-            (o) =>
-              `<li><strong>${h(t("guest.opt.right"))}${attempt.answers[q.id]?.optionIds.includes(o.id) ? `, ${h(t("guest.opt.picked"))}` : ""}</strong> ${h(o.text)}</li>`,
-          )
-          .join("")}</ul></li>`,
-    )
-    .join("");
-  const updateText = (change: (typeof changes)[number]) => {
-    const piece = (text: string) => `<blockquote class="rule">${h(text).replaceAll("\n", "<br>")}</blockquote>`;
-    if (change.pending) return piece(change.after);
-    if (!change.unit.after) return `<p>${h(changeText(change, false)).replaceAll("\n", "<br>")}</p>`;
-    const label = change.wordingOnly
-      ? "updates.wording.current"
-      : change.before
-        ? "guest.updates.changed"
-        : "guest.updates.new";
-    const earlier =
-      change.before && !(change.wordingOnly && !change.unit.before)
-        ? `<details><summary>${h(t(change.wordingOnly ? "updates.wording.earlier" : "guest.updates.before"))}</summary>${piece(change.before)}</details>`
-        : "";
-    return `<p>${h(t(label))}</p>${piece(change.after)}${earlier}`;
-  };
-  const news = changes.length
-    ? `<section class="section" id="house-rule-updates"><h2>${h(t("guest.updates.title"))}</h2>${changes.map((change) => `<article><h3>${h(change.pending ? changeHeading(change) : changeLabel(change))}</h3>${updateText(change)}${changeSource(change) ? `<p class="quiet small">${h(changeSource(change))}</p>` : ""}</article>`).join("")}<a href="${link}">${h(t("guest.updates.read"))}</a></section>`
+  const piece = (text: string) => `<blockquote class="rule">${h(text).replaceAll("\n", "<br>")}</blockquote>`;
+  const articles = changePieces(changes).map(({ label, source, before, text }) => {
+    const earlier = before
+      ? `<details><summary>${h(t("guest.updates.before"))}</summary>${piece(before)}</details>`
+      : "";
+    return `<article><h3>${h(label)}</h3>${piece(text)}${earlier}${source ? `<p class="quiet small">${h(source)}</p>` : ""}</article>`;
+  });
+  // Until the desk decides, show only the published words, once per section.
+  const pending = changes.filter((change) => change.pending);
+  for (const heading of new Set(pending.map(changeHeading))) {
+    const lines = pending.filter((change) => changeHeading(change) === heading).flatMap((change) => change.quotedNow);
+    articles.push(`<article><h3>${h(heading)}</h3>${piece(quoteLines(lines))}</article>`);
+  }
+  const news = articles.length
+    ? `<section class="section" id="house-rule-updates"><h2>${h(t("guest.updates.title"))}</h2>${articles.join("")}<a href="${link}">${h(t("guest.updates.read"))}</a></section>`
     : "";
   return layout(
     t("guest.done.tab"),
     `
     <h1>${h(t("guest.done.title", { name: arrival.guestName }))}</h1>
-    <p class="quiet">${h(t("guest.done.sent", { desk }))}</p>
+    <p class="quiet">${h(t("guest.done.sent", { desk }))}${quiz.questions.every(right) ? " " + h(t("guest.done.allright")) : ""}</p>
     ${late ? `<p class="notice" role="status">${h(t("guest.done.late", { desk: b.desk }))}</p>` : ""}${news}
-    ${quiz.questions.every(right) ? `<p>${h(t("guest.done.allright"))}</p>` : ""}
-    ${mistakes.length && !only ? `<section class="section"><h2>${h(t("guest.done.missed"))}</h2>${cards(mistakes)}</section>` : ""}
-    ${mine ? `<section class="section"><h2>${h(t("guest.done.before"))}</h2>${mine}</section>` : ""}
-    <section class="section">${parts.length ? `<h2>${h(t("guest.done.unasked"))}</h2>` : ""}${links(
-      "guest.done.unasked.all",
-      parts.filter((p) => !p.some),
-    )}${links(
-      "guest.done.unasked.some",
-      parts.filter((p) => p.some),
-    )}<a class="rules-link" href="${link}">${h(t("guest.done.rules"))}</a></section>
+    ${mine ? `<section class="section stay-result"><h2>${h(t("guest.done.before"))}</h2>${mine}${confirm}</section>` : ""}
+    ${otherRules}
     <section class="section" id="topic-"><h2>${h(t("guest.ask.title"))}</h2>${b.deskContact ? `<a class="button" href="${h(b.deskContact)}">${h(t("guest.ask.call", { desk: b.desk }))}</a>` : ""}${ask}</section>
-    ${current.rulesText !== quiz.rulesText ? `<p class="quiet">${h(t("guest.done.oldquiz"))}</p>` : ""}<details class="all"><summary>${h(t("guest.done.all"))}</summary><ol>${all}</ol></details>
-    <p class="score">${h(t("guest.done.knew", { r: quiz.questions.filter(right).length, n: quiz.questions.length }))} ${h(t("guest.done.points", { s: attempt.result!.finalScore.toFixed(1), max: Number(quiz.settingsSnapshot?.maxPoints ?? config.maxPoints) }))}</p>`,
+    ${current.rulesText !== quiz.rulesText ? `<p class="quiet">${h(t("guest.done.oldquiz"))}</p>` : ""}
+    <p class="quiet">${h(t("guest.done.unasked"))} <a class="rules-link" href="${link}">${h(t("guest.done.rules"))}</a></p>`,
   );
 }

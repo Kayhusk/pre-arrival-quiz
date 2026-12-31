@@ -289,10 +289,13 @@ test("REST journeys for both buildings: hidden key, submission, repeated send, s
         await fetch(instance.base + path + "/submit", json({ revision: saved.attempt.revision }))
       ).json()) as typeof result;
       assert.equal(duplicate.attempt.submittedAt, result.attempt.submittedAt);
+      assert.equal(duplicate.attempt.result.finalScore, 4);
       const page = await (await fetch(instance.base + `/guest/${arrival.token}/attempts/${started.attempt.id}`)).text();
       assert(page.includes("Demo &lt;guest&gt;"));
       assert(!page.includes("Demo <guest>"));
-      assert(page.includes("Right, you picked this") && page.includes("Your score is 4.0 out of 4."));
+      assert.doesNotMatch(page, /Right, you picked this|Your score|You knew [0-9]/);
+      assert.match(page, /You knew every rule we asked about/);
+      assert.match(page, /Read all the house rules/);
       // Afterwards the right answers go out, and still nothing of how the quiz was made.
       const after = await (await fetch(instance.base + `/api/guest/${arrival.token}`)).text();
       assert(after.includes("correctOptionIds"));
@@ -541,6 +544,57 @@ test("the desk comes back at the guest somebody pressed a button for, and a conf
       [reused.status, ((await reused.json()) as { error: string }).error, await revision()],
       [409, "request_id_reused", 4],
     );
+  } finally {
+    await instance.close();
+  }
+});
+
+test("confirming or changing the rest of a stay never clears a request for help", async () => {
+  const instance = await app();
+  try {
+    const { store } = instance;
+    const arrival = await store.createArrival({
+      buildingId: "harbor-lofts",
+      guestName: "Otto",
+      arrivalDate: "2026-12-30",
+    });
+    const { id } = await store.start(arrival.token);
+    const stay = await store.saveStay(arrival.token, id, 0, {
+      pets: "yes",
+      parking: "yes",
+      visitors: "no",
+      "check-in": "no",
+    });
+    const sent = await store.submit(arrival.token, id, stay.revision, true);
+    const url = instance.base + `/guest/${arrival.token}/attempts/${id}`;
+    const fields = new URLSearchParams({ reply: "works", requestId: randomUUID() });
+    fields.append("worksFor", "pets");
+    fields.append("worksFor", "parking");
+    const post = () => fetch(url + "/reply", form(fields));
+    const page = async () => (await fetch(url)).text();
+    assert.match(await page(), /Does all of this work for you/);
+    assert.equal((await post()).status, 303);
+    assert.deepEqual(await store.replies(id), { pets: "works", parking: "works" });
+    assert.match(await page(), /You said this works for you/);
+    fields.set("requestId", randomUUID());
+    fields.set("reply", "");
+    assert.equal((await post()).status, 303);
+    assert.deepEqual(await store.replies(id), {});
+    fields.set("requestId", randomUUID());
+    fields.set("reply", "works");
+    await store.reply(arrival.token, id, "pets", "help");
+    assert.match(await page(), /Does the rest work for you/);
+    assert.equal((await post()).status, 303);
+    assert.deepEqual(await store.replies(id), { pets: "help", parking: "works" });
+    fields.set("requestId", randomUUID());
+    fields.set("reply", "");
+    assert.equal((await post()).status, 303);
+    assert.deepEqual(await store.replies(id), { pets: "help" });
+    assert.deepEqual((await store.desk("harbor-lofts"))[0].help, ["pets"]);
+    assert.deepEqual((await store.attempt(arrival.token, id)).result, sent.result);
+    fields.set("requestId", randomUUID());
+    fields.append("worksFor", "visitors");
+    assert.equal((await post()).status, 400);
   } finally {
     await instance.close();
   }

@@ -11,6 +11,7 @@ import { rulesPage } from "./rules-view.ts";
 import { once, onceIfAsked } from "./once.ts";
 import { json, html, redirect, revision, formBody, objectBody } from "./http-common.ts";
 import { becauseOf } from "./request-log.ts";
+import { confirmStay } from "./store-attempts.ts";
 import { audienceDecisions } from "./store-updates.ts";
 
 /** Where "Go on" leads: the trip questions, the first question not seen yet, the first one left open, then the page before sending. */
@@ -155,6 +156,14 @@ export async function guestRoutes(
     if (step === "reply") {
       const topic = data.get("topic") ?? "";
       const { requestId = "", ...pressed } = Object.fromEntries(data);
+      const topics = data.getAll("worksFor");
+      if (topics.length) {
+        await once(store, "guest", path, requestId, { ...pressed, topics }, (store) =>
+          confirmStay(store, token, id, topics, data.get("reply") || null),
+        );
+        redirect(res, `${base}#stay-reply`);
+        return true;
+      }
       await once(store, "guest", path, requestId, pressed, (store) =>
         store.reply(token, id, topic, data.get("reply") || null),
       );

@@ -168,7 +168,7 @@ test("Reading a pending rule on the guest page does not count as a message", asy
   }
 });
 
-test("careful additions have no Before on the guest page, and an old quiz is explained before its answers", async () => {
+test("careful additions have no Before and the page explains which rules were used for the quiz", async () => {
   const w = await world();
   try {
     const row = await w.row(),
@@ -176,15 +176,13 @@ test("careful additions have no Before on the guest page, and an old quiz is exp
       after = before.replace("The gym is on the ground floor.", "The gym is on the ground floor. Closed on Mondays."),
       quiz = { ...w.quiz, rulesText: before };
     const html = resultPage(w.arrival, row.attempt!, quiz, { rulesText: after }, false, w.now());
-    const news = html.slice(html.indexOf('id="house-rule-updates"'), html.indexOf('class="all"'));
+    const news = html.split('id="house-rule-updates"')[1].split("</section>")[0];
     assert(news.includes("The gym is on the ground floor. Closed on Mondays."));
     assert(!news.includes("What it said before") && !news.includes("<summary>Earlier wording</summary>"), news);
     const notice = "We checked your answers against the house rules as they were when you started the quiz.";
     assert(html.includes(notice));
-    assert(
-      html.indexOf(notice) > html.indexOf('id="house-rule-updates"') &&
-        html.indexOf(notice) < html.indexOf('class="all"'),
-    );
+    assert(html.indexOf(notice) > html.indexOf('id="house-rule-updates"'));
+    assert(!html.includes('class="all"'));
     assert(!resultPage(w.arrival, row.attempt!, quiz, { rulesText: before }).includes(notice));
     assert(
       deskPage("harbor-lofts", [], "", w.now()).includes(

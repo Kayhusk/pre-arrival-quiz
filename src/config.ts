@@ -29,7 +29,7 @@ export type Settings = {
   flagShare: number;
   soonDays: number;
   pastDays: number;
-  /** More headings than this are folded on the result page. */ partsShown: number;
+  /** Number of other missed rules shown before the fold on the result page. */ partsShown: number;
   messageLineLength: number;
   topics: Topic[];
   buildings: Building[];

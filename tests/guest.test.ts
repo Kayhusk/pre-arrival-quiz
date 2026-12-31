@@ -6,6 +6,7 @@ import type { Arrival, Attempt, Quiz } from "../src/model.ts";
 import type { Stay, StayAnswer } from "../src/stay.ts";
 import type { Reply } from "../src/triage.ts";
 import { normalizeQuote } from "../src/quizzes.ts";
+import { ruleChanges } from "../src/rule-changes.ts";
 import { scoreQuiz } from "../src/scoring.ts";
 import { h, questionPage, resultPage, rulesPage, start } from "../src/views.ts";
 import { partAbout, partsNotTold, rulesAbout } from "../src/rules-page.ts";
@@ -82,7 +83,7 @@ const parking = live.questions.find((q) => q.section === "Parking")!,
   smoking = live.questions.find((q) => q.ruleId === "no-smoking")!,
   doorCode = live.questions.find((q) => q.ruleId === "door-code")!;
 
-test("the first page says what the score is, who sees what, and links to the rules", () => {
+test("the first page explains choosing answers and who sees what, and links to the rules", () => {
   for (const quiz of recordedQuizzes()) {
     const page = start(dana(quiz), quiz, null, now),
       line = h(normalizeQuote(getBuilding(quiz.buildingId).intro));
@@ -93,8 +94,9 @@ test("the first page says what the score is, who sees what, and links to the rul
         page.includes("Dana &lt;test&gt;, you arrive tomorrow, Wed, Dec 30."),
     );
     assert(
-      page.includes("ticking everything gets you nothing") &&
-        page.includes("The score doesn&#39;t affect your booking or check-in.") &&
+      !page.includes("score") &&
+        page.includes("Ticking everything doesn&#39;t help.") &&
+        page.includes("Your answers don&#39;t affect your booking or check-in.") &&
         page.includes(`href="/rules/${quiz.buildingId}?guest=example"`) &&
         page.includes("The manager sees how many guests knew each rule, without names."),
     );
@@ -125,69 +127,84 @@ test('a question that takes one answer has round buttons, with "not sure" as one
   );
 });
 
-test("what the guest got wrong stands before what we did not ask, each with the pick and the sentence that says no to it", () => {
+test("other mistakes show only the rule and lead to help and the full house rules", () => {
   const page = result(live, {
     [parking.id]: [wrongIn(live, parking.id).id],
     [smoking.id]: [wrongIn(live, smoking.id).id],
   });
-  inOrder(
-    page,
-    [
-      "What you missed</h2>",
-      parking.condition,
-      smoking.condition,
-      "What we didn't ask",
-      "Anything else?",
-      "All questions and your answers",
-    ].map((text) => text.replace("</h2>", "")),
-  );
   for (const q of [parking, smoking]) {
-    const pick = wrongIn(live, q.id),
-      at = page.indexOf(h(`You picked “${pick.text}”`)),
-      rule = h(wholeRule(live.rulesText, pick.quote));
+    const pick = wrongIn(live, q.id);
+    inOrder(page, [
+      "What you missed",
+      q.condition,
+      wholeRule(live.rulesText, pick.quote),
+      "Have a question?",
+      "Read all the house rules",
+    ]);
+    assert(!page.includes(h(pick.text)));
+  }
+  for (const html of [page, result(live)]) {
     assert(
-      at > 0 && page.indexOf("<blockquote", at) === page.indexOf(`<blockquote class="rule">&ldquo;${rule}`, at),
-      q.id,
+      !/all set|Incorrect answer|You knew [0-9]|score|All questions and your answers|What we didn&#39;t ask|You picked/i.test(
+        html,
+      ),
     );
   }
-  assert(!/all set|Incorrect answer/.test(page) && page.includes("You knew 6 of 8 rules. Your score is "));
-  assert(
-    result(live).includes("You knew every rule we asked about.") && !result(live).includes("What you missed</h2>"),
-  );
+  assert(!result(live).includes("What you missed"));
+  assert(result(live).includes("You knew every rule we asked about."));
+  assert(!page.includes("You knew every rule"));
+  const skippedTopic = result(live, { [parking.id]: [wrongIn(live, parking.id).id] }, { stay: say({ parking: "no" }) });
+  assert(!skippedTopic.includes("You knew every rule"));
 });
 
-test("everything the guest got wrong stands above the first rule nobody asked about, and no rule stands twice", () => {
+test("other corrections put losing the stay, lockout and towing before money and fold the rest", () => {
+  const quiz = structuredClone(live);
+  const risks = ["money", "towing", "lockout", "losing-stay"];
+  for (const [i, q] of quiz.questions.entries()) {
+    q.consequences = [risks[i] ?? "none"];
+    q.condition = "Case " + i;
+  }
+  const page = result(quiz, Object.fromEntries(quiz.questions.map((q) => [q.id, [wrongIn(quiz, q.id).id]])));
+  const before = page.split("<details>")[0];
+  inOrder(before, ["Case 3", "Case 2", "Case 1"]);
+  assert.equal(before.match(/class="answer"/g)?.length, 3);
+  assert(!before.includes("Case 0") && page.includes("Case 0"));
+});
+
+test("the animal and car come first with a single confirmation and the correction directly under a wrong pick", () => {
   const stay = say({ pets: "yes", parking: "yes", "check-in": "no", visitors: "no" }),
     wrong = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, [wrongIn(live, id).id]])),
     words = config.topics.find((topic) => topic.id === "parking")!.words;
-  const top = (page: string) => page.slice(0, page.indexOf("What we didn")),
-    quoted = (page: string) =>
-      [...top(page).matchAll(/<blockquote class="rule">(.*?)<\/blockquote>/g)].map((m) => m[1]);
   const both = result(live, wrong(parking.id, smoking.id), { stay });
+  const pick = wrongIn(live, parking.id);
   inOrder(both, [
-    "What you missed",
-    parking.condition,
-    smoking.condition,
-    "Before you arrive",
-    "The house rules also say:",
-  ]);
-  assert(top(both).lastIndexOf("You picked") < both.indexOf("The house rules also say:"));
-  assert.equal(new Set(quoted(both)).size, quoted(both).length);
-  // The one thing missed is about the car: it stays in that card, together with the question, and the card comes first.
-  const car = result(live, wrong(parking.id), { stay });
-  assert(!car.includes("What you missed"));
-  inOrder(car, [
-    "Before you arrive",
-    "Coming by car",
-    "You picked",
-    "The house rules also say:",
-    "Does this work for you?",
+    "For your stay",
     "Bringing an animal",
+    "Coming by car",
+    `You picked “${pick.text}”`,
+    wholeRule(live.rulesText, pick.quote),
+    "more rule",
+    "Does all of this work for you?",
+    "Yes, that all works",
+    "You also missed",
+    smoking.condition,
   ]);
-  // Whatever was missed, a guest with a car finds every parking rule.
-  for (const page of [both, car, result(live, wrong(smoking.id), { stay })])
+  assert(
+    both.includes(
+      `<p class="belief">${h(`You picked “${pick.text}”, but:`)}</p><blockquote class="rule">&ldquo;${h(wholeRule(live.rulesText, pick.quote))}`,
+    ),
+  );
+  assert(!both.includes(h(wrongIn(live, smoking.id).text)));
+  assert.equal(both.match(/I need help with this/g)?.length, 2);
+  assert.equal(both.match(/Yes, that all works/g)?.length, 1);
+  const car = result(live, wrong(parking.id), { stay });
+  assert(!car.includes("You also missed"));
+  for (const page of [both, car, result(live, wrong(smoking.id), { stay })]) {
+    const quoted = [...page.matchAll(/<blockquote class="rule">(.*?)<\/blockquote>/g)].map((m) => m[1]);
+    assert.equal(new Set(quoted).size, quoted.length);
     for (const rule of rulesAbout(live.rulesText, words))
-      for (const sentence of rule.split(/(?<=\.) (?=[A-Z])/)) assert(top(page).includes(h(sentence)), sentence);
+      for (const sentence of rule.split(/(?<=\.) (?=[A-Z])/)) assert(page.includes(h(sentence)), sentence);
+  }
 });
 
 test("the house rules on a topic: the sentences that name it, whole and word for word, nothing from elsewhere", () => {
@@ -233,25 +250,23 @@ test("no sentence hangs in the air: it comes with the one before if it needs it"
 test('what the guest told us about comes first, with a question whether it works; a "no" takes a topic off the page', () => {
   const picks = { [parking.id]: [wrongIn(live, parking.id).id] };
   const car = result(live, picks, { stay: say({ parking: "yes", pets: "no", visitors: "yes", "check-in": "no" }) });
-  inOrder(car, ["Before you arrive", "Coming by car", "Does this work for you?", "What we didn"]);
+  inOrder(car, ["For your stay", "Coming by car", "Does all of this work for you?", "Read all the house rules"]);
   assert(
     car.includes('id="topic-parking"') &&
       car.includes('name="reply" value="works"') &&
       car.includes('name="reply" value="help"') &&
       !car.includes('id="topic-pets"'),
   );
-  // A yes the quiz has no question for says so, and leads to the right heading.
+  // A yes the quiz has no question for still shows the relevant rules.
   assert(
     car.includes('id="topic-visitors"') &&
-      car.indexOf('We didn&#39;t ask you about this.</p><blockquote class="rule">&ldquo;The maximum occupancy') >
-        car.indexOf('id="topic-visitors"') &&
+      car.indexOf('<blockquote class="rule">&ldquo;The maximum occupancy') > car.indexOf('id="topic-visitors"') &&
       car.includes("Visitors are welcome between 9:00 AM and 10:00 PM. Anyone staying past 10:00 PM counts as a guest"),
   );
-  const without = result(live, picks, { stay: say({ parking: "no" }) }),
-    shown = without.slice(0, without.indexOf('<details class="all">'));
-  assert(!shown.includes(h(parking.condition)) && without.includes("You told us this isn&#39;t about you."));
+  const without = result(live, picks, { stay: say({ parking: "no" }) });
+  assert(!without.includes(h(parking.condition)) && !without.includes('id="topic-parking"'));
   assert(
-    !result(live, picks).includes("Does this work for you?"),
+    !result(live, picks).includes("Does all of this work for you?"),
     "nobody is asked who was never asked about the stay",
   );
 });
@@ -286,7 +301,7 @@ test("a yes to a car, an animal or visitors shows every rule of the house on it,
         for (const { segment } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(rule))
           assert.equal(quotes.filter((quote) => quote.includes(h(segment.trim()))).length, 1, `${id}: ${segment}`);
     }
-    assert(page.includes("The house rules also say:") && page.includes("Vehicles taller than 2.0 m do not fit"));
+    assert(page.includes("more rule") && page.includes("Vehicles taller than 2.0 m do not fit"));
   }
   assert(!result(narrow, {}, { stay: say({ parking: "no" }) }).includes("Vehicles taller than 2.0 m do not fit"));
 });
@@ -302,14 +317,24 @@ test('"works for me" says what is still to arrange, "I need help" that the desk 
   );
   // The desk may have arranged it since: the page never says that it isn't.
   assert(!works.includes("arranged"));
+  const mixed = result(live, picks, {
+    stay: say({ pets: "yes", parking: "yes" }),
+    replies: { parking: "help", pets: "works" },
+  });
+  inOrder(mixed, [
+    "Coming by car",
+    "The front desk can see that you need help with this.",
+    "You said the rest works for you.",
+  ]);
+  assert(!mixed.includes("You said this works for you."));
   assert(
     result(live, {}, { stay, replies: { parking: "help" } }).includes(
       "The front desk can see that you need help with this.",
     ),
   );
   assert(
-    result(live).includes("Please write to me") &&
-      result(live, {}, { replies: { "": "help" } }).includes("you&#39;d like to hear from them"),
+    result(live).includes("Ask them to write to me") &&
+      result(live, {}, { replies: { "": "help" } }).includes("you&#39;d like a message"),
   );
 });
 
@@ -326,9 +351,18 @@ test("after the rules page changed: what still stands stays, an old sentence is 
   assert(
     other.includes("Other rules") && !other.includes("no longer applies") && !outside.includes(h(parking.quotes[0])),
   );
+  const driver = result(live, picks, { rulesText: "Other rules", stay: say({ parking: "yes" }) });
+  assert(!driver.includes("You picked") && driver.includes("I need help with this"));
+  assert(!driver.includes("no longer applies") && !driver.includes(h(parking.quotes[0])));
+  const price = result(live, picks, { stay: say({ parking: "yes" }), rulesText: live.rulesText.replace("$18", "$25") });
+  const current = price.replace(/<details>[^]*?<\/details>/g, "").replace(/<p class="belief">.*?<\/p>/g, "");
+  assert(
+    current.includes("$25 per night") && !current.includes("$18 per night"),
+    current.match(/.{0,30}\$\d+.{0,40}/g)?.join(" / "),
+  );
 });
 
-test("the result names every part of the rules it did not ask about, and links to it", () => {
+test("the result links once to the full rules instead of repeating their index", () => {
   const told = live.questions.flatMap((q) => q.quotes),
     parts = partsNotTold(live.rulesText, told),
     page = result(live),
@@ -343,7 +377,7 @@ test("the result names every part of the rules it did not ask about, and links t
     "only smoking was asked, not pets",
   );
   for (const part of parts) {
-    assert(page.includes(`#${part.id}">${h(part.title)}</a>`));
+    assert(!page.includes(`#${part.id}">${h(part.title)}</a>`));
     assert(rules.includes(` id="${part.id}">${h(part.title)}</h2>`));
   }
   // A new sentence is a rule nobody told this guest.
@@ -362,8 +396,9 @@ test("the result names every part of the rules it did not ask about, and links t
       ["C", true],
     ],
   );
+  assert(page.includes(`href="/rules/${live.buildingId}?guest=example">Read all the house rules</a>`));
   assert(
-    result(
+    !result(
       live,
       {},
       { rulesText: live.rulesText + Array.from({ length: 12 }, (_, i) => `\n## Extra ${i}\nSomething.`).join("") },
@@ -382,7 +417,7 @@ test("no words are quoted twice, and a partly right answer says at once what was
     }
   const [first, second] = parking.correctOptionIds;
   assert(
-    result(live, { [parking.id]: [first] }).includes(
+    result(live, { [parking.id]: [first] }, { stay: say({ parking: "yes" }) }).includes(
       `<p class="half">${h(`Right, and there's one more: “${parking.options.find((o) => o.id === second)!.text}”`)}</p>`,
     ),
   );
@@ -403,4 +438,69 @@ test("what cannot come at all stands before what has to be booked under the same
   });
   const order = inReadingOrder(quiz, quiz.questions).map((q) => q.id);
   assert.equal(order.indexOf(booking.id) - order.indexOf("tall"), 1);
+});
+
+test("The result page shows a new list once, then only the added item with its introduction", () => {
+  const intro = "Never leave these outside. The fire code requires it. This covers:";
+  const empty = live.rulesText + "\n## Hallway\n";
+  const short = empty + intro + "\n- Shoes\n";
+  const full = short + "- Wet towels\n";
+  for (const previous of [empty, short]) {
+    const quiz = { ...live, rulesText: previous };
+    const edits = ruleChanges(previous, full, null);
+    const approvals = edits.map((c) => ({
+      ...c.unit,
+      id: c.id,
+      edit: c.id,
+      audience: "everybody" as const,
+      readers: "everybody" as const,
+    }));
+    const updates = (approved: boolean) => {
+      const html = resultPage(
+        dana(quiz),
+        taken(quiz),
+        quiz,
+        { rulesText: full },
+        false,
+        now,
+        {},
+        approved ? approvals : [],
+      );
+      return html.split('id="house-rule-updates"')[1].split("</section>")[0];
+    };
+    const visible = updates(true);
+    assert.equal(visible.split(intro).length, 2, visible);
+    assert.equal(visible.split("Wet towels").length, 2, visible);
+    assert.equal(visible.includes("Shoes"), previous === empty);
+    if (previous === short) assert(visible.includes(h(`New under "${intro}"`) + "<br>- Wet towels"), visible);
+    assert.equal(visible.includes("The rest of the list is in the house rules."), previous === short);
+    assert(!visible.includes("What it said before"));
+    const waiting = updates(false);
+    assert.equal(waiting.split("Wet towels").length, 2, waiting);
+    assert(!waiting.includes("no longer applies"));
+  }
+});
+
+test("A guest sees the current garage price first and the earlier price only on request", () => {
+  const current = live.rulesText.replace("$18 per night", "$25 per night");
+  const approvals = ruleChanges(live.rulesText, current, null).map((c) => ({
+    ...c.unit,
+    id: c.id,
+    edit: c.id,
+    audience: "everybody" as const,
+    readers: "everybody" as const,
+  }));
+  const html = resultPage(
+    dana(live),
+    taken(live, {}, say({ parking: "yes" })),
+    live,
+    { rulesText: current },
+    false,
+    now,
+    {},
+    approvals,
+  );
+  const news = html.split('id="house-rule-updates"')[1].split("</section>")[0];
+  assert.match(news, /\$25 per night[^]*?<details><summary>What it said before<\/summary>[^]*?\$18 per night/);
+  assert(!news.replace(/<details>[^]*?<\/details>/g, "").includes("$18 per night"));
 });
