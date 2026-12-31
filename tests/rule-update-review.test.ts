@@ -16,6 +16,7 @@ import { once } from "node:events";
 import { handler } from "../src/http.ts";
 import { guestMessage } from "../src/message.ts";
 import { chooseReview, reviewPending } from "./desk-fixture.ts";
+import { h } from "../src/view-common.ts";
 
 const originals = Object.fromEntries(config.buildings.map((b) => [b.id, readFileSync(`rules/${b.rulesFile}`, "utf8")]));
 async function world(wrong: string[] = [], car = true) {
@@ -306,7 +307,7 @@ test("the guest page names the removed words before the surviving current wordin
     const updates = html.slice(html.indexOf('id="house-rule-updates"'));
     const article = updates.match(/<article>[^]*?<\/article>/g)?.find((text) => text.includes(partial.after));
     assert(article, updates);
-    assert(article.includes("Now:<br>"), article);
+    assert(article.includes("Now:<br>" + h(partial.after).replaceAll("\n", "<br>")), article);
     assert(article.indexOf("It used to say:") < article.indexOf(partial.after), article);
     assert(article.includes("It stops working at check-out time."), article);
   } finally {

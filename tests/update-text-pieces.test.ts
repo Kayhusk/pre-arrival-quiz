@@ -8,7 +8,7 @@ const cases = [
     name: "a new towel keeps the whole introduction",
     before: "Never leave these outside. The fire code requires it. This covers:\n- Candles\n",
     after: "Never leave these outside. The fire code requires it. This covers:\n- Candles\n- Wet towels\n",
-    piece: "Never leave these outside. The fire code requires it. This covers:\n- Wet towels",
+    piece: 'New under "Never leave these outside. The fire code requires it. This covers:"\n- Wet towels',
   },
   {
     name: "a reworded introduction keeps its ban ahead of its items",
@@ -51,6 +51,54 @@ const cases = [
   },
 ];
 
+const decidedChanges = (before: string, after: string) => {
+  const decisions: RuleDecision[] = ruleChanges(before, after, null).map((change) => ({
+    ...change.unit,
+    id: change.id,
+    edit: change.id,
+    audience: "everybody",
+    readers: "everybody",
+  }));
+  return ruleChanges(before, after, null, decisions);
+};
+
+test("new items under separate introductions each have their own label and remainder note", () => {
+  const before = "## House\nPets are not allowed.\n- Cats\n\nFees at check-out:\n- Missing key: $60\n";
+  const after = before
+    .replace("- Cats", "- Cats\n- Dogs")
+    .replace("- Missing key: $60", "- Missing key: $60\n- Glass: $15");
+  for (const link of [false, true]) {
+    const text = changeParagraphs(decidedChanges(before, after), link).join("\n");
+    assert.match(text, /New under "Pets are not allowed\."\n- Dogs\nThe rest of the list is in the house rules\./);
+    assert.match(text, /New under "Fees at check-out:"\n- Glass: \$15\nThe rest of the list is in the house rules\./);
+    assert.equal(text.match(/The rest of the list/g)?.length, 2);
+  }
+});
+
+test("removing the only item and its subitem never ends on an empty current introduction", () => {
+  const before = "## Outside\nNever leave these outside:\n- Wet towels\n  - Candles\n";
+  const after = "## Outside\nNever leave these outside:\n";
+  for (const link of [false, true]) {
+    const text = changeParagraphs(decidedChanges(before, after), link).join("\n");
+    assert.match(text, /It used to say: "Wet towels"/);
+    assert.match(text, /It used to say: "Candles"/);
+    assert.doesNotMatch(text, /Now:/);
+  }
+});
+
+test("structured rule pieces separate earlier words from the current guest text", async () => {
+  const { changePieces } = await import("../src/store-updates.ts");
+  const before = "## House\nA spot costs $18.\n";
+  const after = before.replace("$18", "$25");
+  const changes = decidedChanges(before, after);
+  const pieces = changePieces(changes);
+  assert.equal(pieces.length, 1);
+  assert.match(pieces[0].before, /\$18/);
+  assert.match(pieces[0].text, /Now: A spot costs \$25\./);
+  assert.doesNotMatch(pieces[0].text, /\$18|Before:/);
+  assert.match(changeParagraphs(changes).join("\n"), /Before: A spot costs \$18\./);
+});
+
 for (const example of cases)
   for (const onlyLink of [false, true])
     test(`${example.name}: ${onlyLink ? "link" : "quiz"}`, () => {
@@ -68,7 +116,7 @@ for (const example of cases)
       assert(text.includes(example.piece), text);
       assert.equal(text.split(example.piece).length - 1, 1, text);
       if (example.name.startsWith("a new towel")) {
-        assert(text.includes("New:\n" + example.piece + "\nThe rest of the list is in the house rules."), text);
+        assert(text.includes(example.piece + "\nThe rest of the list is in the house rules."), text);
         assert.doesNotMatch(text, /still apply/);
       }
       if (example.gone) {
@@ -153,7 +201,7 @@ for (const table of [false, true])
         const text = changeParagraphs(ruleChanges(before, after, null, decisions), onlyLink).join("\n");
         assert(text.includes("The rest of the list is in the house rules."), text);
         assert.doesNotMatch(text, /still apply/);
-        if (after.includes("No fees")) assert(text.includes("New:"), text);
+        if (after.includes("No fees")) assert(text.includes('New under "Fees at check-out:"'), text);
       }
     }
     const decisions = ruleChanges("", before, null).map((change) => ({

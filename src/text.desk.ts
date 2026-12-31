@@ -4,6 +4,7 @@ export const deskText = {
   "updates.title": "Rule changes this week",
   "updates.under": "Under this line",
   "updates.new": "New",
+  "updates.new.under": 'New under "{under}"',
   "updates.list.rest": "The rest of the list is in the house rules.",
   "updates.not.on.page": "Not on the page",
   "updates.check.earlier.unknown": "The earlier copy is unavailable. Compare this section with your original rules.",

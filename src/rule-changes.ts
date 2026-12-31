@@ -97,6 +97,10 @@ export type RuleChange = {
   after: string;
   /** The desk question's own line and context, without expanding a changed parent. */
   cardAfter?: string;
+  cardBefore?: string;
+  /** Only standing ancestors remain; there is no current item to announce. */
+  currentContextOnly?: boolean;
+  introduction?: { text: string; lines: number[] };
   /** Every whole sentence actually quoted as current wording, with its own place. Earlier quotes never count. */
   quotedNow: QuotedLine[];
   quotedBefore?: QuotedLine[];
@@ -491,7 +495,7 @@ const hasSimilarWording = (parts: Sentence[], opposite: Sentence[]) =>
   );
 
 /** Each paragraph stays on one row; list and table items keep separate rows. */
-export function quoteLines(lines: QuotedLine[]): string {
+export function quoteLines(lines: QuotedLine[], withBullets = false): string {
   const distinct = new Map(
     lines.map((line) => [JSON.stringify([line.order, line.place, line.key, line.context]), line]),
   );
@@ -502,7 +506,9 @@ export function quoteLines(lines: QuotedLine[]): string {
     .map(
       (some, index) =>
         (index === 0 && some[0].heading ? some[0].heading + ":\n" : "") +
-        (some[0].item && (paragraphs.size > 1 || lines.some((line) => line.order < some[0].order)) ? "- " : "") +
+        (some[0].item && (withBullets || paragraphs.size > 1 || lines.some((line) => line.order < some[0].order))
+          ? "- "
+          : "") +
         some.map((line) => line.text).join(" "),
     )
     .join("\n");
@@ -595,6 +601,8 @@ function describe(was: Sentence[], now: Sentence[], decisions: RuleDecision[], {
     }));
   const quotedBefore = proof(previousQuote, old),
     quotedNow = proof(currentQuote, current);
+  const cardNow = quoted(now, current, false);
+  const cardWas = [...quoted(was, old, false), ...cardNow.filter(isUnchanged).map((line) => line.partner!)];
   const beforeLines = edit.context || !listEdit || !now.length ? quotedBefore : proof(was, old);
   const replaced =
     now.length &&
@@ -604,6 +612,8 @@ function describe(was: Sentence[], now: Sentence[], decisions: RuleDecision[], {
       ? was.map((line) => line.text).join(" ")
       : undefined;
   const affected = now.length ? now : survivors.map((line) => line.partner!);
+  const newListItem =
+    !was.length && !!now.length && now.every((line) => line.parents.length && line.parents.every(isUnchanged));
   const listParents = new Set(
     [
       ...affected.map((line) => line.parents.at(-1)),
@@ -619,7 +629,19 @@ function describe(was: Sentence[], now: Sentence[], decisions: RuleDecision[], {
     heading: anchor.heading,
     before: quoteLines(beforeLines),
     after: quoteLines(quotedNow),
-    cardAfter: now.length ? quoteLines(proof(quoted(now, current, false), current)) : undefined,
+    cardBefore: was.length ? quoteLines(proof(cardWas, old)) : undefined,
+    cardAfter: now.length ? quoteLines(proof(cardNow, current)) : undefined,
+    currentContextOnly:
+      !now.length &&
+      !survivors.length &&
+      currentQuote.length > 0 &&
+      currentQuote.every((line) => was.some((removed) => removed.parents.includes(line.partner!))),
+    introduction: newListItem
+      ? {
+          text: now[0].intro,
+          lines: now[0].parents.map((line) => current.indexOf(line)),
+        }
+      : undefined,
     beforeLines,
     lists: [...listParents].map((parent) => ({
       id: current.indexOf(parent),
@@ -629,8 +651,7 @@ function describe(was: Sentence[], now: Sentence[], decisions: RuleDecision[], {
         ),
       ],
     })),
-    newListItem:
-      !was.length && !!now.length && now.every((line) => line.parents.length && line.parents.every(isUnchanged)),
+    newListItem,
     quotedNow,
     quotedBefore,
     removed: !now.length ? was.map((line) => line.text).join(" ") : undefined,

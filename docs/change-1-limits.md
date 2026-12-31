@@ -34,6 +34,8 @@ A short sentence added to a paragraph can be quoted alone. If "Never after dark.
 
 Check symbols, code blocks, titles and link addresses by hand. If the desk can't match an older check to both saved pages, it links to the current section or the rules page. Formatting, capitalization, commas, bullet order and equivalent clock times can go unnoticed.
 
+If a manual check remains after the page goes back to its earlier wording, compare it with the rules and press **Checked**. Earlier copies are not always available, and separate checks can remain for one section.
+
 ## Record each send right away
 
 **Copy message**, send it yourself and **Mark as sent** in the same tab. The app records the copy. It can't see outside edits, link visits or delivery. Without a copy, it asks for confirmation. Recording an older message after a newer one can hide a correction when a price changes back.

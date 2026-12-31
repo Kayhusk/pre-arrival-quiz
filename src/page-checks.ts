@@ -83,7 +83,7 @@ export function pageCheckKey(source: string) {
 
 export function unexplainedPlaces(before: string, after: string): string[] {
   if (pageCheckKey(before) === pageCheckKey(after)) return [];
-  return difference(before, after).places;
+  return difference(before, after);
 }
 
 function difference(before: string, after: string) {
@@ -94,7 +94,6 @@ function difference(before: string, after: string) {
     now = outsideSentences(after);
   findPartners(old, current);
   function changed(page: typeof old, parts: typeof was, other: typeof was) {
-    const lines = new Set<string>();
     for (const part of parts)
       if (!other.some(({ key }) => key === part.key)) {
         // A changed section with content is already on the rule cards.
@@ -105,7 +104,6 @@ function difference(before: string, after: string) {
         )
           continue;
         places.add(part.place);
-        lines.add(part.text);
       }
     for (const sentence of page) {
       const partner = sentence.partner;
@@ -129,27 +127,17 @@ function difference(before: string, after: string) {
         signs(sentence.text) !== signs(partner.text)
       ) {
         places.add(sentence.heading || partner.heading);
-        lines.add(
-          [
-            sentence.heading,
-            sentence.intro,
-            sentence.nearby,
-            sentence.step && sentence.step + ".",
-            sentence.paragraph.map((s) => s.text).join(" "),
-          ]
-            .filter(Boolean)
-            .join(" / "),
-        );
       }
     }
-    return [...lines];
   }
-  const details = { before: changed(old, was, now), after: changed(current, now, was) };
-  return { places: [...places], details };
+  changed(old, was, now);
+  changed(current, now, was);
+  return [...places];
 }
 
 export type PageCheck = {
   id: string;
+  ids?: string[];
   places: string[];
   details?: { before: string[]; after: string[]; historical: boolean };
   anchor?: string;
@@ -177,16 +165,19 @@ function plainSection(source: string) {
 
 /** A fallback still shows real sections, never a guessed earlier version. */
 function sectionText(source: string, places: string[]) {
-  if (places.includes("")) return source.trim() ? [plainSection(source)] : [];
   const lines = source.split("\n"),
     headings = outsideSentences(source).filter((part) => part.anchor);
-  return headings
-    .filter((part) => places.includes(part.place))
+  const opening = places.includes("")
+    ? plainSection(lines.slice(0, headings.find((part) => part.place)?.line ?? lines.length).join("\n"))
+    : "";
+  const sections = headings
+    .filter((part) => part.place && places.includes(part.place))
     .map((part) => {
       const end = headings.find((next) => next.line! > part.line! && next.level! <= part.level!)?.line ?? lines.length;
       return plainSection(lines.slice(part.line, end).join("\n"));
     })
     .filter(Boolean);
+  return [opening, ...sections].filter(Boolean);
 }
 
 const checkId = (building: string, before: string, after: string, seen: string) =>
@@ -245,7 +236,14 @@ export async function pendingPageChecks(
       historical: false,
     };
   }
-  return checks;
+  const distinct = new Map<string, PageCheck>();
+  for (const check of checks) {
+    const key = JSON.stringify([[...check.places].sort(), check.details]);
+    const prior = distinct.get(key);
+    if (prior) prior.ids = [...(prior.ids ?? [prior.id]), check.id];
+    else distinct.set(key, check);
+  }
+  return [...distinct.values()];
 }
 
 export async function checkPages(db: Queries, buildingId: string, ids: string[], now: Date) {

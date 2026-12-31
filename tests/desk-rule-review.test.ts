@@ -9,6 +9,7 @@ import { checkedRecordings } from "../src/quizzes.ts";
 import { handler } from "../src/http.ts";
 import { requestId } from "../src/idempotency.ts";
 import { topicsOf } from "../src/stay.ts";
+import { reviewPending } from "./desk-fixture.ts";
 
 const pages = Object.fromEntries(config.buildings.map((b) => [b.id, readFileSync(`rules/${b.rulesFile}`, "utf8")]));
 async function world() {
@@ -111,6 +112,28 @@ test("each question about a new list shows the line its answer decides", async (
       assert(article.includes(own), article);
       assert(!article.includes(other), article);
     }
+  } finally {
+    await w.close();
+  }
+});
+
+test("a fee replacement never marks unchanged check-in wording as changed", async () => {
+  const w = await world();
+  try {
+    w.edit(
+      "## Emergencies",
+      "## Locker fees\nCheck-in is at **3:00 PM**. Leave both keys on the counter. A missing key costs $60.\n\n## Emergencies",
+    );
+    await reviewPending(w.store, "harbor-lofts");
+    w.edit("A missing key costs $60.", "Fees at check-out:\n- Missing key: $90\n- Lock change: $40\n");
+    const desk = await w.desk();
+    const changed = desk.reviews.find((review) => review.unit.before.includes("missing key costs"))!;
+    assert(changed);
+    const html = await w.get();
+    const article = html.slice(html.indexOf(`id="review-${changed.id}"`)).split("</article>")[0];
+    assert(article.includes("Check-in is at 3:00 PM."), article);
+    assert.doesNotMatch(article, /<mark class="word-change">[^<]*(?:Check-in|3:00|Leave both keys)/);
+    assert.match(article.replace(/<[^>]*>/g, ""), /missing key costs|Missing key:/);
   } finally {
     await w.close();
   }

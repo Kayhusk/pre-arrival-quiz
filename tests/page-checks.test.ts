@@ -73,7 +73,7 @@ test("an older manual check without its page pair shows current words and names 
   }
 });
 
-test("a regrouped fee paragraph shows complete plain sections on both sides of its check", async () => {
+test("a regrouped fee paragraph is covered by its wording cards without a manual hint", async () => {
   const building = "pine-court";
   const before = "## Arrival\nCheck-in is at **3:00 PM**. Leave both keys on the counter. A missing key costs $60.\n";
   const after =
@@ -86,12 +86,53 @@ test("a regrouped fee paragraph shows complete plain sections on both sides of i
     page = after;
     const desk = await store.deskWithReviews(building);
     const html = deskPage(building, desk.rows, "", new Date(), undefined, desk.reviews, desk.pageChecks);
-    const hint = html.split('class="page-check"')[1]?.split("</form>")[0];
-    if (hint) {
-      assert.match(hint, /Before[^]*Check-in is at 3:00 PM[^]*missing key costs \$60/);
-      assert.match(hint, /Now[^]*Check-in is at 3:00 PM[^]*Missing key: \$90[^]*Lock change: \$40/);
-      assert.doesNotMatch(hint, /Not on the page|##|\*\*/);
+    assert.doesNotMatch(html, /class="page-check"/);
+    const cards = desk.reviews.map((review) => review.before + "\n" + review.after).join("\n");
+    assert.match(cards, /missing key costs \$60/);
+    assert.match(cards, /Missing key: \$90/);
+    assert.match(cards, /Lock change: \$40/);
+  } finally {
+    await store.close();
+  }
+});
+
+test("a page title check quotes only the text before the first named section", async () => {
+  const building = "harbor-lofts";
+  let page = "# House rules\nRead this before booking.\n## Arrival\nCheck-in is at 3 PM.\n";
+  const store = new Store("memory://", (id) => (id === building ? page : originals[id]));
+  try {
+    await store.init({ loadCheckedQuizzes: async () => [] });
+    await store.deskWithReviews(building);
+    page = page.replace("# House rules", "# House rules (winter)");
+    const checks = (await store.deskWithReviews(building)).pageChecks!;
+    assert(checks.length);
+    const text = checks.flatMap((check) => [...check.details!.before, ...check.details!.after]).join("\n");
+    assert.match(text, /House rules \(winter\)/);
+    assert.match(text, /Read this before booking/);
+    assert.doesNotMatch(text, /Arrival|Check-in/);
+  } finally {
+    await store.close();
+  }
+});
+
+test("identical displayed section checks share one hint and acknowledge both stored rows", async () => {
+  const building = "harbor-lofts";
+  const store = new Store("memory://", (id) => originals[id]);
+  try {
+    await store.init({ loadCheckedQuizzes: async () => [] });
+    for (const id of ["older-a", "older-b"]) {
+      await store.db.query("INSERT INTO page_checks(id,building_id,places) VALUES ($1,$2,$3)", [
+        id,
+        building,
+        JSON.stringify(["Parking"]),
+      ]);
     }
+    const desk = await store.deskWithReviews(building);
+    assert.equal(desk.pageChecks!.length, 1);
+    const check = desk.pageChecks![0];
+    assert.deepEqual(check.ids!.toSorted(), ["older-a", "older-b"]);
+    await checkPages(store.db, building, check.ids!, new Date());
+    assert.equal((await store.deskWithReviews(building)).pageChecks?.length ?? 0, 0);
   } finally {
     await store.close();
   }

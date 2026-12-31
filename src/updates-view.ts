@@ -103,10 +103,11 @@ function saidNo(topicId: string) {
 }
 
 function comparison(change: RuleChange) {
-  const { before, unit } = change;
+  const { unit } = change;
+  const before = change.cardBefore ?? change.before;
   const after = change.cardAfter ?? change.after;
   const piece = (text: string) => `<blockquote class="says">${h(text).replaceAll("\n", "<br>")}</blockquote>`;
-  const under = change.removedUnder && ruleKey(after) === ruleKey(change.removedUnder);
+  const under = change.currentContextOnly || (change.removedUnder && ruleKey(after) === ruleKey(change.removedUnder));
   if (!unit.after && !change.contextRemoval)
     return `${after ? `<h4>${h(t(under ? "updates.under" : "updates.now"))}</h4>${piece(after)}` : ""}<h4>${h(t("updates.gone"))}</h4>${piece(change.removed ?? before.slice(after.length).trim())}`;
   if (!before) return `<h4>${h(t("updates.added"))}</h4>${piece(after)}`;
@@ -270,7 +271,7 @@ export function changesPanel(
     ...new Map(recent.flatMap((row) => row.updates?.pageChecks ?? []).map((check) => [check.id, check])).values(),
   ];
   const checkLine = checks.length
-    ? `<div class="page-check">${checks.map((check) => checkDetails(buildingId, check)).join("")}<form method="post" action="/desk/page-checks">${hidden("requestId", requestId())}${hidden("buildingId", buildingId)}${hidden("checkIds", JSON.stringify(checks.map((check) => check.id)))}<button class="plain">${h(t("updates.checked"))}</button></form></div>`
+    ? `<div class="page-check">${checks.map((check) => checkDetails(buildingId, check)).join("")}<form method="post" action="/desk/page-checks">${hidden("requestId", requestId())}${hidden("buildingId", buildingId)}${hidden("checkIds", JSON.stringify(checks.flatMap((check) => check.ids ?? [check.id])))}<button class="plain">${h(t("updates.checked"))}</button></form></div>`
     : "";
   return {
     count: due.length,

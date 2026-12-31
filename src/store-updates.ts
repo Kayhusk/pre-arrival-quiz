@@ -131,32 +131,48 @@ export function updateMessage(row: DeskRow, changes: RuleChange[], today: string
 }
 
 /** The changes as a guest reads them, under the headings of the rules page. */
-export function changeParagraphs(changes: RuleChange[], onlyHasLink = false) {
+export function changePieces(changes: RuleChange[], onlyHasLink = false) {
   const texts = new Map<string, RuleChange[]>();
   for (const change of changes.filter(isDue)) {
     const label = JSON.stringify([changeLabel(change), change.heading]);
     texts.set(label, [...(texts.get(label) ?? []), change]);
   }
-  return [...texts.values()].map((some) => {
+  const groups = [...texts.values()].flatMap((some) => {
+    if (!some.every((change) => change.newListItem)) return [some];
+    const lists = new Map<string, RuleChange[]>();
+    for (const change of some) {
+      const key = JSON.stringify(change.introduction?.lines ?? []);
+      lists.set(key, [...(lists.get(key) ?? []), change]);
+    }
+    return [...lists.values()];
+  });
+  return groups.map((some) => {
     const current = quoteLines(some.flatMap((change) => change.quotedNow));
     const source = current.startsWith(some[0].heading + ":\n") ? undefined : some[0];
-    return [changeLabel(some[0]), pieceText(some, onlyHasLink), source && changeSource(source)]
-      .filter(Boolean)
-      .join("\n");
+    return { label: changeLabel(some[0]), source: source ? changeSource(source) : "", ...pieceText(some, onlyHasLink) };
   });
 }
+
+/** Text messages keep earlier words beside the current piece; guest pages may fold them. */
+export const changeParagraphs = (changes: RuleChange[], onlyHasLink = false) =>
+  changePieces(changes, onlyHasLink).map((piece) =>
+    [piece.label, piece.message, piece.source].filter(Boolean).join("\n"),
+  );
 
 function pieceText(changes: RuleChange[], onlyHasLink: boolean) {
   const removed = changes.filter((change) => !change.unit.after || (onlyHasLink && change.replaced));
   const before = !onlyHasLink
     ? quoteLines(changes.filter((c) => c.unit.after && c.before && !c.wordingOnly).flatMap((c) => c.beforeLines))
     : "";
+  const added = changes.every((change) => change.newListItem);
+  const introduction = added ? changes[0].introduction : undefined;
   const shown = changes.flatMap((change) =>
-    !change.unit.after && change.removedUnder && ruleKey(change.after) === ruleKey(change.removedUnder)
+    change.currentContextOnly ||
+    (!change.unit.after && change.removedUnder && ruleKey(change.after) === ruleKey(change.removedUnder))
       ? []
-      : change.quotedNow,
+      : change.quotedNow.filter((line) => !introduction?.lines.includes(line.order)),
   );
-  const after = quoteLines(shown);
+  const after = quoteLines(shown, !!introduction);
   const gone = removed.map((change) =>
     t(change.removedUnder ? "updates.removed.under" : "updates.removed.message", {
       before: change.removed ?? change.replaced ?? change.before,
@@ -164,14 +180,13 @@ function pieceText(changes: RuleChange[], onlyHasLink: boolean) {
     }),
   );
   const context = after.includes("\n") || changes.some((change) => !!change.unit.context);
-  const added = changes.every((change) => change.newListItem);
   const newList =
     changes.every((change) => !change.unit.before && !!change.unit.after && !change.wordingOnly) &&
     changes.some((change) => change.lists.length);
   const current = !after
     ? ""
     : added
-      ? `${t("updates.new")}:\n${after}`
+      ? `${introduction ? t("updates.new.under", { under: introduction.text }) : t("updates.new") + ":"}\n${after}`
       : newList && !onlyHasLink
         ? `${t("updates.added.message", { after: "" }).trim()}\n${after}`
         : removed.length || before || (!onlyHasLink && context)
@@ -192,7 +207,10 @@ function pieceText(changes: RuleChange[], onlyHasLink: boolean) {
     ? t("updates.list.rest")
     : "";
   if (rest && !current && gone.length) gone[gone.length - 1] += "\n" + rest;
-  return [
+  const text = [...gone, current && [current, rest].filter(Boolean).join("\n"), ...earlier]
+    .filter(Boolean)
+    .join("\n\n");
+  const message = [
     ...gone,
     [
       before && `${t("updates.before")}:${before.includes("\n") ? "\n" : " "}${before}`,
@@ -204,9 +222,10 @@ function pieceText(changes: RuleChange[], onlyHasLink: boolean) {
   ]
     .filter(Boolean)
     .join("\n\n");
+  return { before, text, message };
 }
 
-export const changeText = (change: RuleChange, onlyHasLink: boolean) => pieceText([change], onlyHasLink);
+export const changeText = (change: RuleChange, onlyHasLink: boolean) => pieceText([change], onlyHasLink).message;
 
 export const changeHeading = (change: RuleChange) => change.heading || t("updates.house");
 /** The heading, and "If you come by car" for somebody who hasn't said so. */
