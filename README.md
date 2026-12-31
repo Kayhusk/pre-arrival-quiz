@@ -26,8 +26,10 @@ All guests and bookings are made up; use invented names. My AI key runs until 28
 ```sh
 git clone --branch change-1 --single-branch https://github.com/Kayhusk/pre-arrival-quiz.git
 cd pre-arrival-quiz
-npm ci && npm run build && npm start   # Node 24
+npm ci && npm start   # Node 24
 ```
+
+`npm run build` runs the type check, all tests and the format check, and takes a few minutes.
 
 Open `http://127.0.0.1:8813`; `npm run seed:demo` in a second terminal adds sample guests. Both sample buildings read the rules files in this folder by default, so local edits appear without changing settings or calling GitHub. For another rules page, change `rulesUrl` in `config.json`, restart, and open **Manager > Questions**.
 
