@@ -8,7 +8,8 @@ export const homeText = {
   "home.try": "Try it as a guest",
   "home.staff": "For staff",
   "home.open": "On this computer, both staff areas are open without a code.",
-  "home.demo": "Staff pages of this demo are open on purpose so anybody can try them. Guests are made up.",
+  "home.demo":
+    "Staff pages of this demo are open without a code, on purpose so anybody can try them. Guests are made up.",
   "home.limit": "There are no more sample guests today. Please try again tomorrow, or add a booking at the front desk.",
   "nav.home": "Home",
   "nav.desk": "Front desk",
