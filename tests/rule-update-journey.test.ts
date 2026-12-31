@@ -258,6 +258,15 @@ test("upgrade an old database with a real sent mark without inventing its text o
   }
   let page = originals["harbor-lofts"];
   const store = new Store(db, (id) => (id === "harbor-lofts" ? page : originals[id]));
+  const currentReader = store.rules;
+  // The pre-upgrade app read its file; the editor tables do not exist in this old-schema fixture yet.
+  store.rules = async (id) => ({
+    text: originals[id],
+    hash: sourceHash(originals[id]),
+    cached: false,
+    recordedAt: null,
+    confirmed: true,
+  });
   // Write the old fixture with its old schema; current init also seeds reader decisions,
   // whose column deliberately doesn't exist until the upgrade below.
   for (const quiz of checkedRecordings((id) => originals[id])) {
@@ -278,6 +287,7 @@ test("upgrade an old database with a real sent mark without inventing its text o
       [arrival.id, attempt.id, sent],
     );
     await migrate(db);
+    store.rules = currentReader;
     await store.init({ loadCheckedQuizzes: async () => checkedRecordings((id) => originals[id]) });
     let row = (await store.desk("harbor-lofts")).find((r) => r.arrival.id === arrival.id)!;
     assert.equal(Date.parse(row.actions.messageSentAt!), Date.parse(sent));

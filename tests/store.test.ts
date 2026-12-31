@@ -269,7 +269,8 @@ test("the desk asks the database the same few questions for one guest and for th
     assert.equal(thirty.rows.length, 30);
     assert.equal(thirty.asked, one.asked);
     // Rules pages and the action journal are read per building, never per guest.
-    assert(one.asked <= 10);
+    // One indexed lookup selects a manager-saved rules page, independent of guest count.
+    assert(one.asked <= 11);
     const of = (i: number) => thirty.rows.find((r) => r.arrival.guestName === `Guest ${i}`)!;
     // Closed before the answers came: open again, with the new answers. Sent: stays sent. No answers: nothing carried over.
     assert(of(1).state === "contact" && !of(1).actions.settledAt && of(1).actions.revision === 0);
