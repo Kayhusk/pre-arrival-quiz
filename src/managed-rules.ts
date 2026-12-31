@@ -8,6 +8,7 @@ import { editRulesText, validRulesText } from "./rules-editing.ts";
 import type { RulesEditState } from "./rules-edit-view.ts";
 import type { Store } from "./store.ts";
 import { withUpdates } from "./store-updates.ts";
+import { reuseQuiz } from "./reuse-quiz.ts";
 
 type Version = {
   version: string;
@@ -174,6 +175,7 @@ export async function saveRules(store: Store, input: RulesInput, identity: Reque
       quizzes,
       () => [],
     );
+    await reuseQuiz(tx, id, sourceHash(body));
     return { version: next };
   });
 }

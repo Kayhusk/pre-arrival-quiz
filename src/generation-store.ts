@@ -215,6 +215,7 @@ export class GenerationStore {
   }
   private async activate(tx: Queries, quiz: Quiz, baseId: string | null, proof?: Pick<Draft, "matches" | "known">) {
     validateQuiz(quiz);
+    await tx.query("INSERT INTO rule_documents(building_id) VALUES ($1) ON CONFLICT DO NOTHING", [quiz.buildingId]);
     await tx.query("SELECT building_id FROM rule_documents WHERE building_id=$1 FOR SHARE", [quiz.buildingId]);
     const edited = await managedRules(tx, quiz.buildingId);
     const current =
