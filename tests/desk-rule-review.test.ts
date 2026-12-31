@@ -10,6 +10,7 @@ import { handler } from "../src/http.ts";
 import { requestId } from "../src/idempotency.ts";
 import { topicsOf } from "../src/stay.ts";
 import { reviewPending } from "./desk-fixture.ts";
+import { changesPanel, changeAudience } from "../src/updates-view.ts";
 
 const pages = Object.fromEntries(config.buildings.map((b) => [b.id, readFileSync(`rules/${b.rulesFile}`, "utf8")]));
 async function world() {
@@ -94,6 +95,172 @@ const card = (html: string, id: string) =>
     .slice(html.indexOf(`id="arrival-${id}"`))
     .split('<li class="arrival')[0]
     .split("</section>")[0];
+
+test("an unsent clock change stays in the review list after an unrelated wording decision", async () => {
+  const w = await world();
+  try {
+    const sam = await w.add("Sam", true);
+    const mia = await w.add("Mia", false);
+    await w.send(sam.id);
+    await w.send(mia.id);
+    w.edit("Quiet hours are **10:00 PM", "Quiet hours are **11:00 PM");
+    await w.desk();
+    w.edit("Trash goes down the chute on each floor.", "Use the chute on each floor for trash.");
+    await reviewPending(w.store, "harbor-lofts", "unchanged");
+    const { rows, reviews } = await w.desk();
+    assert(rows.every((row) => row.message.includes("11:00 PM")));
+    const noise = reviews.find((change) => /quiet hours/i.test(change.before));
+    assert(noise, "the list must retain the clock change while messages still owe it");
+    const html = (await w.get()).split('id="rule-updates"')[1] ?? "";
+    assert.match(html.replace(/<[^>]*>/g, ""), /11:00 PM/);
+    assert.match(html, /Change who this is for/);
+    await w.store.setAudience("harbor-lofts", noise.pageHash, noise.id, false, "unchanged", noise.revision);
+    const changed = (await w.desk()).rows;
+    assert.doesNotMatch(changed.find((row) => row.arrival.id === sam.id)!.message, /11:00 PM/);
+    assert.doesNotMatch(changed.find((row) => row.arrival.id === mia.id)!.message, /11:00 PM/);
+  } finally {
+    await w.close();
+  }
+});
+
+test("Nobody feedback describes this answer even while an earlier update is owed", async () => {
+  const w = await world();
+  try {
+    const sam = await w.add("Sam", true);
+    await w.send(sam.id);
+    w.edit("Quiet hours are **10:00 PM", "Quiet hours are **11:00 PM");
+    await w.desk();
+    w.edit("Trash goes down the chute on each floor.", "Use the chute on each floor for trash.");
+    const change = (await w.desk()).reviews.find((c) => c.pending)!;
+    const response = await w.post({
+      changeId: change.id,
+      pageHash: change.pageHash,
+      revision: change.revision,
+      state: "unchanged",
+    });
+    assert.equal(response.status, 303);
+    const html = await (await fetch(new URL(response.headers.get("location")!, w.base))).text();
+    assert.match(html, /Saved\. Nobody needs a message about this change\./);
+    assert.match(html, /Noise changed/);
+    assert.doesNotMatch(html, /Saved\. 1 guest needs a message now/);
+  } finally {
+    await w.close();
+  }
+});
+
+test("the next arrival keeps weekday and month capitals in the open question", async () => {
+  const w = await world();
+  try {
+    await w.add("Sam", true);
+    w.edit("## Noise", "## Noise\n- Please close the courtyard gate at night.");
+    const { rows, reviews } = await w.desk();
+    const panel = changesPanel(
+      "harbor-lofts",
+      rows.map((row) => ({ ...row, arrival: { ...row.arrival, arrivalDate: "2027-01-08" } })),
+      new Date("2026-12-30T20:00:00Z"),
+      { guest: "", did: "", review: true },
+      reviews,
+    );
+    assert.match(panel.notice, /Sam arrives Fri, Jan 8/);
+  } finally {
+    await w.close();
+  }
+});
+
+for (const sent of [false, true])
+  test(
+    "an open question names " +
+      (sent ? "the decision rather than an already sent message" : "the waiting first message"),
+    async () => {
+      const w = await world();
+      try {
+        const sam = await w.add("Sam", true);
+        if (sent) await w.send(sam.id);
+        w.edit(
+          "Vehicles taller than **2.0 m** do not fit in the garage.",
+          "The garage cannot take vehicles taller than **2.0 m**.",
+        );
+        const html = card(await w.get(), sam.id);
+        assert.match(
+          html,
+          sent
+            ? /A rule changed\. First say who needs to know\./
+            : /This message waits\. First say who the rule change is for\./,
+        );
+        if (sent) assert.doesNotMatch(html, /This message waits/);
+      } finally {
+        await w.close();
+      }
+    },
+  );
+
+test("a sent removal is informed, while a new booking's first link proves no removal message", async () => {
+  const w = await world();
+  try {
+    const sam = await w.add("Sam", true);
+    await w.send(sam.id);
+    const link = await w.store.createArrival({
+      buildingId: "harbor-lofts",
+      guestName: "Link guest",
+      arrivalDate: "2026-12-31",
+    });
+    const sendLink = async () => {
+      const row = (await w.desk()).rows.find((row) => row.arrival.id === link.id)!;
+      await w.store.mark(link.id, null, "sent", "", row.actions.revision, row.updates!.copy);
+    };
+    await sendLink();
+    w.edit("- Street parking is metered from 8:00 AM to 8:00 PM, Monday to Saturday, and free on Sundays.\n", "");
+    await reviewPending(w.store, "harbor-lofts", "everybody");
+    const removal = (await w.desk()).reviews.find((c) => !c.unit.after)!;
+    await w.send(sam.id);
+    assert.match((await w.desk()).rows.find((row) => row.arrival.id === link.id)!.message, /no longer applies/);
+    await sendLink();
+    const fresh = await w.store.createArrival({
+      buildingId: "harbor-lofts",
+      guestName: "New guest",
+      arrivalDate: "2026-12-31",
+    });
+    const before = (await w.desk()).rows.find((row) => row.arrival.id === fresh.id)!;
+    assert.doesNotMatch(before.message, /no longer applies/);
+    await w.store.mark(fresh.id, null, "sent", "", before.actions.revision, before.updates!.copy);
+    const { rows, reviews } = await w.desk();
+    const current = reviews.find((c) => c.id === removal.id)!;
+    const audience = changeAudience(current, rows);
+    assert.deepEqual(audience.leftOut.find(({ row }) => row.arrival.id === sam.id)!.reasons, ["Already informed"]);
+    assert.deepEqual(audience.leftOut.find(({ row }) => row.arrival.id === link.id)!.reasons, ["Already informed"]);
+    assert.deepEqual(audience.leftOut.find(({ row }) => row.arrival.id === fresh.id)!.reasons, [
+      "Not in the rules they got last",
+    ]);
+    const sent = rows.find((row) => row.arrival.id === sam.id)!;
+    await w.store.mark(sam.id, sent.attempt!.id, "undo", "", sent.actions.revision);
+    const undone = await w.desk();
+    assert(
+      changeAudience(
+        undone.reviews.find((c) => c.id === removal.id)!,
+        undone.rows,
+      ).toTell.some((row) => row.arrival.id === sam.id),
+    );
+  } finally {
+    await w.close();
+  }
+});
+
+test("a guest who knew everything never has an imaginary first message waiting", async () => {
+  const w = await world();
+  try {
+    const mia = await w.add("Mia", false);
+    const before = (await w.desk()).rows.find((row) => row.arrival.id === mia.id)!;
+    assert.equal(before.state, "ok");
+    assert.equal(before.message, "");
+    assert.equal(before.actions.messageSentAt, null);
+    w.edit("## Noise", "## Noise\n- Please close the courtyard gate at night.");
+    const html = card(await w.get(), mia.id);
+    assert.match(html, /A rule changed\. First say who needs to know\./);
+    assert.doesNotMatch(html, /This message waits/);
+  } finally {
+    await w.close();
+  }
+});
 
 test("renaming a section cannot retire an unsent price or ask about it again", async () => {
   const w = await world();
@@ -266,7 +433,7 @@ test("a pending sentence has seven unselected choices; HTTP Save, stale Save and
     assert.equal((html.match(/type="radio"/g) ?? []).length, 7);
     assert(!/type="radio"[^>]*checked/.test(html));
     assert.match(own, /booked a day ahead/);
-    assert.match(own, /This message waits/);
+    assert.match(own, /A rule changed\. First say who needs to know\./);
     assert(!own.includes("data-copy=") && !own.includes('value="sent"'));
     const review = (await w.desk()).reviews.find((c) => c.pending)!;
     const fields = { pageHash: review.pageHash, changeId: review.id, revision: review.revision };

@@ -207,7 +207,7 @@ export function deskPage(
     const actionsHtml = active
       ? `${copy(row)}${form(row, button(row, "sent", t("desk.sent")))}`
       : waiting
-        ? `<p class="held-message"><a href="/desk?building=${h(b.id)}&review=1#rule-questions">${h(t("desk.held"))}</a></p>`
+        ? `<p class="held-message"><a href="/desk?building=${h(b.id)}&review=1#rule-questions">${h(t((!actions.messageSentAt && row.state !== "ok") || due.length || row.updates?.changes.some((change) => change.blockedBy?.length) ? "desk.held" : "desk.pending.rule"))}</a></p>`
         : "";
     const arranged = row.state === "contact" || row.arrange || actions.settledAt || row.updates?.arrangementNeedsCheck;
     const resolve =

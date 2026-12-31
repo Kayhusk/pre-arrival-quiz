@@ -98,7 +98,7 @@ async function building(house = harbor, days = 0) {
         for (const change of all.filter((one) => some.some(({ id }) => id === one.id)))
           assert.doesNotMatch(
             changeAudience(change, row).leftOut[0].reasons.join(),
-            /Already informed|Already in their copy/,
+            /Already informed|Already in the rules they got last/,
           );
       },
       /** They have today's words: nothing is due, and they aren't listed as left out. */

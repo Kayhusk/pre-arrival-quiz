@@ -414,7 +414,7 @@ test("audience reasons compare this rule with the saved copy, not the whole curr
     await w.mark("sent");
     w.set(w.page() + "\n## Office\nThe front desk closes at 9 PM.\n");
     row = await w.row();
-    assert.deepEqual(changeAudience(removed, [row]).leftOut[0].reasons, ["Not in their copy"]);
+    assert.deepEqual(changeAudience(removed, [row]).leftOut[0].reasons, ["Already informed"]);
   } finally {
     await w.store.close();
   }

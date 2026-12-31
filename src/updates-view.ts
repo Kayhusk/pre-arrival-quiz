@@ -79,8 +79,23 @@ export function changeAudience(change: RuleChange & Partial<Pick<Review, "exclud
   return { toTell, leftOut };
 }
 
-function savedReason({ unit }: RuleChange, row: DeskRow) {
-  if (!unit.after) return t("updates.left.absent");
+function savedReason(change: RuleChange, row: DeskRow) {
+  const { unit } = change;
+  if (!unit.after) {
+    const updates = row.updates!;
+    const last = updates.history.find(
+      (mark) => !mark.undoneAt && ["message", "invite"].includes(mark.kind) && mark.pageHash === updates.baselineHash,
+    );
+    const lines = unit.members ?? unit.before.split("\n").map((before) => ({ ...unit, before }));
+    const keys = lines.map((line) => readerId(line.from ?? line.place, line.before));
+    const told =
+      updates.baselineKind !== "quiz" &&
+      !!last &&
+      keys.length > 0 &&
+      keys.every((key) => updates.previouslyCovered?.has(key) && !updates.covered?.has(key)) &&
+      !last.leftOut.some((item) => sameRule(item, unit));
+    return t(told ? "updates.left.told" : "updates.left.absent");
+  }
   const { covered, baselineKind } = row.updates!;
   const lines =
     unit.members ?? unit.after.split("\n").map((after) => ({ place: unit.place, after, context: unit.context }));
@@ -269,6 +284,13 @@ export function changesPanel(
   const next = recent
     .filter((row) => row.arrival.arrivalDate >= when.today && nextIds.has(row.arrival.id))
     .sort((a, b) => a.arrival.arrivalDate.localeCompare(b.arrival.arrivalDate))[0];
+  const nextDay = next ? when.day(next.arrival.arrivalDate) : "";
+  const saved =
+    just.change &&
+    reviews.find(
+      (change) =>
+        change.id === just.change || change.decision?.edit === just.change || change.decision?.id === just.change,
+    );
   const feedback =
     just.did === "pick"
       ? t("updates.pick")
@@ -277,21 +299,24 @@ export function changesPanel(
         : just.did === "review_changed"
           ? t("updates.stale")
           : just.did === "audience"
-            ? t(due.length === 0 ? "updates.saved.none" : due.length === 1 ? "updates.saved.one" : "updates.saved", {
-                n: due.length,
-              })
+            ? t(
+                saved && ["unchanged", "nobody", "metadata"].includes(saved.decision?.audience ?? "")
+                  ? "updates.saved.nobody"
+                  : due.length === 0
+                    ? "updates.saved.none"
+                    : due.length === 1
+                      ? "updates.saved.one"
+                      : "updates.saved",
+                {
+                  n: due.length,
+                },
+              )
             : "";
-  const saved =
-    just.change &&
-    reviews.find(
-      (change) =>
-        change.id === just.change || change.decision?.edit === just.change || change.decision?.id === just.change,
-    );
   const result = feedback
     ? `<div class="review-saved"><p role="status" tabindex="-1">${h(feedback)}</p>${just.did === "audience" && saved ? undoChoice(saved, buildingId) : ""}</div>`
     : "";
   const notice = waiting.length
-    ? `<section class="review-notice"><p>${h(t(waiting.length === 1 ? "updates.waiting.one" : "updates.waiting.many", { n: waiting.length }))}${next ? ` ${h(t("updates.next", { name: next.arrival.guestName, day: when.day(next.arrival.arrivalDate).toLowerCase() }))}` : ""}</p><a class="button main" href="/desk?building=${h(buildingId)}&review=1#rule-questions" data-review-toggle data-open="${h(t("updates.choose"))}" data-close="${h(t("updates.close"))}" aria-expanded="${!!just.review}" aria-controls="rule-questions">${h(t(just.review ? "updates.close" : "updates.choose"))}</a><div id="rule-questions"${just.review ? "" : " hidden"}>${waiting.map((change) => reviewCard(change, buildingId)).join("")}</div></section>`
+    ? `<section class="review-notice"><p>${h(t(waiting.length === 1 ? "updates.waiting.one" : "updates.waiting.many", { n: waiting.length }))}${next ? ` ${h(t("updates.next", { name: next.arrival.guestName, day: [t("desk.day.today"), t("desk.day.tomorrow")].includes(nextDay) ? nextDay.toLowerCase() : nextDay }))}` : ""}</p><a class="button main" href="/desk?building=${h(buildingId)}&review=1#rule-questions" data-review-toggle data-open="${h(t("updates.choose"))}" data-close="${h(t("updates.close"))}" aria-expanded="${!!just.review}" aria-controls="rule-questions">${h(t(just.review ? "updates.close" : "updates.choose"))}</a><div id="rule-questions"${just.review ? "" : " hidden"}>${waiting.map((change) => reviewCard(change, buildingId)).join("")}</div></section>`
     : due.length
       ? `<p class="review-notice">${h(t("updates.notice.due", { topics: unique(due.flatMap((row) => pendingUpdates(row).map(changeHeading))).join(", "), count: t(due.length === 1 ? "updates.to.one" : "updates.to.many", { n: due.length }) }))} <a href="#rule-updates">${h(t("updates.read.changes"))}</a></p>`
       : "";

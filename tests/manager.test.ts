@@ -209,9 +209,12 @@ test("changed option evidence retires only those answers, even when the saved pa
     const changed = await store.manager(building);
     assert.equal(changed.firstAttempts, 2);
     assert.equal(changed.earlierAttempts, 0);
-    assert.equal(changed.earlierAnswers, 2);
+    assert.equal(changed.earlierAnswers, 1);
     assert(!changed.rules.some((r) => r.ruleId === "pool-access"));
-    assert.match(managerPage(building, changed), /2 answers/);
+    assert.match(
+      managerPage(building, changed),
+      /Earlier answers to 1 question aren&#39;t counted here, because its rule changed\./,
+    );
     await changeQuiz(store, (quiz) => {
       quiz.rulesText = rules;
       quiz.rulesHash = sourceHash(rules);
@@ -267,7 +270,7 @@ test("two questions about one rule still count the guest once, and the quote fol
     const partial = await store.manager(building);
     const one = partial.rules.find((r) => r.ruleId === "pool-access")!;
     assert.deepEqual([one.shown, one.wrong, one.questions.length, one.before], [1, 1, 1, null]);
-    assert.match(managerPage(building, partial), /1 answer is left out/);
+    assert.match(managerPage(building, partial), /Earlier answers to 1 question aren&#39;t counted here/);
   } finally {
     await store.close();
   }

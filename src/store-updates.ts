@@ -73,6 +73,8 @@ export type Updates = {
   baselineHash: string | null;
   /** Sentences in the guest's saved version, excluding anything left out. */
   covered?: ReadonlySet<string>;
+  /** Words covered by an earlier copy before the latest recorded message. */
+  previouslyCovered?: ReadonlySet<string>;
   baselineKind?: "message" | "invite" | "quiz";
   pageHash: string;
   copy: MessageCopy;
@@ -422,12 +424,23 @@ export async function withUpdates(
       }
     }
     holdIncompleteQuotes(changes);
+    const previouslyCovered = new Set<string>();
+    if (inHand) {
+      const earlier = messages
+        .slice(messages.findIndex((mark) => mark.id === inHand.id) + 1)
+        .filter((mark) => !mark.undoneAt && ["message", "invite"].includes(mark.kind));
+      for (const mark of earlier)
+        for (const key of coveredBy(mark.pageHash, mark.leftOut) ?? []) previouslyCovered.add(key);
+      if (finished && Date.parse(finished.at) <= Date.parse(inHand.recordedAt!))
+        for (const key of coveredBy(finished.page) ?? []) previouslyCovered.add(key);
+    }
     updates.set(arrival.id, {
       changes,
       observed,
       pageChecks,
       baselineHash,
       covered: coveredBy(baselineHash, inHand?.leftOut),
+      previouslyCovered,
       baselineKind: inHand ? (inHand.kind === "message" ? "message" : "invite") : finished ? "quiz" : undefined,
       pageHash: hash,
       copy: {
@@ -489,7 +502,7 @@ export async function withUpdates(
   const cards = new Map(observed.map((c) => [key(c), c]));
   for (const row of rows) {
     for (const change of row.updates!.changes) {
-      if ((!change.decision && !change.pending) || cards.has(key(change))) continue;
+      if ((!change.decision && !change.pending && !isDue(change)) || cards.has(key(change))) continue;
       cards.set(key(change), { ...change, conditional: [], excluded: [] });
     }
   }

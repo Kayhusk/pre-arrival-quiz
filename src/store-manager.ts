@@ -24,8 +24,8 @@ export async function manager(this: Store, buildingId: string, { includeDemo = t
   const earlier = new Map<string, { shown: number; didntKnow: number }>();
   const byQuiz = new Map<string, Map<string, RuleCount>>();
   let firstAttempts = 0,
-    earlierAttempts = 0,
-    earlierAnswers = 0;
+    earlierAttempts = 0;
+  const earlierQuestions = new Set<string>();
   // The writer's non-demo report still requires a live, exact page match.
   const forManager = includeDemo;
   if (forManager || !current.cached) {
@@ -59,7 +59,8 @@ export async function manager(this: Store, buildingId: string, { includeDemo = t
         );
         retained.set(quiz.id, kept);
       }
-      earlierAnswers += quiz.questions.length - kept.size;
+      for (const question of quiz.questions)
+        if (!kept.has(question.id)) earlierQuestions.add(JSON.stringify([quiz.id, question.id]));
       if (kept.size) firstAttempts++;
       else earlierAttempts++;
       // Count a guest once per rule, even if a quiz asks about it twice.
@@ -176,7 +177,7 @@ export async function manager(this: Store, buildingId: string, { includeDemo = t
     rulesReadAt: current.recordedAt,
     firstAttempts,
     earlierAttempts,
-    earlierAnswers,
+    earlierAnswers: earlierQuestions.size,
     totalArrivals: Number(counted.count),
     demoCount: Number(counted.samples),
     firstDay: counted.first,
