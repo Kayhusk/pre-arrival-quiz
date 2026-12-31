@@ -346,6 +346,7 @@ button:disabled {opacity:.65;cursor:wait}
   letter-spacing: -.033em;
 }
 .directory h2 { margin: 1.25rem .75rem 1rem; }
+.directory .place > p { margin-inline: 1.25rem; text-wrap: balance; }
 .directory nav, .booking nav {
   display: flex;
   flex-wrap: wrap;

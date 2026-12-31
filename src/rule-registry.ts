@@ -104,7 +104,7 @@ export function rulesFromQuizzes(previous: Quiz[]): KnownRule[] {
 export async function knownRules(db: Queries, buildingId: string, previous: Quiz[]): Promise<KnownRule[]> {
   const saved = (
     await db.query<KnownRule>(
-      "SELECT id,meaning,section,topics,evidence,applicability,retired FROM building_rules WHERE building_id=$1 ORDER BY id",
+      "SELECT id,meaning,section,topics,evidence,applicability,retired FROM building_rules WHERE building_id=$1 AND evidence <> '[]' ORDER BY id",
       [buildingId],
     )
   ).rows;

@@ -10,9 +10,10 @@ import { demoArrival } from "./demo-date.ts";
 import type { DeskRow, Issue, Question, Quiz } from "./model.ts";
 import type { RulesState } from "./rule-source.ts";
 import type { DeskRecord } from "./store-queries.ts";
-import { isDue } from "./rule-changes.ts";
+import { isDue, ruleChanges, ruleKey, type RuleChange } from "./rule-changes.ts";
 import { updateMessage, changeParagraphs, checksArrangement, type Updates } from "./store-updates.ts";
 import type { Line } from "./message.ts";
+import { t } from "./text.ts";
 
 /** What stands for the whole house at this moment. */
 export type HouseNow = {
@@ -31,6 +32,7 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
     { topics } = config;
   const stands = onPage(currentRules.text),
     named = stayQuestions(topics, currentRules.text);
+  const comparisons = new Map<string, RuleChange[]>();
   const quizPaused = currentQuiz?.rulesHash !== currentRules.hash;
   // Marks on a sample guest count on the day they were made, or the sample desk is empty after one visitor.
   const isToday = (at: string | null) => at !== null && dayInZone(building.timeZone, new Date(at)) === today;
@@ -65,11 +67,22 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
                     topics.some((topic) => topic.id === id && topic.stay && !topic.stay.onlyAdds),
                 ),
             });
-        const says = (
+        const evidence =
           isMissed(result) || isHalf(result)
-            ? correction(question, result, currentRules.text)
-            : wholeRules(currentRules.text, question.quotes)
-        ).filter(stands);
+            ? correction(question, result, quiz!.rulesText)
+            : wholeRules(quiz!.rulesText, question.quotes);
+        const says = evidence.flatMap((rule) => {
+          if (stands(rule)) return [rule];
+          if (!comparisons.has(quiz!.id))
+            comparisons.set(quiz!.id, ruleChanges(quiz!.rulesText, currentRules.text, null));
+          return comparisons
+            .get(quiz!.id)!
+            .filter(
+              (c) =>
+                c.before && (ruleKey(c.before).includes(ruleKey(rule)) || ruleKey(rule).includes(ruleKey(c.before))),
+            )
+            .map((c) => (c.unit.after ? c.after : t("updates.removed.card")));
+        });
         return { question, result, knew: !isMissed(result) && !isHalf(result), applies, place, works, says };
       })
       .filter((i) => i.place.place !== "none" || !i.knew);
@@ -153,6 +166,12 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
       blank,
       rulesOnly: !quiz || (quizPaused && !attempt),
       page: currentRules.text,
+      // Skip irrelevant lines in ordinary advice without losing other corrections.
+      adviceRules: house.updates
+        ?.get(arrival.id)
+        ?.changes.filter((c) => !c.pending && (c.excluded.length || c.currentAudience === "metadata"))
+        .map((c) => c.after)
+        .filter(Boolean),
     };
     const row: DeskRow = {
       arrival,
@@ -166,6 +185,7 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
       help,
       blank,
       message: deskMessage(line),
+      messageState: "none",
       updates: house.updates?.get(arrival.id),
       quizPaused,
       stay: Object.values(stay ?? {})
@@ -187,13 +207,28 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
               ...line,
               arrangementCheck: checksArrangement(row, row.updates.changes),
               advice: changeParagraphs(row.updates.changes),
-              adviceRules: row.updates.changes
-                .filter(isDue)
-                .map((change) => change.after)
-                .filter(Boolean),
+              adviceRules: [
+                ...(line.adviceRules ?? []),
+                ...row.updates.changes
+                  .filter(isDue)
+                  .map((change) => change.after)
+                  .filter(Boolean),
+              ],
             })
-          : updateMessage(row, row.updates.changes);
+          : updateMessage(row, row.updates.changes, today);
     }
+    if (row.updates) {
+      const waiting = row.updates.changes.filter((c) => c.pending);
+      const due = row.updates.changes.some(isDue);
+      if (!due && row.actions.messageSentAt && row.actions.outcome !== "reopened") row.message = "";
+      // A wording-only edit still belongs in a first correction. Never substitute
+      // an update-only draft for a first message containing an undecided line.
+      const draft = ruleKey(row.message);
+      if (waiting.some((c) => c.unit.after && c.unit.after.split("\n").some((key) => draft.includes(key))))
+        row.message = due && row.actions.messageSentAt ? updateMessage(row, row.updates.changes, today) : "";
+      if (!row.message && waiting.length) row.messageState = "held";
+    }
+    if (row.message) row.messageState = "ready";
     return row;
   });
 }

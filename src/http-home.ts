@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { AppError, config } from "./config.ts";
+import { t } from "./text.ts";
 import { Store } from "./store.ts";
 import * as views from "./views.ts";
 
@@ -20,7 +21,20 @@ export async function homeRoutes(
     method = req.method === "HEAD" ? "GET" : req.method;
   let match: RegExpExecArray | null;
   if (method === "GET" && path === "/") {
-    html(res, views.home(showLocalNotice(), url.searchParams.get("trial") === "full"));
+    const paused = new Map<string, string>();
+    await Promise.all(
+      config.buildings.map(async ({ id }) => {
+        try {
+          await store.availableQuiz(id);
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+          if (error.code === "rules_changed") paused.set(id, t("desk.paused.reason"));
+          else if (error.code === "quiz_unavailable") paused.set(id, t("desk.noquiz"));
+          else throw error;
+        }
+      }),
+    );
+    html(res, views.home(showLocalNotice(), url.searchParams.get("trial") === "full", paused));
     return true;
   }
   if (method === "POST" && path === "/try") {

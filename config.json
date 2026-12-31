@@ -24,7 +24,6 @@
     ]
   },
   "rulesMemorySeconds": 30,
-  "updateEveryoneWords": ["\\beveryone\\b", "\\beverybody\\b", "\\ball guests\\b"],
   "partsShown": 10,
   "generation": {
     "totalTimeoutMs": 240000,
@@ -81,7 +80,7 @@
       "desk": "the front desk",
       "deskContact": "",
       "arrivalNote": "The door code goes out either way.",
-      "rulesUrl": "https://raw.githubusercontent.com/Kayhusk/pre-arrival-quiz/main/rules/house-rules-harbor-lofts.md",
+      "rulesUrl": "/rules/harbor-lofts",
       "art": "harbor.svg",
       "timeZone": "America/New_York",
       "rulesFile": "house-rules-harbor-lofts.md",
@@ -105,7 +104,7 @@
       "desk": "the concierge",
       "deskContact": "",
       "arrivalNote": "The concierge meets them at check-in either way.",
-      "rulesUrl": "https://raw.githubusercontent.com/Kayhusk/pre-arrival-quiz/main/rules/house-rules-pine-court.md",
+      "rulesUrl": "/rules/pine-court",
       "art": "street.svg",
       "timeZone": "America/New_York",
       "rulesFile": "house-rules-pine-court.md",
@@ -145,7 +144,6 @@
     },
     {
       "id": "pets",
-      "updatesMayExclude": true,
       "name": "Animals",
       "drawing": "animal",
       "words": [
@@ -161,7 +159,6 @@
     },
     {
       "id": "parking",
-      "updatesMayExclude": true,
       "name": "Parking",
       "drawing": "car",
       "words": [

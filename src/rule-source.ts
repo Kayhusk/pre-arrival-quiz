@@ -102,7 +102,13 @@ export class RuleSource {
     const building = getBuilding(buildingId),
       row = await this.row(buildingId),
       age = this.now().getTime() - (row?.tried ?? -Infinity);
-    if (row && row.source_url === building.rulesUrl && age >= 0 && age < config.rulesMemorySeconds * 1000)
+    if (
+      !(this.readLocal && building.rulesUrl.startsWith("/")) &&
+      row &&
+      row.source_url === building.rulesUrl &&
+      age >= 0 &&
+      age < config.rulesMemorySeconds * 1000
+    )
       return this.saved(buildingId, row);
     // Whoever comes while the address is being read waits for that same answer.
     const current =

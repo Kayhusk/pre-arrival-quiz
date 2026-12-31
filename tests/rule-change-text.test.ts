@@ -1,7 +1,8 @@
+import { reviewedChanges } from "./comparison-fixture.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ruleChanges, ruleKey, sentenceKey } from "../src/rule-changes.ts";
+import { isDue, ruleChanges, ruleKey } from "../src/rule-changes.ts";
 import { changeParagraphs } from "../src/store-updates.ts";
 import type { Stay } from "../src/stay.ts";
 
@@ -34,7 +35,7 @@ test("clock spelling is quiet only with AM or PM, while quotes and real time cha
 test("a careful addition with old context never gives a guest a Before", () => {
   const before = "## Amenities\n- The gym is on the ground floor.\n- The roof is open all day. Closed on Mondays.\n",
     after = before.replace("The gym is on the ground floor.", "The gym is on the ground floor. Closed on Mondays.");
-  const changes = ruleChanges(before, after, null);
+  const changes = reviewedChanges(before, after, null);
   assert.equal(changes.length, 1);
   assert(changes[0].wordingOnly && !changes[0].unit.before && changes[0].before);
   const text = changeParagraphs(changes).join("\n");
@@ -45,10 +46,11 @@ test("a careful addition with old context never gives a guest a Before", () => {
 test("car and animal conditions remain on their own headings when card order changes", () => {
   const before = "## Parking\n## Pets\n",
     after = "## Pets\nA pet fee is $40.\n## Parking\nA spot costs $25.\n";
-  const changes = ruleChanges(before, after, null);
+  const changes = reviewedChanges(before, after, null, (card) => (card.after.includes("$40") ? "pets" : "parking"));
   const text = changeParagraphs(changes).join("\n");
-  assert(text.includes("Pets · If you bring an animal\nA pet fee is $40."), text);
-  assert(text.includes("Parking · If you come by car\nA spot costs $25."), text);
+  assert(text.includes("Pets - If you bring an animal\nA pet fee is $40."), text);
+  assert(text.includes("Parking - If you come by car\nA spot costs $25."), text);
+  assert.doesNotMatch(text, /[“”·]/);
 });
 
 for (const [heading, sentence] of [
@@ -60,27 +62,28 @@ for (const [heading, sentence] of [
   test(`a pedestrian receives the general instruction: ${sentence}`, () => {
     const before = `## ${heading}\n`,
       after = `${before}- ${sentence}\n`;
-    const changes = ruleChanges(before, after, trip("no"));
+    const changes = reviewedChanges(before, after, trip("no"));
     assert.equal(changes.length, 1);
     assert.deepEqual(changes[0].conditional, []);
     assert(changeParagraphs(changes).join("\n").includes(sentence));
   });
 }
 
-test("only a dedicated heading can exclude; a spot price needs no parking keyword", () => {
+test("a spot price waits for a choice even under Parking, then reaches drivers", () => {
   const before = "## Parking\n",
     after = `${before}- A spot costs $25 per night.\n`;
-  assert.equal(ruleChanges(before, after, trip("no")).length, 0);
-  assert.equal(ruleChanges(before, after, trip("yes")).length, 1);
-  assert.deepEqual(ruleChanges(before, after, null)[0].conditional, ["parking"]);
+  assert(ruleChanges(before, after, trip("no"))[0].pending);
+  assert.equal(reviewedChanges(before, after, trip("no"), "parking").length, 0);
+  assert.equal(reviewedChanges(before, after, trip("yes"), "parking").length, 1);
+  assert.deepEqual(reviewedChanges(before, after, null, "parking")[0].conditional, ["parking"]);
   assert.equal(
-    ruleChanges("## Amenities\n", "## Amenities\n- Electric cars must use the charging post.\n", trip("no")).length,
+    reviewedChanges("## Amenities\n", "## Amenities\n- Electric cars must use the charging post.\n", trip("no")).length,
     1,
   );
 });
 
 test("a fire rule that gains a parking assembly point still reaches a pedestrian as a rule in force", () => {
-  const changes = ruleChanges(
+  const changes = reviewedChanges(
     harbor,
     harbor.replace(
       "Do not use the elevator during a fire alarm.",
@@ -94,7 +97,7 @@ test("a fire rule that gains a parking assembly point still reaches a pedestrian
 });
 
 test("a terrace closing earlier is not removed for somebody without visitors", () => {
-  const changes = ruleChanges(
+  const changes = reviewedChanges(
     harbor,
     harbor.replace(
       "The roof terrace closes at **10:00 PM** and has no lighting after that.",
@@ -110,11 +113,11 @@ test("a terrace closing earlier is not removed for somebody without visitors", (
 test("adding a sentence inside a paragraph adds readers without taking its existing readers away", () => {
   const before = "## House\nKeep the door closed. Staff can help at the desk.\n";
   const after = before.trimEnd() + " Electric cars must use the marked space.\n";
-  assert(ruleChanges(before, after, trip("no")).some((change) => change.after.includes("Electric cars")));
+  assert(reviewedChanges(before, after, trip("no")).some((change) => change.after.includes("Electric cars")));
   const parking = "## Parking\nCars need a permit.\n";
   const mixed = parking.trimEnd() + " Animals must stay on a lead.\n";
-  assert(ruleChanges(parking, mixed, trip("yes")).length);
-  assert(ruleChanges(parking, mixed, trip("no", "yes")).length);
+  assert(reviewedChanges(parking, mixed, trip("yes"), "pets", "parking").length);
+  assert(reviewedChanges(parking, mixed, trip("no", "yes"), "pets", "parking").length);
 });
 
 test("an added dependent sentence shows unchanged context in Before as well as Now", () => {
@@ -125,18 +128,20 @@ test("an added dependent sentence shows unchanged context in Before as well as N
   assert.equal(changes[0].after, "Laundry closes at 10:00 PM. Visitors must have left by then.");
 });
 
-test("an arrival clue outside the pet heading widens a generic addition to everybody", () => {
+test("an arrival instruction beside the pet rule reaches everybody when chosen", () => {
   const line = "Pets are not allowed, except registered service animals with documentation sent before arrival.";
   const after = harbor.replace(line, line + " Ask at the front desk first.");
-  assert.equal(ruleChanges(harbor, after, trip("no")).length, 1);
-  assert.equal(ruleChanges(harbor, after, trip("no", "yes")).length, 1);
+  assert.equal(reviewedChanges(harbor, after, trip("no")).length, 1);
+  assert.equal(reviewedChanges(harbor, after, trip("no", "yes")).length, 1);
 });
 
 test("the same permit under two headings keeps both audiences", () => {
   const page = (where: string) =>
     `## Pets\nYou need a permit from ${where}.\n\n## Parking\nYou need a permit from ${where}.\n`;
   for (const stay of [trip("yes"), trip("no", "yes")]) {
-    const changes = ruleChanges(page("the front desk"), page("the city, three days ahead"), stay);
+    const changes = reviewedChanges(page("the front desk"), page("the city, three days ahead"), stay, (card) =>
+      card.heading === "Pets" ? "pets" : "parking",
+    );
     assert.equal(changes.length, 1);
     assert(changes[0].after.includes("three days ahead"));
   }
@@ -156,18 +161,18 @@ test("sentence identities do not depend on another sentence edited beside them",
 test("an added and removed copy names its place, and changed words can become an existing sentence", () => {
   const one = "## Roof terrace\nClosed on Mondays.\n\n## Gym\nOpen until 8 PM.\n";
   const two = one + "Closed on Mondays.\n";
-  const added = ruleChanges(one, two, null);
+  const added = reviewedChanges(one, two, null);
   assert.equal(added.length, 1);
   assert(changeParagraphs(added).join("\n").includes("Gym"));
-  const removed = ruleChanges(two, one, null);
+  const removed = reviewedChanges(two, one, null);
   assert.equal(removed.length, 1);
   assert(changeParagraphs(removed).join("\n").includes("Gym"));
   const tuesday = one + "Closed on Tuesdays.\n";
-  const changed = ruleChanges(tuesday, two, null);
+  const changed = reviewedChanges(tuesday, two, null);
   assert.equal(changed.length, 1);
   assert(changed[0].before.includes("Tuesdays") && changed[0].after.includes("Mondays"));
   const gymFirst = "## Gym\nClosed on Mondays.\n\n## Roof terrace\nClosed on Mondays.\n";
-  const left = ruleChanges(gymFirst, gymFirst.replace("## Gym\nClosed on Mondays.", "## Gym"), null);
+  const left = reviewedChanges(gymFirst, gymFirst.replace("## Gym\nClosed on Mondays.", "## Gym"), null);
   assert.equal(left.length, 1);
   assert(changeParagraphs(left).join("\n").includes("Gym"));
 });
@@ -179,7 +184,7 @@ test("equal sentences under one heading stay with their own bullet in both direc
     [page, both],
     [both, page],
   ]) {
-    const changes = ruleChanges(before, after, null);
+    const changes = reviewedChanges(before, after, null);
     assert.equal(changes.length, 1);
     const text = changeParagraphs(changes).join("\n");
     assert(text.includes("gym"), text);
@@ -208,14 +213,18 @@ test("empty endpoints never broadcast every new rule or every removal", () => {
       {
         id: "press",
         edit: one.id,
-        before: sentenceKey(one, "before"),
-        after: sentenceKey(one, "after"),
+        before: one.unit.before,
+        after: one.unit.after,
         place: one.unit!.place,
         audience: "everybody",
       },
     ]);
-    assert.equal(forced.length, 1);
-    assert.equal(forced[0].id, one.id);
+    assert.equal(forced.length, 2);
+    assert.deepEqual(
+      forced.filter(isDue).map((c) => c.id),
+      after === empty ? [] : [one.id],
+    );
+    assert(forced.find((c) => c.id !== one.id)?.pending);
   }
 });
 
@@ -271,7 +280,7 @@ test("a quarter of the words and a generic short prohibition do not pair unrelat
 });
 
 test("the copied text keeps Before and Now in order and omits only the dismissed edit", () => {
-  const changes = ruleChanges(
+  const changes = reviewedChanges(
     "## House\nThe fee is $18 per night.\n\nCheck-in opens at 4 PM.",
     "## House\nThe fee is $25 per night.\n\nCheck-in opens at 5 PM.",
     null,
@@ -288,12 +297,12 @@ test("the copied text keeps Before and Now in order and omits only the dismissed
 });
 
 test("context for an edited dependent sentence never repeats an edit the desk dismissed", () => {
-  const changes = ruleChanges(
+  const changes = reviewedChanges(
     "## Noise\n- A noise complaint costs $18. The second ends the stay.\n",
     "## Noise\n- A noise complaint costs $25. The third ends the stay.\n",
     null,
   );
-  const fee = changes.find((change) => sentenceKey(change, "after").includes("$ 25"))!;
+  const fee = changes.find((change) => change.unit.after.includes("$ 25"))!;
   assert(fee);
   fee.suppressed = true;
   const text = changeParagraphs(changes).join("\n");
@@ -308,7 +317,7 @@ test("equal words added at the roof and office both remain in the message, and b
     [before, after],
     [after, before],
   ]) {
-    const changes = ruleChanges(was, now, null);
+    const changes = reviewedChanges(was, now, null);
     assert.equal(changes.length, 2);
     const message = changeParagraphs(changes).join("\n");
     assert(message.includes("Office"), message);
@@ -318,7 +327,7 @@ test("equal words added at the roof and office both remain in the message, and b
 });
 
 test("two edited sentences sharing the same displayed context do not repeat the price", () => {
-  const changes = ruleChanges(
+  const changes = reviewedChanges(
     "## Noise\n- A noise complaint costs $18. The second ends the stay.\n",
     "## Noise\n- A noise complaint costs $25. The third ends the stay.\n",
     null,
@@ -343,7 +352,7 @@ test("a partial removal keeps its context and identifies only the removed words 
     ],
   ]) {
     assert(page.includes(removed));
-    const changes = ruleChanges(page, page.replace(removed, ""), null);
+    const changes = reviewedChanges(page, page.replace(removed, ""), null);
     assert.equal(changes.length, 1);
     assert(changes[0].before.includes(remains), changes[0].before);
     assert.equal(changes[0].after, remains);
@@ -352,12 +361,11 @@ test("a partial removal keeps its context and identifies only the removed words 
     const removedWords = removed.replace(/\*\*/g, "");
     for (const message of [full, link]) {
       assert(message.includes(remains), message);
-      assert(
-        message.includes(`Removed from this section\n“${removedWords}”`) ||
-          message.includes(`Earlier wording\n“${removedWords}”`),
-        message,
-      );
-      assert(!message.includes("Before:") && !message.includes("Now:"), message);
+      assert(message.includes(`Now:\n${remains}`), message);
+      assert(message.includes(`It used to say: "${removedWords}"`), message);
+      assert.doesNotMatch(message, /[“”·]/);
+      assert(!message.includes("Before:"), message);
+      assert(message.indexOf("It used to say:") < message.indexOf("Now:"), message);
       assert(!/no longer in the house rules/i.test(message), message);
     }
   }

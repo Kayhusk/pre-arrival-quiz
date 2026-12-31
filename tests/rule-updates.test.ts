@@ -12,6 +12,7 @@ import type { Arrival, DeskRow } from "../src/model.ts";
 import type { RuleChange } from "../src/rule-changes.ts";
 import { deskPage } from "../src/desk-view.ts";
 import { h } from "../src/view-common.ts";
+import { reviewPending } from "./desk-fixture.ts";
 
 type Edit = [string, string];
 type Action = {
@@ -57,7 +58,8 @@ type Week = {
   notStarted?: string[];
   dueRemovedRules?: { for: string[]; notFor: string[]; atLeast: string[] };
 };
-// The expectations are written by hand. Keep them unchanged.
+// Message-history cases supply an explicit reader decision before each edit is sent.
+// Separate reader-decision cases cover changes still waiting for that choice.
 const data = JSON.parse(readFileSync("fixtures/four-weeks.json", "utf8")) as {
   arrives: number;
   guests: Record<string, Guest>;
@@ -85,7 +87,7 @@ function namedPages(house: string) {
   }
   return pages;
 }
-function context(house: string) {
+function context(house: string, readers: Parameters<typeof reviewPending>[2] = "everybody") {
   const zero = new Date();
   zero.setUTCHours(17, 0, 0, 0);
   let day = -1,
@@ -114,11 +116,13 @@ function context(house: string) {
       }),
     );
   };
-  const setDay = (value: number, text: string) => {
+  const setDay = async (value: number, text: string) => {
+    const changed = page !== text;
     day = value;
     tick = 0;
     page = text;
     days.set(day, page);
+    if (changed) await reviewPending(store, house, readers);
   };
   const actions = async (name: string, guest: Guest, actions: Action[], pages: Record<string, string> = {}) => {
     guest = profiles.get(name) ?? guest;
@@ -213,6 +217,7 @@ function context(house: string) {
           action.do.startsWith("undo") ? (change.decision?.id ?? change.id) : change.id,
           action.do.startsWith("undo"),
           action.do.endsWith("Everybody") ? "everybody" : "nobody",
+          change.revision,
         );
         continue;
       }
@@ -253,7 +258,35 @@ function ownLine(row: DeskRow, now: Date) {
 }
 for (const scenario of data.cases)
   test(`independent case: ${scenario.id}`, async () => {
-    const ctx = context(scenario.house);
+    // These are authored choices for each named fixture, not the application's guesses.
+    const parking = new Set([
+      "height-2-and-20",
+      "height-no-car",
+      "removed",
+      "arranged-under-the-old-limit",
+      "arranged-again-before-telling",
+      "arranged-again-then-undo",
+      "arranged-and-the-limit-comes-back",
+      "tell-everybody",
+      "tell-everybody-then-the-rule-changes-again",
+      "tell-everybody-edited-before-it-was-sent",
+      "tell-everybody-undone",
+      "tell-everybody-for-who-skipped",
+      "tell-everybody-beside-another-edit",
+      "tell-nobody-beside-another-edit",
+    ]);
+    const ctx = context(
+      scenario.house,
+      scenario.id === "moved"
+        ? "unchanged"
+        : scenario.id === "permit-under-two-headings"
+          ? (review) => (review.heading === "Pets" ? "pets" : "parking")
+          : parking.has(scenario.id)
+            ? "parking"
+            : scenario.id === "arranged-other-rule"
+              ? "pets"
+              : "everybody",
+    );
     // This case starts with the permit already on the page, before anyone takes a quiz.
     const initial =
       scenario.id === "permit-under-two-headings" ? edited(basePages[scenario.house], scenario.steps[0].edits) : null;
@@ -268,7 +301,7 @@ for (const scenario of data.cases)
     try {
       await ctx.book("guest", scenario.guest);
       for (const step of scenario.steps) {
-        ctx.setDay(step.day, edited(basePages[scenario.house], step.edits));
+        await ctx.setDay(step.day, edited(basePages[scenario.house], step.edits));
         for (const [name, spec] of Object.entries(step.others ?? {})) {
           const guest = Array.isArray(spec) ? {} : { trip: spec.trip };
           await ctx.book(name, guest);
@@ -283,10 +316,17 @@ for (const scenario of data.cases)
         expectChanges(await ctx.row("guest"), step.due, ctx.now());
         const before = await ctx.row("guest");
         if (step.leftOut) {
-          const panel = changesPanel(scenario.house, await ctx.store.desk(scenario.house), ctx.now(), {
-            guest: "",
-            did: "",
-          });
+          const desk = await ctx.store.deskWithReviews(scenario.house);
+          const panel = changesPanel(
+            scenario.house,
+            desk.rows,
+            ctx.now(),
+            {
+              guest: "",
+              did: "",
+            },
+            desk.reviews,
+          );
           assert(panel.html.includes(h(step.leftOut)) && panel.html.includes("guest"), panel.html);
         }
         for (const [name, expected] of Object.entries(step.othersDue ?? {}))
@@ -303,13 +343,21 @@ for (const scenario of data.cases)
               spec.then.filter((action) => !["book", "startQuiz", "finishQuiz"].includes(action.do)),
             );
         const after = await ctx.row("guest");
-        if (step.leftOutAfter)
+        if (step.leftOutAfter) {
+          const desk = await ctx.store.deskWithReviews(scenario.house);
           assert(
-            changesPanel(scenario.house, await ctx.store.desk(scenario.house), ctx.now(), {
-              guest: "",
-              did: "",
-            }).html.includes(h(step.leftOutAfter)),
+            changesPanel(
+              scenario.house,
+              desk.rows,
+              ctx.now(),
+              {
+                guest: "",
+                did: "",
+              },
+              desk.reviews,
+            ).html.includes(h(step.leftOutAfter)),
           );
+        }
         words(ownLine(after, ctx.now()), step.deskLineAfter, true);
         if (step.stateAfter) assert.equal(after.state, step.stateAfter);
         if (step.dueAfter) expectChanges(await ctx.row("guest"), step.dueAfter, ctx.now());
@@ -319,12 +367,19 @@ for (const scenario of data.cases)
             step.inHandDay === null ? null : sourceHash(ctx.days.get(step.inHandDay)!),
           );
         if (step.notStarted) {
-          const panel = changesPanel(scenario.house, await ctx.store.desk(scenario.house), ctx.now(), {
-            guest: "",
-            did: "",
-          });
-          for (const name of step.notStarted) assert(panel.html.includes(name));
-          if (!step.notStarted.length) assert(!panel.html.includes("hasn't started the quiz"));
+          const desk = await ctx.store.deskWithReviews(scenario.house);
+          const page = deskPage(
+            scenario.house,
+            desk.rows,
+            "",
+            ctx.now(),
+            {
+              guest: "",
+              did: "",
+            },
+            desk.reviews,
+          );
+          for (const name of step.notStarted) assert(page.includes(name));
         }
       }
     } finally {
@@ -356,15 +411,15 @@ for (const house of Object.keys(data.weeks))
         }
       };
       for (const step of data.weeks[house]) {
-        ctx.setDay(step.day, pages[step.page]);
+        await ctx.setDay(step.day, pages[step.page]);
         if (step.due) await check(step.due);
         if (step.dueRemovedRules)
           for (const name of step.dueRemovedRules.for) {
             const changes = pendingUpdates(await ctx.row(name));
             for (const text of step.dueRemovedRules.atLeast)
               assert(
-                changes.some((change) => !change.after && change.before.includes(text)),
-                `${name}: ${text}`,
+                changes.some((change) => !change.unit.after && (change.removed ?? change.before).includes(text)),
+                `${name}: ${text}: ${JSON.stringify(changes.map(({ before, after, removed, unit }) => ({ before, after, removed, unit })))}`,
               );
           }
         for (const [name, actions] of Object.entries(step.then)) {

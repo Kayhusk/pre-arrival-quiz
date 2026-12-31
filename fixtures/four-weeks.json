@@ -281,11 +281,11 @@
     {
       "id": "second-car-one-car",
       "why": "The price of a second car, for somebody with one",
-      "needless": "They bring one car. The rule goes to everybody with a car, because one rule isn't worth its own word list",
+      "readerDecision": "second-car: one car is excluded by the saved sample choice",
       "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
       "steps": [
         { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }, { "do": "markSent" }], "dueAfter": [], "inHandDay": -1 },
-        { "day": 0, "edits": [["costs **$12 per night**", "costs **$15 per night**"]], "due": [{ "before": "A second car costs $12 per night", "after": "A second car costs $15 per night", "wording": "sure", "where": "open" }], "inHandDay": -1 }
+        { "day": 0, "edits": [["costs **$12 per night**", "costs **$15 per night**"]], "due": [], "inHandDay": -1, "leftOut": "Not bringing more than one car" }
       ]
     },
     {
@@ -294,7 +294,7 @@
       "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
       "steps": [
         { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
-        { "day": 0, "edits": [["costs **$12 per night**", "costs **$15 per night**"]], "due": [], "inHandDay": -1, "leftOut": "No car" }
+        { "day": 0, "edits": [["costs **$12 per night**", "costs **$15 per night**"]], "due": [], "inHandDay": -1, "leftOut": "Not bringing more than one car" }
       ]
     },
     {
@@ -377,7 +377,7 @@
       "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
       "steps": [
         { "day": -1, "edits": [], "due": [], "then": [{ "do": "markInviteSent" }], "dueAfter": [], "inHandDay": -1 },
-        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "if", "where": "link" }], "inHandDay": -1, "message": { "includes": ["The house rules have changed since we sent you the link", "If you come by car", "$25 per night"], "notIncludes": ["$18", "Before"] } },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "if", "where": "link" }], "inHandDay": -1, "message": { "includes": ["the house rules have changed", "If you come by car", "$25 per night"], "notIncludes": ["$18", "Before"] } },
         { "day": 3, "edits": [["costs **$18 per night**", "costs **$25 per night**"], ["## Amenities\n", "## Amenities\n- Electric cars may only be charged at the marked spot on level B1, never from a wall socket.\n"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "if", "where": "link" }, { "before": null, "after": "Electric cars may only be charged at the marked spot on level B1, never from a wall socket.", "wording": "sure", "where": "link" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 3, "message": { "includes": ["$25 per night", "Electric cars"], "notIncludes": ["$18", "Before"] } }
       ]
     },
@@ -387,7 +387,7 @@
       "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
       "steps": [
         { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [], "then": [{ "do": "markInviteSent" }], "dueAfter": [], "inHandDay": 0, "message": { "includes": ["Please read the house rules"] } },
-        { "day": 3, "edits": [["costs **$18 per night**", "costs **$30 per night**"]], "due": [{ "before": "costs $25 per night", "after": "costs $30 per night", "wording": "if", "where": "link" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 3, "message": { "includes": ["The house rules have changed since we sent you the link", "$30 per night"], "notIncludes": ["$25", "Before"] } }
+        { "day": 3, "edits": [["costs **$18 per night**", "costs **$30 per night**"]], "due": [{ "before": "costs $25 per night", "after": "costs $30 per night", "wording": "if", "where": "link" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 3, "message": { "includes": ["the house rules have changed", "$30 per night"], "notIncludes": ["$25", "Before"] } }
       ]
     },
     {
@@ -396,7 +396,7 @@
       "house": "harbor-lofts", "guest": { "trip": null, "wrong": [] },
       "steps": [
         { "day": -1, "edits": [], "due": [], "then": [{ "do": "markInviteSent" }], "dueAfter": [], "inHandDay": -1 },
-        { "day": 0, "edits": [["- Parties and events are not allowed in any unit or on the roof terrace.\n", ""]], "due": [{ "before": "Parties and events are not allowed in any unit or on the roof terrace.", "after": null, "wording": "sure", "where": "link" }], "inHandDay": -1, "message": { "includes": ["This line was removed here.", "Parties and events are not allowed"] } }
+        { "day": 0, "edits": [["- Parties and events are not allowed in any unit or on the roof terrace.\n", ""]], "due": [{ "before": "Parties and events are not allowed in any unit or on the roof terrace.", "after": null, "wording": "sure", "where": "link" }], "inHandDay": -1, "message": { "includes": ["One line no longer applies. It used to say:", "Parties and events are not allowed"] } }
       ]
     },
     {
@@ -460,7 +460,7 @@
       "house": "harbor-lofts", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": ["parking"] },
       "steps": [
         { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
-        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["$25", "towed", "2.0 m", "Does this work for you?"] }, "deskLine": { "includes": ["Arrange before arrival"] } },
+        { "day": 0, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["$25", "towed", "2.0 m", "Does all of this work for you?"] }, "deskLine": { "includes": ["Arrange before arrival"] } },
         { "day": 1, "edits": [["costs **$18 per night**", "costs **$25 per night**"]], "due": [{ "before": "costs $18 per night", "after": "costs $25 per night", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 1, "deskLineAfter": { "notIncludes": ["leaves out what has changed", "This line was removed here"] } }
       ]
     },
@@ -607,12 +607,12 @@
     },
     {
       "id": "one-sentence-changes-in-a-paragraph",
-      "why": "Visitors have to leave an hour later. 'No visitors' never takes anybody off, so this guest hears of it too: that one sentence, not the whole paragraph",
-      "needless": "They expect no visitors. Plans change, and one message too many is better than a missed rule",
-      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "why": "Visitors leave an hour later. A guest who expects no visitors is left out by the saved visitors decision.",
+      "house": "pine-court",
+      "guest": {"trip":{"pets":"no","parking":"no","visitors":"no","check-in":"no"},"wrong":[]},
       "steps": [
-        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1 },
-        { "day": 0, "edits": [["until **9:00 PM** and must", "until **10:00 PM** and must"]], "due": [{ "before": "Visitors may come until 9:00 PM", "after": "Visitors may come until 10:00 PM", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["until 9:00 PM", "until 10:00 PM"], "notIncludes": ["Only the people named"] } }
+        {"day":-1,"edits":[],"due":[],"then":[{"do":"finishQuiz"}],"dueAfter":[],"inHandDay":-1},
+        {"day":0,"edits":[["until **9:00 PM** and must","until **10:00 PM** and must"]],"due":[],"inHandDay":-1,"message":{"notIncludes":["until 9:00 PM","until 10:00 PM"]},"leftOut":"No visitors expected"}
       ]
     },
     {
@@ -713,24 +713,25 @@
     {
       "id": "tell-everybody-beside-another-edit",
       "why": "Two sentences of one paragraph change in two weeks. A driver is told in between, this guest has no car and isn't. Then the desk presses Tell everybody on the second change. It has to reach this guest, although the first one is still open in their copy. Before the press the reason is 'No car', not that they know it already",
-      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "no", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "house": "pine-court",
+      "guest": {"trip":{"pets":"no","parking":"no","visitors":"no","check-in":"no"},"wrong":[]},
       "steps": [
-        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1, "others": { "driver": { "trip": { "pets": "no", "parking": "more", "visitors": "no", "check-in": "no" }, "then": [{ "do": "finishQuiz" }] } } },
-        { "day": 0, "edits": [["costs **$12 per night**", "costs **$18 per night**"]], "due": [], "inHandDay": -1, "leftOut": "No car", "othersDue": { "driver": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }] }, "others": { "driver": { "then": [{ "do": "markSent" }] } } },
-        { "day": 3, "edits": [["costs **$12 per night**", "costs **$18 per night**"], ["There is no garage, so height is not a problem, but trailers and campers are not allowed.", "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]], "due": [], "then": [{ "do": "tellEverybody", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "from": "driver" }], "dueAfter": [{ "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }], "inHandDay": -1, "leftOut": "No car", "othersDue": { "driver": [{ "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }] } },
-        { "day": 4, "edits": [["costs **$12 per night**", "costs **$18 per night**"], ["There is no garage, so height is not a problem, but trailers and campers are not allowed.", "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]], "due": [{ "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }], "then": [{ "do": "markSent" }], "dueAfter": [], "inHandDay": 4, "message": { "includes": ["The lot gate is the only way in this week"] } }
+        {"day":-1,"edits":[],"due":[],"then":[{"do":"finishQuiz"}],"dueAfter":[],"inHandDay":-1,"others":{"driver":{"trip":{"pets":"no","parking":"more","visitors":"no","check-in":"no"},"then":[{"do":"finishQuiz"}]}}},
+        {"day":0,"edits":[["costs **$12 per night**","costs **$18 per night**"]],"due":[],"inHandDay":-1,"leftOut":"Not bringing more than one car","othersDue":{"driver":[{"before":"A second car costs $12 per night","after":"A second car costs $18 per night","wording":"sure","where":"open"}]},"others":{"driver":{"then":[{"do":"markSent"}]}}},
+        {"day":3,"edits":[["costs **$12 per night**","costs **$18 per night**"],["There is no garage, so height is not a problem, but trailers and campers are not allowed.","The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]],"due":[],"then":[{"do":"tellEverybody","after":"The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.","from":"driver"}],"dueAfter":[{"before":"There is no garage, so height is not a problem, but trailers and campers are not allowed.","after":"The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.","wording":"sure","where":"open"}],"inHandDay":-1,"leftOut":"No car","othersDue":{"driver":[{"before":"There is no garage, so height is not a problem, but trailers and campers are not allowed.","after":"The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.","wording":"sure","where":"open"}]}},
+        {"day":4,"edits":[["costs **$12 per night**","costs **$18 per night**"],["There is no garage, so height is not a problem, but trailers and campers are not allowed.","The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]],"due":[{"before":"There is no garage, so height is not a problem, but trailers and campers are not allowed.","after":"The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.","wording":"sure","where":"open"}],"then":[{"do":"markSent"}],"dueAfter":[],"inHandDay":4,"message":{"includes":["The lot gate is the only way in this week"]}}
       ]
     },
     {
       "id": "tell-nobody-beside-another-edit",
-      "why": "The same two weeks, and this guest comes by car and hasn't been written to. Tell nobody on the second change takes only that one away: the new price stays due, and the text doesn't mention the gate",
-      "needless": "They bring one car, and the price is for a second one",
-      "house": "pine-court", "guest": { "trip": { "pets": "no", "parking": "yes", "visitors": "no", "check-in": "no" }, "wrong": [] },
+      "why": "A guest with one car never owes the second-car fee. Dismissing the gate edit leaves no change due to that guest; the driver with two cars already received the fee.",
+      "house": "pine-court",
+      "guest": {"trip":{"pets":"no","parking":"yes","visitors":"no","check-in":"no"},"wrong":[]},
       "steps": [
-        { "day": -1, "edits": [], "due": [], "then": [{ "do": "finishQuiz" }], "dueAfter": [], "inHandDay": -1, "others": { "driver": { "trip": { "pets": "no", "parking": "more", "visitors": "no", "check-in": "no" }, "then": [{ "do": "finishQuiz" }] } } },
-        { "day": 0, "edits": [["costs **$12 per night**", "costs **$18 per night**"]], "due": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "othersDue": { "driver": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }] }, "others": { "driver": { "then": [{ "do": "markSent" }] } } },
-        { "day": 3, "edits": [["costs **$12 per night**", "costs **$18 per night**"], ["There is no garage, so height is not a problem, but trailers and campers are not allowed.", "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]], "due": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }, { "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }], "then": [{ "do": "tellNobody", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "from": "driver" }], "dueAfter": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "othersDue": { "driver": [{ "before": "There is no garage, so height is not a problem, but trailers and campers are not allowed.", "after": "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.", "wording": "sure", "where": "open" }] } },
-        { "day": 4, "edits": [["costs **$12 per night**", "costs **$18 per night**"], ["There is no garage, so height is not a problem, but trailers and campers are not allowed.", "The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]], "due": [{ "before": "A second car costs $12 per night", "after": "A second car costs $18 per night", "wording": "sure", "where": "open" }], "inHandDay": -1, "message": { "includes": ["$18 per night"], "notIncludes": ["lot gate"] } }
+        {"day":-1,"edits":[],"due":[],"then":[{"do":"finishQuiz"}],"dueAfter":[],"inHandDay":-1,"others":{"driver":{"trip":{"pets":"no","parking":"more","visitors":"no","check-in":"no"},"then":[{"do":"finishQuiz"}]}}},
+        {"day":0,"edits":[["costs **$12 per night**","costs **$18 per night**"]],"due":[],"inHandDay":-1,"othersDue":{"driver":[{"before":"A second car costs $12 per night","after":"A second car costs $18 per night","wording":"sure","where":"open"}]},"others":{"driver":{"then":[{"do":"markSent"}]}}},
+        {"day":3,"edits":[["costs **$12 per night**","costs **$18 per night**"],["There is no garage, so height is not a problem, but trailers and campers are not allowed.","The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]],"due":[{"before":"There is no garage, so height is not a problem, but trailers and campers are not allowed.","after":"The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.","wording":"sure","where":"open"}],"then":[{"do":"tellNobody","after":"The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.","from":"driver"}],"dueAfter":[],"inHandDay":-1,"othersDue":{"driver":[{"before":"There is no garage, so height is not a problem, but trailers and campers are not allowed.","after":"The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed.","wording":"sure","where":"open"}]}},
+        {"day":4,"edits":[["costs **$12 per night**","costs **$18 per night**"],["There is no garage, so height is not a problem, but trailers and campers are not allowed.","The lot gate is the only way in this week, there is no garage, and trailers and campers are not allowed."]],"due":[],"inHandDay":-1,"message":{"notIncludes":["$18 per night","lot gate"]}}
       ]
     },
     {

@@ -1,5 +1,6 @@
 import type { Question, QuestionResult, Quiz } from "./model.ts";
 import { normalizeQuote } from "./quizzes.ts";
+import { pageRules } from "./rule-changes.ts";
 
 /** One source of evidence for the guest, desk and copied message, including context needed to act. */
 export function ruleEvidence(question: Question, result?: QuestionResult): string[] {
@@ -30,7 +31,13 @@ export function inReadingOrder(quiz: Quiz, questions: Question[]): Question[] {
 
 /** Which sentences are on this page, word for word. */
 export function onPage(rulesText: string) {
-  const page = normalizeQuote(rulesText);
+  const page = normalizeQuote(
+    rulesText.includes("~~")
+      ? pageRules(rulesText)
+          .map((line) => line.text)
+          .join(" ")
+      : rulesText,
+  );
   return (sentence: string) => page.includes(normalizeQuote(sentence));
 }
 

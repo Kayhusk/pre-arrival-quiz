@@ -109,6 +109,7 @@ export type DeskRow = {
   blank: boolean;
   actions: ActionState;
   message: string;
+  messageState: "ready" | "held" | "none";
   rules: RulesNote;
   quizPaused: boolean;
 };

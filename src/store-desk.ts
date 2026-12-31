@@ -15,6 +15,10 @@ import {
 import { t } from "./text.ts";
 
 export async function desk(this: Store, buildingId: string, today?: string, origin = ""): Promise<DeskRow[]> {
+  return (await this.deskWithReviews(buildingId, today, origin)).rows;
+}
+
+export async function deskWithReviews(this: Store, buildingId: string, today?: string, origin = "") {
   const building = getBuilding(buildingId);
   // A house without a checked quiz still has guests.
   const currentQuiz = await this.currentQuiz(buildingId).catch((error) => {
@@ -97,15 +101,16 @@ export async function mark(
           : (copy as MessageCopy | undefined);
     if (!(await tx.query("SELECT id FROM arrivals WHERE id=$1 FOR UPDATE", [arrivalId])).rows.length)
       throw new AppError(404, "arrival_not_found", "That arrival is not available.");
+    if (["sent", "arranged"].includes(action) && !shown?.pageHash)
+      throw new AppError(409, "rules_unread", t("desk.did.unread"));
     if (
       ["sent", "arranged"].includes(action) &&
-      (!shown?.pageHash ||
-        !(
-          await tx.query("SELECT hash FROM rule_pages WHERE building_id=$1 AND hash=$2", [
-            arrival.building_id,
-            shown.pageHash,
-          ])
-        ).rows.length)
+      !(
+        await tx.query("SELECT hash FROM rule_pages WHERE building_id=$1 AND hash=$2", [
+          arrival.building_id,
+          shown!.pageHash,
+        ])
+      ).rows.length
     )
       throw new AppError(409, "desk_changed", t("updates.reload"));
     const latest = (

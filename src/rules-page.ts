@@ -2,6 +2,7 @@ import MarkdownIt from "markdown-it";
 import { normalizeQuote } from "./quizzes.ts";
 import { wholeRule } from "./whole-rule.ts";
 import { config } from "./config.ts";
+import { shownText } from "./rule-changes.ts";
 
 const markdown = new MarkdownIt({ html: false, linkify: false }).disable("image");
 // Every heading gets an address, so another page can point to it.
@@ -52,7 +53,8 @@ function pageRules(source: string): RulePart[] {
     if (token.type === "list_item_open") list++;
     if (token.type === "list_item_close") list--;
     if (token.type !== "inline") return;
-    const text = normalizeQuote(token.content);
+    const text = normalizeQuote(token.content.includes("~~") ? shownText(token) : token.content);
+    if (!text) return;
     if (tokens[i - 1].type === "heading_open") parts.push({ title: tokens[i - 1].tag === "h1" ? "" : text, rules: [] });
     else if (list) parts.at(-1)?.rules.push(text);
     else parts.at(-1)?.rules.push(...[...sentences.segment(text)].map((s) => s.segment.trim()).map(expand));
@@ -130,10 +132,13 @@ export function partsNotTold(source: string, told: string[]): Part[] {
         ),
         rules: [],
       });
-    else if (row) row.push(normalizeQuote(token.content));
-    else if (list) parts.at(-1)?.rules.push(normalizeQuote(token.content));
-    else
-      parts.at(-1)?.rules.push(...[...sentences.segment(normalizeQuote(token.content))].map((s) => s.segment.trim()));
+    else {
+      const text = normalizeQuote(token.content.includes("~~") ? shownText(token) : token.content);
+      if (!text) return;
+      if (row) row.push(text);
+      else if (list) parts.at(-1)?.rules.push(text);
+      else parts.at(-1)?.rules.push(...[...sentences.segment(text)].map((s) => s.segment.trim()));
+    }
   });
   // The first heading is the page's title, with a welcome under it.
   if (tokens.find((token) => token.type === "heading_open")?.tag === "h1") parts.shift();

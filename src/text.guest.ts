@@ -125,7 +125,7 @@ export const guestText = {
   "message.open.past": "We'd like to sort this out with you.",
   "message.open.works": "You arrive {arriving}.",
   "message.open.tell": "This is good to know for your stay.",
-  "message.ask": "Does this work for you? Just reply here.",
+  "message.ask": "Does all of this work for you? If something doesn't, just tell us here.",
   "message.reply": "If you have a question, just reply here.",
   "message.help": "You asked for help with {topics}. What can we do for you? Just reply here.",
   "message.help.any": "You asked us to write to you. What can we do for you? Just reply here.",

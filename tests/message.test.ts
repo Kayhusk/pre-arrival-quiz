@@ -64,7 +64,7 @@ test("the message carries everything the guest missed: what has to be arranged f
     assert.equal(list.length, new Set(headings).size);
     assert(
       message.includes("Here are all the house rules: /rules/x") &&
-        message.includes("Does this work for you? Just reply here."),
+        message.includes("Does all of this work for you? If something doesn't, just tell us here."),
     );
     const sentences = list.map((line) => line.slice(line.indexOf(": ") + 2));
     assert.equal(new Set(sentences).size, sentences.length);

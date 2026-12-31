@@ -1,10 +1,11 @@
+import { reviewedChanges } from "./comparison-fixture.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ruleChanges } from "../src/rule-changes.ts";
 import { changeParagraphs } from "../src/store-updates.ts";
 
-test("bus sentences joined or split across a partly unchanged bullet use historical wording without a rule claim", () => {
+test("a clerk keeps both bus departures in force when separate sentences are joined or split", () => {
   const before =
     "## Airport\n- The bus leaves at 7 AM.\n- Seats must be reserved.\n- The bus leaves at 9 AM. The fare is $10.\n";
   const after = "## Airport\n- The bus leaves at 7 AM and 9 AM.\n- Seats must be reserved.\n- The fare is $10.\n";
@@ -12,14 +13,20 @@ test("bus sentences joined or split across a partly unchanged bullet use histori
     [before, after],
     [after, before],
   ]) {
-    const changes = ruleChanges(old, current, null);
+    // The 9 AM departure still runs. The clerk confirms the joined sentence and dismisses the apparent removal.
+    const changes = reviewedChanges(old, current, null, (card) => (card.unit.after ? "everybody" : "unchanged"));
     const separate = changes.find((change) => !change.unit.before || !change.unit.after)!;
     assert(separate?.wordingOnly, JSON.stringify(changes));
     for (const linkOnly of [false, true]) {
       const message = changeParagraphs(changes, linkOnly).join("\n");
       assert(!/This line was removed here|Removed from this section|There's a new rule/.test(message), message);
       assert(message.includes("9 AM"), message);
-      if (!separate.unit.after) assert(message.includes("Earlier wording"), message);
+      if (!separate.unit.after) {
+        assert(separate.before.includes("The bus leaves at 9 AM."));
+        assert(separate.suppressed);
+        assert(!message.includes("no longer applies"), message);
+        assert(message.includes("The bus leaves at 7 AM and 9 AM."), message);
+      }
     }
   }
 });
@@ -27,10 +34,10 @@ test("bus sentences joined or split across a partly unchanged bullet use histori
 test("a clear removal names the line, and an added sentence still gets a clear new-rule label", () => {
   const before = "## Events\nParties are not allowed.\n";
   const empty = "## Events\n";
-  const removed = ruleChanges(before, empty, null);
+  const removed = reviewedChanges(before, empty, null);
   assert.equal(removed[0].wordingOnly, false);
-  assert(changeParagraphs(removed).join("\n").includes("This line was removed here."));
-  const added = ruleChanges(empty, before, null);
+  assert(changeParagraphs(removed).join("\n").includes("One line no longer applies."));
+  const added = reviewedChanges(empty, before, null);
   assert.equal(added[0].wordingOnly, false);
   assert(changeParagraphs(added).join("\n").includes("There's a new rule."));
 });
@@ -86,10 +93,14 @@ test("a sentence moving away does not steal the local partner of a reworded neig
     "## West wing\nGuests return keys to the desk.\n\nGuests return towels to the laundry.\n## East wing\n";
   const after = "## West wing\nGuests return towels to the basket.\n## East wing\nGuests return keys to the desk.\n";
   const changes = ruleChanges(before, after, null);
-  assert.equal(changes.length, 1, JSON.stringify(changes));
-  assert.equal(changes[0].before, "Guests return towels to the laundry.");
-  assert.equal(changes[0].after, "Guests return towels to the basket.");
-  assert.equal(changes[0].heading, "West wing");
+  assert.equal(changes.length, 2, JSON.stringify(changes));
+  const moved = changes.find((c) => c.heading === "East wing")!;
+  assert(moved.pending);
+  assert.equal(moved.before, "West wing:\nGuests return keys to the desk.");
+  assert.equal(moved.after, "East wing:\nGuests return keys to the desk.");
+  const local = changes.find((c) => c.heading === "West wing")!;
+  assert.equal(local.before, "Guests return towels to the laundry.");
+  assert.equal(local.after, "Guests return towels to the basket.");
 });
 
 test("identical locker rules keep each wing through single edits, two edits and reversed source order", () => {
@@ -133,7 +144,7 @@ test("two wings with the same subheading show each price under its own original 
     "# House\n## West wing\n### Lockers\nA locker costs $5 per day.\n## East wing\n### Lockers\nA locker costs $5 per day.\n";
   const after =
     "# House\n## West wing\n### Lockers\nA locker costs $6 per day.\n## East wing\n### Lockers\nA locker costs $8 per day.\n";
-  const changes = ruleChanges(before, after, null);
+  const changes = reviewedChanges(before, after, null);
   assert.equal(changes.length, 2);
   for (const [wing, price] of [
     ["West", "$6"],
@@ -145,7 +156,9 @@ test("two wings with the same subheading show each price under its own original 
     );
     for (const linkOnly of [false, true]) {
       const message = changeParagraphs(changes, linkOnly).join("\n");
-      assert(message.includes(`${wing} wing / Lockers\n`), message);
+      const source = `From the section "${wing} wing / Lockers"`;
+      const part = message.split("House rules\n").find((text) => text.includes(source));
+      assert(part?.includes(price) && part.indexOf(price) < part.indexOf(source), message);
     }
   }
 });
@@ -165,7 +178,7 @@ test("a whole old quote never drops an intervening subject outside the dependenc
       "- The front door is open until 11 PM.\n- The balcony door opens onto the terrace.",
     ],
   ]) {
-    const changes = ruleChanges(`## Amenities\n- ${old}\n`, `## Amenities\n${current}\n`, null);
+    const changes = reviewedChanges(`## Amenities\n- ${old}\n`, `## Amenities\n${current}\n`, null);
     assert.equal(changes.length, 1, JSON.stringify(changes));
     assert.equal(changes[0].before, old);
     for (const linkOnly of [false, true]) {
@@ -182,7 +195,7 @@ test("joining nonadjacent sentences quotes both whole rules without giving the u
     [before, after],
     [after, before],
   ]) {
-    const changes = ruleChanges(old, current, null);
+    const changes = reviewedChanges(old, current, null);
     assert.equal(changes.length, 1, JSON.stringify(changes));
     assert(changes[0].before.includes(old.split("\n")[1]));
     assert(changes[0].after.includes(current.split("\n")[1]));
@@ -206,11 +219,11 @@ test("two subheadings named Hours keep the bicycle room separate from the buffet
 test("a changed pool hour and a removed gym closing time preserve the intervening gym subject", () => {
   const old = "The pool closes at 9 PM. The gym opens at 8 AM. It closes at 6 PM.";
   const now = "The pool closes at 10 PM. The gym opens at 8 AM.";
-  const changes = ruleChanges(`## Wellness\n- ${old}\n`, `## Wellness\n- ${now}\n`, null);
+  const changes = reviewedChanges(`## Wellness\n- ${old}\n`, `## Wellness\n- ${now}\n`, null);
   assert.equal(changes.length, 1);
   assert.equal(changes[0].before, old);
   assert.equal(changes[0].after, now);
-  assert(changeParagraphs(changes, true).join("\n").includes(`“${old}”`));
+  assert(changeParagraphs(changes, true).join("\n").includes(`"${old}"`));
 });
 
 test("a folded parking removal keeps its fire paragraph's readers", () => {
@@ -228,7 +241,7 @@ test("two edited sentences and a removed neighbour keep both source quotes even 
   const before = "## Wellness\nThe pool opens at 8 AM. The gym opens at 9 AM. Lockers need a coin.\n";
   const after = "## Wellness\nThe pool opens at 10 AM. The gym opens at 11 AM.\n";
   for (const linkOnly of [false, true]) {
-    const message = changeParagraphs(ruleChanges(before, after, null), linkOnly).join("\n");
+    const message = changeParagraphs(reviewedChanges(before, after, null), linkOnly).join("\n");
     assert(message.includes("The pool opens at 10 AM. The gym opens at 11 AM."), message);
     assert(message.includes("The pool opens at 8 AM. The gym opens at 9 AM. Lockers need a coin."), message);
   }
@@ -255,7 +268,7 @@ test("joining or splitting the first and third bullets never calls their existin
     [before, after],
     [after, before],
   ]) {
-    const changes = ruleChanges(old, current, null);
+    const changes = reviewedChanges(old, current, null);
     assert.equal(changes.length, 1, JSON.stringify(changes));
     for (const link of [false, true]) {
       const message = changeParagraphs(changes, link).join("\n");
@@ -274,7 +287,13 @@ test("a moved roof keeps its earlier readers when folded before or after a chang
   const changed = occupancy.trim().replace(/^- /, "").replace("children.", "children and infants.");
   for (const text of [`${moved} ${changed}`, `${changed} ${moved}`]) {
     const after = before.replace(roof, "").replace(occupancy, `- ${text}\n`);
-    const changes = ruleChanges(before, after, { visitors: { answer: "no", ask: "", says: "" } });
+    const changes = reviewedChanges(
+      before,
+      after,
+      { visitors: { answer: "no", ask: "", says: "" } },
+      "visitors",
+      "everybody",
+    );
     const message = changeParagraphs(changes).join("\n");
     assert(message.includes("9:00 PM"), message);
   }
@@ -285,7 +304,13 @@ test("a moved roof keeps its readers even when its old wording was folded into a
     "## Amenities\n- The roof closes at 10 PM. Entry is through the west stairs.\n## Guests and visitors\n- Only named guests may stay.\n";
   const after =
     "## Amenities\n- Entry is through the east stairs.\n## Guests and visitors\n- Only named guests and infants may stay. The roof closes at 9 PM.\n";
-  const changes = ruleChanges(before, after, { visitors: { answer: "no", ask: "", says: "" } });
+  const changes = reviewedChanges(
+    before,
+    after,
+    { visitors: { answer: "no", ask: "", says: "" } },
+    "visitors",
+    "everybody",
+  );
   const message = changeParagraphs(changes).join("\n");
   assert(message.includes("9 PM"), message);
 });
@@ -294,10 +319,10 @@ test("earlier wording keeps the whole old group when an edited gym sentence sat 
   const old = "The pool is open all night. The gym opens at 8 AM. It closes at 6 PM.";
   const before = `## Wellness\n- ${old}\n`;
   const after = "## Wellness\n- The gym opens at 9 AM.\n";
-  const changes = ruleChanges(before, after, null);
+  const changes = reviewedChanges(before, after, null);
   assert.equal(changes.length, 1);
   const link = changeParagraphs(changes, true).join("\n");
-  assert(link.includes(`Earlier wording\n“${old}”`), link);
+  assert(link.includes(`Earlier wording\n"${old}"`), link);
   assert(!link.includes("The pool is open all night. It closes at 6 PM."), link);
 });
 
@@ -314,14 +339,14 @@ test("a renamed parking heading with a new price still reaches drivers and unkno
   const before = "## Parking\n- Parking costs $18 per night.\n";
   const after = "## Cars\n- Parking costs $25 per night.\n";
   for (const answer of ["yes", "unsure"] as const) {
-    const changes = ruleChanges(before, after, { parking: { answer, ask: "", says: "" } });
+    const changes = reviewedChanges(before, after, { parking: { answer, ask: "", says: "" } }, "parking");
     assert(
       changes.some((change) => change.after.includes("$25")),
       JSON.stringify(changes),
     );
   }
-  assert(ruleChanges(before, after, null).some((change) => change.after.includes("$25")));
-  assert.equal(ruleChanges(before, after, { parking: { answer: "no", ask: "", says: "" } }).length, 0);
+  assert(reviewedChanges(before, after, null, "parking").some((change) => change.after.includes("$25")));
+  assert.equal(reviewedChanges(before, after, { parking: { answer: "no", ask: "", says: "" } }, "parking").length, 0);
 });
 
 test("a moved and reworded roof closing rule still tells a guest without visitors the current hour", () => {
@@ -334,7 +359,7 @@ test("a moved and reworded roof closing rule still tells a guest without visitor
   const stay = Object.fromEntries(
     ["parking", "pets", "visitors", "check-in"].map((id) => [id, { answer: "no" as const, ask: "", says: "" }]),
   );
-  const message = changeParagraphs(ruleChanges(before, after, stay)).join("\n");
+  const message = changeParagraphs(reviewedChanges(before, after, stay)).join("\n");
   assert.match(message, /9:00 PM/, message);
 });
 
@@ -347,7 +372,13 @@ test("a moved roof sentence keeps its old readers even when it joins an existing
       "- Visitors are welcome between",
       "- " + roof.trim().replace(/^- /, "").replace("10:00", "9:00") + " Visitors are welcome between",
     );
-  const changes = ruleChanges(before, after, { visitors: { answer: "no", ask: "", says: "" } });
+  const changes = reviewedChanges(
+    before,
+    after,
+    { visitors: { answer: "no", ask: "", says: "" } },
+    "visitors",
+    "everybody",
+  );
   assert.match(changeParagraphs(changes).join("\n"), /9:00 PM/);
 });
 
@@ -381,7 +412,7 @@ test("a renamed roof heading with a changed closing hour keeps the two headings 
 test("a reworded bullet closure keeps its roof subject for link recipients, finished guests and the desk", () => {
   const before = "## Amenities\n- The gym opens at 6 AM.\n- The roof terrace closes at 10 PM. Closed on Mondays.\n";
   const after = before.replace("Closed on Mondays.", "Closed on Tuesdays.");
-  const changes = ruleChanges(before, after, null);
+  const changes = reviewedChanges(before, after, null);
   assert.equal(changes.length, 1);
   assert(changes[0].before.includes("The roof terrace closes at 10 PM."));
   assert(changes[0].after.includes("The roof terrace closes at 10 PM."));
@@ -395,9 +426,9 @@ test("a link recipient hears a local removal without saying the equal roof rule 
     "## Amenities\n- The gym opens at 6 AM. Closed on Mondays.\n- The roof closes at 10 PM. Closed on Mondays.\n";
   const after = before.replace("The gym opens at 6 AM. Closed on Mondays.", "The gym opens at 6 AM.");
   for (const linkOnly of [false, true]) {
-    const text = changeParagraphs(ruleChanges(before, after, null), linkOnly).join("\n");
+    const text = changeParagraphs(reviewedChanges(before, after, null), linkOnly).join("\n");
     assert(text.includes("The gym opens at 6 AM."), text);
-    assert(text.includes("Earlier wording\n“Closed on Mondays.”"), text);
+    assert(text.includes('It used to say: "Closed on Mondays."'), text);
     assert(!text.includes("no longer in the house rules"), text);
     assert(!text.includes("roof"), text);
   }
@@ -407,7 +438,7 @@ test("joining two fire sentences keeps both in the change instead of saying the 
   const before =
     "## Emergencies\n- Fire exits are at both ends of every hallway. Do not use the elevator during a fire alarm.\n";
   const after = before.replace("hallway. Do", "hallway, and do");
-  const changes = ruleChanges(before, after, null);
+  const changes = reviewedChanges(before, after, null);
   assert.equal(changes.length, 1);
   assert(changes[0].unit.before.includes("do not use") && changes[0].unit.after.includes("do not use"));
   for (const link of [false, true]) {
@@ -419,7 +450,7 @@ test("joining two fire sentences keeps both in the change instead of saying the 
 test("splitting a parking sentence does not announce its existing second half as a new rule", () => {
   const before = "## Parking\n- A space costs $18 per night; it is not included in the reservation.\n";
   const after = before.replace("; it", ". It");
-  const changes = ruleChanges(before, after, null);
+  const changes = reviewedChanges(before, after, null);
   assert.equal(changes.length, 1);
   assert(changes[0].unit.before && changes[0].unit.after);
   assert(changes[0].after.includes("It is not included"));
@@ -429,12 +460,12 @@ test("splitting a parking sentence does not announce its existing second half as
 test("a folded gym neighbour remains in the old copy and is identified as earlier wording for link recipients", () => {
   const before = "## Amenities\n- Visitors may use the pool. Visitors may not use the gym.\n";
   const after = "## Amenities\n- Visitors may use the pool until 9 PM.\n";
-  const changes = ruleChanges(before, after, null);
+  const changes = reviewedChanges(before, after, null);
   assert.equal(changes.length, 1);
   const full = changeParagraphs(changes).join("\n"),
     link = changeParagraphs(changes, true).join("\n");
   assert(full.includes("Before:") && full.includes("Now:") && full.includes("Visitors may not use the gym."), full);
-  assert(link.includes("Earlier wording\n“Visitors may use the pool. Visitors may not use the gym.”"), link);
+  assert(link.includes('Earlier wording\n"Visitors may use the pool. Visitors may not use the gym."'), link);
   assert(link.includes("Visitors may use the pool until 9 PM."), link);
   assert(!link.includes("Before:") && !/removed/i.test(link), link);
 });
@@ -443,14 +474,9 @@ test("removing the general rule is still reported when its unchanged holiday exc
   const before = "## Arrival\n- Check-in opens at 4 PM. On holidays check-in opens at 4 PM.\n";
   const after = "## Arrival\n- On holidays check-in opens at 4 PM.\n";
   for (const link of [false, true]) {
-    const text = changeParagraphs(ruleChanges(before, after, null), link).join("\n");
-    assert(
-      text.includes("This line was removed here.") ||
-        text.includes("Removed from this section") ||
-        text.includes("Earlier wording"),
-      text,
-    );
-    assert(text.includes("“Check-in opens at 4 PM.”"), text);
+    const text = changeParagraphs(reviewedChanges(before, after, null), link).join("\n");
+    assert(text.includes('One line no longer applies. It used to say: "Check-in opens at 4 PM."'), text);
+    assert(!text.includes("On holidays"), text);
   }
 });
 
@@ -461,11 +487,24 @@ test("folding a repeated neighbour before a changed sentence keeps an Everybody 
   const after = withNeighbour.replace("roof closes at 10", "roof closes at 9");
   const first = ruleChanges(before, after, null).find((change) => change.unit.before.includes("roof closes"))!;
   assert.equal(first.unit.place, "amenities");
-  const press = { ...first.unit, id: "everyone", edit: first.id, audience: "everybody" as const };
+  const press = {
+    ...first.unit,
+    id: "everyone",
+    edit: first.id,
+    audience: "everybody" as const,
+    readers: "everybody" as const,
+  };
   const same = ruleChanges(withNeighbour, after, null, [press]).find((change) =>
     change.unit.before.includes("roof closes"),
   )!;
   assert.equal(same.decision?.id, press.id);
+  assert(!same.pending);
+  assert(changeParagraphs([same]).join("\n").includes("9 PM"));
+  const unrelated = ruleChanges(withNeighbour, withNeighbour.replace("gym opens at 6", "gym opens at 7"), null, [
+    press,
+  ]);
+  assert.equal(unrelated.length, 1);
+  assert(unrelated[0].pending);
 });
 
 test("a pedestrian hears when the fire rule's parking assembly point is removed", () => {
@@ -492,7 +531,7 @@ test("a roof removal and an Office addition keep their own headings in the draft
   const before =
     "## Roof terrace\n- Access is through the west stairs.\n- Closed on Mondays.\n## Office\n- The office is on the ground floor.\n";
   const after = before.replace("- Closed on Mondays.\n", "") + "- Closed on Tuesdays.\n";
-  const changes = ruleChanges(before, after, null);
+  const changes = reviewedChanges(before, after, null);
   assert.equal(changes.length, 2, JSON.stringify(changes));
   const message = changeParagraphs(changes).join("\n");
   assert(message.includes("Roof terrace") && message.includes("Office"), message);

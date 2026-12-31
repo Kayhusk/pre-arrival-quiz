@@ -1,6 +1,6 @@
 import { quiz, currentQuiz, rules, availableQuiz } from "./store-quizzes.ts";
 import { manager } from "./store-manager.ts";
-import { desk, mark } from "./store-desk.ts";
+import { desk, deskWithReviews, mark } from "./store-desk.ts";
 import { latest, attempt, start, save, submit, saveStay, replies, reply } from "./store-attempts.ts";
 import { arrival, createArrival } from "./store-bookings.ts";
 import { PGlite } from "@electric-sql/pglite";
@@ -13,6 +13,7 @@ import type { QuizProvider } from "./quizzes.ts";
 import { readRules } from "./rules.ts";
 import type { RulesState } from "./rule-source.ts";
 import type { QuizGeneration } from "./generation.ts";
+import { sampleReaders } from "./rule-readers.ts";
 import { setAudience } from "./store-updates.ts";
 
 export class Store {
@@ -35,6 +36,7 @@ export class Store {
     for (const quiz of await provider.loadCheckedQuizzes()) {
       validateQuiz(quiz);
       await this.db.transaction(async (tx) => {
+        await sampleReaders(tx, quiz);
         await tx.query(
           "INSERT INTO quiz_versions(id,building_id,rules_hash,definition) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING",
           [quiz.id, quiz.buildingId, quiz.rulesHash, JSON.stringify(quiz)],
@@ -78,6 +80,7 @@ export class Store {
   replies = replies;
   reply = reply;
   desk = desk;
+  deskWithReviews = deskWithReviews;
   mark = mark;
   setAudience = setAudience;
   manager = manager;

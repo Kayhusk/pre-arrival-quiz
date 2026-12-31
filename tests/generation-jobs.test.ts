@@ -47,11 +47,15 @@ async function setup() {
 test("held questions never become current until explicitly used, and are applied exactly once with their registry", async () => {
   const x = await setup();
   try {
+    const registryBefore = (await x.store.db.query("SELECT * FROM building_rules ORDER BY building_id,id")).rows;
     const id = await x.jobs.reserve(x.current.buildingId);
     await x.jobs.hold(id, { missingTopics: x.draft.missing }, x.draft);
     assert.equal((await x.jobs.latest(x.current.buildingId))!.status, "pending");
     assert.equal((await x.store.currentQuiz(x.current.buildingId)).id, x.current.id);
-    assert.equal((await x.store.db.query("SELECT id FROM building_rules")).rows.length, 0);
+    assert.deepEqual(
+      (await x.store.db.query("SELECT * FROM building_rules ORDER BY building_id,id")).rows,
+      registryBefore,
+    );
     const g = { jobs: x.jobs, source: x.source } as QuizGeneration,
       identity = { key: randomUUID(), role: "manager", path: "/manager/use" };
     const [one, two] = await Promise.all([

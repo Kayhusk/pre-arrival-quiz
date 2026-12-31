@@ -9,7 +9,7 @@ import { staffPage } from "./staff-common.ts";
 const arrow =
   '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 10h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-export function home(open = false, full = false) {
+export function home(open = false, full = false, paused = new Map<string, string>()) {
   return layout(
     t("home.tab"),
     `
@@ -24,10 +24,14 @@ export function home(open = false, full = false) {
       <section class="place" aria-labelledby="name-${h(b.id)}">
         ${houseArt(b)}
         <h2 id="name-${h(b.id)}">${h(b.name)}</h2>
-        <form method="post" action="/try">
+        ${
+          paused.has(b.id)
+            ? `<p class="quiet">${h(paused.get(b.id)!)}</p><a href="/rules/${h(b.id)}" aria-describedby="name-${h(b.id)}">${h(t("desk.rules"))}</a>`
+            : `<form method="post" action="/try">
           ${hidden("buildingId", b.id)}${hidden("requestId", requestId())}
           <button class="main" aria-describedby="name-${h(b.id)}"${full ? " disabled" : ""}>${h(t("home.try"))}${arrow}</button>
-        </form>
+        </form>`
+        }
       </section>`,
       )
       .join("")}</div>

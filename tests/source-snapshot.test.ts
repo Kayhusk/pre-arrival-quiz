@@ -76,7 +76,33 @@ test("a quiz stand-in is never remembered as a successfully read page", async ()
           draftId: shown.updates!.copy.draftId,
         }),
       });
-      assert.equal(response.status, 409, await response.text());
+      assert.equal(response.status, 409, await response.clone().text());
+      const failure = await response.json();
+      assert.equal(failure.error, "rules_unread");
+      assert.match(failure.message, /Not saved.*house rules.*write down/i);
+      for (const action of ["sent", "arranged"]) {
+        const refused = await fetch(base + "/desk/actions", {
+          method: "POST",
+          redirect: "manual",
+          signal: AbortSignal.timeout(3000),
+          headers: { origin: base, "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            requestId: `source-outage-form-${action}`,
+            buildingId: "harbor-lofts",
+            arrivalId: arrival.id,
+            attemptId: "",
+            revision: String(shown.actions.revision),
+            draftId: shown.updates!.copy.draftId!,
+            state: action,
+          }),
+        });
+        assert.equal(refused.status, 303);
+        const target = refused.headers.get("location")!;
+        assert.equal(new URL(target, base).searchParams.get("did"), "unread");
+        const page = await (await fetch(base + target, { signal: AbortSignal.timeout(3000) })).text();
+        assert.match(page, /Not saved.*house rules.*write down/i);
+        assert(!page.includes("This guest was changed in another window"));
+      }
       assert.equal((await fetch(base + "/api/health", { signal: AbortSignal.timeout(3000) })).status, 200);
       assert.equal((await store.db.query("SELECT id FROM desk_journal")).rows.length, 0);
     } finally {

@@ -1,7 +1,7 @@
 import { subjectImage } from "./subjects.ts";
 import { config, getBuilding } from "./config.ts";
-import { pageRules, ruleChanges, ruleKey } from "./rule-changes.ts";
-import { changeLabel } from "./store-updates.ts";
+import { pageRules, ruleChanges, ruleKey, isDue } from "./rule-changes.ts";
+import { changeHeading, changeLabel, changeSource, changeText } from "./store-updates.ts";
 import { t } from "./text.ts";
 import { onPage, inReadingOrder } from "./evidence.ts";
 import { correction } from "./message.ts";
@@ -180,15 +180,22 @@ export function resultPage(
     .join(" ");
   const stands = (rule: string) => currentWords.includes(ruleKey(rule)),
     stay = attempt.stay ?? {};
-  const allChanges = ruleChanges(quiz.rulesText, current.rulesText, attempt.stay, decisions);
-  const changes = allChanges.filter((change) => !change.suppressed);
+  const allChanges = ruleChanges(quiz.rulesText, current.rulesText, attempt.stay, decisions, true);
+  // The guest can already read today's published text. A pending decision
+  // controls outgoing messages and cannot establish that a rule stopped applying.
+  const changes = allChanges.filter((change) => (change.pending ? !!change.unit.after : isDue(change)));
   const related = (rule: string, before: string) =>
     before && (ruleKey(before).includes(ruleKey(rule)) || ruleKey(rule).includes(ruleKey(before)));
   const currentEvidence = (rule: string) =>
     stands(rule)
       ? [rule]
       : allChanges
-          .filter((change) => change.suppressed && change.after && related(rule, change.before))
+          .filter(
+            (change) =>
+              (change.decision?.audience === "unchanged" || change.decision?.audience === "nobody") &&
+              change.after &&
+              related(rule, change.before),
+          )
           .map((change) => change.after);
   const results = new Map(attempt.result!.questions.map((r) => [r.questionId, r])),
     of = (q: Question) => results.get(q.id)!;
@@ -345,8 +352,23 @@ export function resultPage(
           .join("")}</ul></li>`,
     )
     .join("");
+  const updateText = (change: (typeof changes)[number]) => {
+    const piece = (text: string) => `<blockquote class="rule">${h(text).replaceAll("\n", "<br>")}</blockquote>`;
+    if (change.pending) return piece(change.after);
+    if (!change.unit.after) return `<p>${h(changeText(change, false)).replaceAll("\n", "<br>")}</p>`;
+    const label = change.wordingOnly
+      ? "updates.wording.current"
+      : change.before
+        ? "guest.updates.changed"
+        : "guest.updates.new";
+    const earlier =
+      change.before && !(change.wordingOnly && !change.unit.before)
+        ? `<details><summary>${h(t(change.wordingOnly ? "updates.wording.earlier" : "guest.updates.before"))}</summary>${piece(change.before)}</details>`
+        : "";
+    return `<p>${h(t(label))}</p>${piece(change.after)}${earlier}`;
+  };
   const news = changes.length
-    ? `<section class="section" id="house-rule-updates"><h2>${h(t("guest.updates.title"))}</h2>${changes.map((change) => `<article><h3>${h(changeLabel(change))}</h3>${change.wordingOnly && !change.after ? "" : `<p>${h(t(change.wordingOnly ? "updates.wording.current" : !change.after ? "guest.updates.removed" : change.before ? "guest.updates.changed" : "guest.updates.new"))}</p>`}${change.after ? quote(change.after) : ""}${change.before && !(change.wordingOnly && !change.unit.before) ? `<details><summary>${h(t(change.wordingOnly ? "updates.wording.earlier" : "guest.updates.before"))}</summary>${quote(change.before)}</details>` : ""}</article>`).join("")}<a href="${link}">${h(t("guest.updates.read"))}</a></section>`
+    ? `<section class="section" id="house-rule-updates"><h2>${h(t("guest.updates.title"))}</h2>${changes.map((change) => `<article><h3>${h(change.pending ? changeHeading(change) : changeLabel(change))}</h3>${updateText(change)}${changeSource(change) ? `<p class="quiet small">${h(changeSource(change))}</p>` : ""}</article>`).join("")}<a href="${link}">${h(t("guest.updates.read"))}</a></section>`
     : "";
   return layout(
     t("guest.done.tab"),

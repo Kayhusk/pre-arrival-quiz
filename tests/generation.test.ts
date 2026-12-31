@@ -30,6 +30,7 @@ import { once } from "node:events";
 import { handler } from "../src/http.ts";
 import { deskPage } from "../src/staff.ts";
 import { logTo } from "../src/run-log.ts";
+import { reviewPending } from "./desk-fixture.ts";
 
 logTo(() => {});
 // How long the pauses are is tested in provider-call.test.ts.
@@ -109,9 +110,15 @@ async function setup(options: { fetcher?: typeof fetch; clients?: AiClients; now
   const stubs = fake();
   const jobs = new GenerationStore(store.db, options.now ?? clock);
   const generation = new QuizGeneration(jobs, source, options.clients ?? stubs.clients, options.now ?? clock);
+  const initialRules = (
+    await store.db.query<{ id: string; meaning: string }>(
+      "SELECT id,meaning FROM building_rules WHERE building_id=$1 ORDER BY id",
+      ["harbor-lofts"],
+    )
+  ).rows;
   store.rulesReader = (id) => source.refresh(id);
   store.generation = generation;
-  return { store, source, jobs, generation, ...stubs };
+  return { store, source, jobs, generation, initialRules, ...stubs };
 }
 
 test("checked live quiz activates once, freezes weights and verdicts, and leaves old attempts intact", async () => {
@@ -724,9 +731,17 @@ test("a page that changed and then went down: the desk keeps both facts, and com
     await x.store.submit(arrival.token, attempt.id, 1, true);
     page = page.replace("taller than **2.0 m**", "taller than **1.8 m**");
     await x.store.desk("harbor-lofts");
+    await reviewPending(x.store, "harbor-lofts", "parking");
     down = true;
     const [row] = await x.store.desk("harbor-lofts"),
-      html = deskPage("harbor-lofts", [row], "http://127.0.0.1:8813", x.store.now());
+      html = deskPage(
+        "harbor-lofts",
+        [row],
+        "http://127.0.0.1:8813",
+        x.store.now(),
+        { guest: "", did: "" },
+        (await x.store.deskWithReviews("harbor-lofts")).reviews,
+      );
     assert(row.rules.changed && row.rules.unreadSince && row.quizPaused);
     assert(
       row.message.includes("A spot must be booked") &&
@@ -975,7 +990,7 @@ test("without the check of the words or of the quotes no question passes and not
       assert.equal(result.report.error, "judge_missing");
       assert.equal(result.report.accepted, 0);
       assert.equal((await x.store.currentQuiz(house)).id, before);
-      assert.deepEqual(await ruleRows(x), []);
+      assert.deepEqual(await ruleRows(x), x.initialRules);
     } finally {
       await x.store.close();
     }
@@ -995,7 +1010,7 @@ test("a topic the building wants asked and no question passed about holds the se
     assert.deepEqual(stubs.calls.writes[1].missing, ["parties"]);
     assert.equal((await x.store.currentQuiz(house)).id, before);
     assert.equal((await x.store.db.query("SELECT 1 FROM quiz_versions WHERE id LIKE $1", ["%-live-%"])).rows.length, 0);
-    assert.deepEqual(await ruleRows(x), []);
+    assert.deepEqual(await ruleRows(x), x.initialRules);
     const row = one(
       await x.store.db.query<{ status: string; quiz_id: string | null; finished_at: string | null; draft: Draft }>(
         "SELECT status,quiz_id,finished_at,draft FROM generation_runs WHERE id=$1",
@@ -1204,7 +1219,7 @@ test("the writer gets the known rules, and an id is written when its quiz goes o
     fetcher: async () => new Response(page, { headers: { "content-type": "text/markdown" } }),
   });
   stubs.clients.write = async (...args) => {
-    assert.deepEqual(await ruleRows(x), []);
+    assert.deepEqual(await ruleRows(x), x.initialRules);
     if (change) page += "\nA new rule.";
     return write(...args);
   };
@@ -1212,7 +1227,7 @@ test("the writer gets the known rules, and an id is written when its quiz goes o
     const before = await x.store.currentQuiz(house);
     change = true;
     assert.equal((await x.generation.make(house)).report.error, "rules_changed_during_generation");
-    assert.deepEqual(await ruleRows(x), []);
+    assert.deepEqual(await ruleRows(x), x.initialRules);
     change = false;
     page = readRules(house);
     assert.equal((await x.generation.make(house)).status, "active");
@@ -1227,7 +1242,7 @@ test("the writer gets the known rules, and an id is written when its quiz goes o
         assert(rows.get(q.ruleId)!.includes(right.text), q.ruleId);
     assert.deepEqual(
       [...rows.keys()].sort(),
-      [...new Set([...before.questions, ...quiz.questions].map((q) => q.ruleId))].sort(),
+      [...new Set([...x.initialRules.map((r) => r.id), ...quiz.questions.map((q) => q.ruleId)])].sort(),
     );
   } finally {
     await x.store.close();

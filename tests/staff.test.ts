@@ -54,7 +54,7 @@ const cardOf = (page: string, name: string) => {
   const from = page.indexOf(`<h3>${name}`),
     end = page.indexOf('<li class="arrival', from);
   assert(from > 0, name);
-  return page.slice(from, end < 0 ? undefined : end);
+  return page.slice(page.lastIndexOf('<li class="arrival', from), end < 0 ? undefined : end).split("</section>")[0];
 };
 
 test("every Copy button identifies its shown draft even outside a form", async () => {
@@ -86,7 +86,7 @@ test("every Copy button identifies its shown draft even outside a form", async (
     store.source = (id) => readRules(id).replace("4:00 PM", "5:00 PM");
     rows = await store.desk("harbor-lofts");
     check(deskPage("harbor-lofts", rows, at), [arrival.id, link.id, past.id]);
-    assert(deskPage("harbor-lofts", rows, at).includes(`data-copy="u-${link.id}"`));
+    assert(deskPage("harbor-lofts", rows, at).includes(`data-copy="m-${link.id}"`));
     for (const row of rows) row.updates!.copy.pageHash = null;
     const withoutRules = deskPage("harbor-lofts", rows, at);
     for (const [tag] of withoutRules.matchAll(/<button\b[^>]*data-copy="([^"]+)"[^>]*>/g))
@@ -114,16 +114,12 @@ test("the desk goes by day: nobody who comes today or tomorrow and still needs s
       "<h3>Today None",
       "<h2>Tomorrow",
       "<h3>Tomorrow Contact",
+      "<h3>Tomorrow Noise",
       "<h3>Tomorrow None",
       "Hasn&#39;t started the questions",
-      "<p>Good to tell them<",
-      "<h3>Tomorrow Noise",
-      "Nothing to do (1)",
       "<h3>Tomorrow Fine",
-      "Not answered yet (1)",
-      "<h3>Soon None",
-      "Good to tell them (1)",
       "<h3>Soon Noise",
+      "<h3>Soon None",
       "<h3>Later Contact",
     ].map((text) => page.indexOf(text, text.startsWith("Hasn") ? page.indexOf("<h2>Tomorrow") : 0));
     assert(
@@ -134,26 +130,40 @@ test("the desk goes by day: nobody who comes today or tomorrow and still needs s
       order,
       order.toSorted((a, b) => a - b),
     );
-    assert(page.includes("1 to contact, 3 not answered yet") && page.includes("Arriving later (1)"));
+    assert(page.includes("7 guests need a message"));
+    for (const name of [
+      "Today None",
+      "Tomorrow Contact",
+      "Tomorrow Noise",
+      "Tomorrow None",
+      "Soon Noise",
+      "Soon None",
+      "Later Contact",
+    ]) {
+      const shown = cardOf(page, name);
+      assert(shown.startsWith('<li class="arrival card"') && shown.includes("data-copy="), name);
+    }
     // A bare name under "Nothing to do" would hide what the guest brings.
     const fine = (await store.desk("harbor-lofts")).find((r) => r.arrival.guestName === "Tomorrow Fine")!;
     assert(deskPage("harbor-lofts", [{ ...fine, stay: ["Bringing an animal"] }], at).includes("Bringing an animal"));
     // What the guest believed, and right below it what the house says. The gym costs nothing and stays in the fold.
     const card = cardOf(page, "Tomorrow Contact"),
-      open = card.slice(0, card.indexOf("<details>"));
+      open = card.split("<details")[0];
     assert(
       /Picked “A spot is included in your reservation”<\/p><blockquote class="says">&ldquo;A spot must be booked in advance/.test(
         open,
       ),
     );
     for (const topic of ["Parking", "Animals", "Arrival and keys"]) assert(open.includes(`>${topic}</h4>`), topic);
-    assert(!/gym/i.test(open) && card.includes("Also missed (1)") && !/[Ss]core|decides nothing/.test(page));
+    assert(!/gym/i.test(open));
+    assert.match(card, /Also missed \(1\)[^]*gym/i);
+    assert(!/[Ss]core|decides nothing/.test(page));
   } finally {
     await store.close();
   }
 });
 
-test("a guest who only missed something minor is one line, with the topic in it and the rest one press away", async () => {
+test("a minor correction has a visible send action with its topic and pick one press away", async () => {
   const store = new Store();
   await store.init();
   const no: Trip = { parking: "no", pets: "no", visitors: "no", "check-in": "no" };
@@ -163,21 +173,23 @@ test("a guest who only missed something minor is one line, with the topic in it 
       page = async (just = { guest: "", did: "" }) => deskPage("harbor-lofts", [await row()], at, new Date(), just);
     const before = await page(),
       card = cardOf(before, "Noise");
-    assert(
-      before.includes('<p>Good to tell them</p><ul><li class="arrival brief"') && !before.includes("arrival card"),
-    );
-    assert(/^<h3>Noise<\/h3> <span>Quiet hours<\/span><\/summary>/.test(card), card.slice(0, 90));
+    const saved = await page({ guest: "", did: "audience" });
+    assert(saved.includes("Saved. No rule updates are ready to send."));
+    assert(cardOf(saved, "Noise").includes("Copy message"));
+    assert(card.startsWith('<li class="arrival card"') && card.includes("Good to tell them"));
+    assert(card.includes("<details><summary>Also missed (1)</summary>") && card.includes("Quiet hours</h4>"));
     for (const text of ["Copy message", 'value="sent"', "Picked “", "Show message"]) assert(card.includes(text), text);
     await store.mark(noise.id, (await store.latest(noise.id))!.id, "sent", "", (await row()).actions.revision);
     const after = await page({ guest: noise.id, did: "sent" });
     assert(after.includes("Message sent at ") && after.includes("Undo send") && after.includes('value="undo"'));
-    assert(/class="did"[^>]*>Marked as sent\.<\/p><details open>/.test(after));
+    assert(/class="did"[^>]*>Marked as sent\.<\/p>/.test(after));
+    assert(!cardOf(after, "Noise").includes("data-copy="));
   } finally {
     await store.close();
   }
 });
 
-test("the desk sees who didn't say how they come: quiet until the day before, in sight from then on, gone when the day is over", async () => {
+test("the desk sees who didn't say how they come: visible until the day is over", async () => {
   const store = new Store();
   await store.init();
   const no: Trip = { parking: "no", pets: "no", visitors: "no", "check-in": "no" };
@@ -195,16 +207,14 @@ test("the desk sees who didn't say how they come: quiet until the day before, in
     const early = await on(0),
       eve = await on(9),
       late = await on(11);
-    assert(early.includes("Good to ask them (3)") && !early.includes("<p>Good to ask them</p>"));
-    assert(
-      eve.includes('<p>Good to ask them</p><ul><li class="arrival brief"') && !eve.includes("Good to ask them (3)"),
-    );
-    assert(!late.includes("Good to ask them") && late.includes("Nothing to do (4)"));
+    assert(!late.includes("Good to ask them") && late.includes("Nobody needs a message right now"));
     for (const page of [early, eve]) {
       assert(cardOf(page, "Silent").includes("Didn&#39;t say anything about the trip."));
       assert(cardOf(page, "Unsure").includes("Not sure yet about arriving early or late."));
       assert(cardOf(page, "Car left out").includes("Didn&#39;t say anything about coming by car."));
-      assert(page.includes("Nothing to do (1)") && !/Didn|Not sure/.test(cardOf(page, "Said no")));
+      assert(page.includes("3 guests need a message") && !/Didn|Not sure/.test(cardOf(page, "Said no")));
+      for (const name of ["Silent", "Unsure", "Car left out"])
+        assert(cardOf(page, name).includes("Good to ask them") && cardOf(page, name).includes('value="sent"'));
     }
     // The message asks exactly what is missing, and the line can be ticked off.
     const { attempt, actions, message, state } = (await rows()).find((r) => r.arrival.id === silent.id)!;
@@ -240,10 +250,12 @@ test("whoever left out the trip and also missed something is asked about it: on 
       asks = "Is one of these true for you? Then just reply here:",
       too = "And is one of these true for you? Please tell us that too:";
     const page = deskPage("harbor-lofts", await rows(), at),
-      line = (name: string) => cardOf(page, name).split("</summary>")[0];
-    assert(line("Noise, silent").includes("Quiet hours. Didn&#39;t say anything about the trip."));
-    assert(line("Noise, unsure").includes("Quiet hours. Not sure yet about arriving early or late."));
-    assert(line("Noise, said no").includes("<span>Quiet hours</span>"));
+      line = (name: string) => cardOf(page, name).split('<div class="do">')[0];
+    assert(line("Noise, silent").includes("Didn&#39;t say anything about the trip."));
+    assert(line("Noise, unsure").includes("Not sure yet about arriving early or late."));
+    assert(!/Didn|Not sure/.test(line("Noise, said no")));
+    for (const name of ["Noise, silent", "Noise, unsure", "Noise, said no"])
+      assert(cardOf(page, name).includes("Quiet hours</h4>"));
 
     // One greeting, the rule, then one question.
     const { state, message } = await row("Noise, silent"),
@@ -264,7 +276,8 @@ test("whoever left out the trip and also missed something is asked about it: on 
     ]) {
       const { state, message } = await row(name);
       assert.equal(state, is);
-      assert(message.indexOf("Does this work for you?") < message.indexOf(too) && message.includes(too), message);
+      const question = message.indexOf("Does all of this work for you? If something doesn't, just tell us here.");
+      assert(question >= 0 && question < message.indexOf(too), message);
       assert(message.includes("- Arriving early or late") && !message.includes(asks), message);
     }
 
@@ -272,7 +285,8 @@ test("whoever left out the trip and also missed something is asked about it: on 
     after.setUTCDate(after.getUTCDate() + 2);
     const late = await rows(2);
     assert(late.every((r) => !/true for you/.test(r.message)));
-    assert(cardOf(deskPage("harbor-lofts", late, at, after), "Noise, silent").includes("<span>Quiet hours</span>"));
+    const later = cardOf(deskPage("harbor-lofts", late, at, after), "Noise, silent");
+    assert(later.includes("Quiet hours</h4>") && !later.includes("Didn&#39;t say anything about the trip."));
   } finally {
     await store.close();
   }
@@ -293,8 +307,8 @@ test('no car, no word about parking; a clear yes and "I need help" bring a guest
     const van = await guest(store, "Tall van", 1, [], [], { parking: "yes" });
     assert.deepEqual(await state("Tall van"), ["quiet", true]);
     assert(
-      deskPage("harbor-lofts", await store.desk("harbor-lofts"), at).includes(
-        '<p>To arrange</p><ul><li class="arrival line"',
+      cardOf(deskPage("harbor-lofts", await store.desk("harbor-lofts"), at), "Tall van").startsWith(
+        '<li class="arrival card"',
       ),
     );
     const quiet = (await store.desk("harbor-lofts")).find((r) => r.arrival.guestName === "Tall van")!,
@@ -366,7 +380,7 @@ test("a clear yes to something no question was about reaches the desk by itself,
       first.state === "contact" &&
         first.message.includes("- Expecting visitors: ") &&
         first.message.includes(rule) &&
-        first.message.includes("Does this work for you? Just reply here."),
+        first.message.includes("Does all of this work for you? If something doesn't, just tell us here."),
       first.message,
     );
     assert(
@@ -496,7 +510,7 @@ test("asking for help opens a closed line again and beats a button pressed at th
   }
 });
 
-test("nobody jumps away: a marked guest stays in place with the message, and the page says what happened", async () => {
+test("a marked guest has feedback and Undo without a duplicate draft", async () => {
   const store = new Store();
   await store.init();
   try {
@@ -509,7 +523,7 @@ test("nobody jumps away: a marked guest stays in place with the message, and the
       ["sent", "Marked as sent.", 0],
       ["arranged", "Marked as arranged.", 1],
       ["undo", "Undone.", 2],
-      ["not_about", "Marked as not about this guest.", 3],
+      ["not_about", "Marked as nothing to arrange.", 3],
     ] as const) {
       await store.mark(arrival.id, (await row()).attempt!.id, action, "", revision);
       // The same press again on a bad connection finds it done.
@@ -518,10 +532,10 @@ test("nobody jumps away: a marked guest stays in place with the message, and the
       const page = await render(action),
         card = cardOf(page, "Marked Guest");
       assert(
-        page.includes(words) &&
-          page.indexOf("<h3>Marked Guest") < page.indexOf("<h3>Second") &&
-          card.includes("Copy message") &&
-          card.includes("<textarea") &&
+        card.includes(words) &&
+          card.includes("Message sent at") &&
+          !card.includes("Copy message") &&
+          !card.includes("<textarea") &&
           card.includes('value="undo"'),
         action,
       );
@@ -572,12 +586,20 @@ test("an unasked rule changes at the desk without losing the first message or cl
     await guest(store, "One", 0, ["parking", "noise"]);
     await guest(store, "Two", 1, null);
     await guest(store, "Three", 1, []);
-    const before = await store.desk("harbor-lofts");
+    await store.desk("harbor-lofts");
     store.source = (id) => readRules(id).replace("never in the chute.", "and never in the chute.");
-    const after = await store.desk("harbor-lofts"),
-      page = deskPage("harbor-lofts", after, at);
-    assert(after[0].message.includes("A spot must be booked") && after[0].message.includes("Does this work for you?"));
-    assert(page.includes("updates to send") && page.includes("Copy message"));
+    const {
+      reviews: [edit],
+    } = await store.deskWithReviews("harbor-lofts");
+    assert(edit.pending);
+    await store.setAudience("harbor-lofts", edit.pageHash, edit.id, false, "everybody", edit.revision);
+    const { rows: after, reviews } = await store.deskWithReviews("harbor-lofts"),
+      page = deskPage("harbor-lofts", after, at, undefined, undefined, reviews);
+    assert(
+      after[0].message.includes("A spot must be booked") &&
+        after[0].message.includes("Does all of this work for you? If something doesn't, just tell us here."),
+    );
+    assert(page.includes("See what changed") && page.includes("Copy message"));
     assert.equal(page.split('<section class="rule-updates"').length - 1, 1);
     assert(
       !page.includes("What these guests were told still applies.") &&
@@ -604,9 +626,22 @@ test("changed rules carry before and now, while ordinary arrangements keep their
       readRules(id)
         .replace("taller than **2.0 m**", "taller than **1.8 m**")
         .replace("Early check-in is possible only if", "Early check-in costs $20 and is possible only if");
-    const rows = await store.desk("harbor-lofts"),
+    const edits = await store.deskWithReviews("harbor-lofts");
+    assert.equal(edits.reviews.filter((edit) => edit.pending).length, 2);
+    for (const edit of edits.reviews) {
+      await store.setAudience(
+        "harbor-lofts",
+        edit.pageHash,
+        edit.id,
+        false,
+        edit.after.includes("1.8 m") ? "parking" : "everybody",
+        edit.revision,
+      );
+    }
+    const { rows, reviews } = await store.deskWithReviews("harbor-lofts"),
       row = (name: string) => rows.find((r) => r.arrival.guestName === name)!,
-      page = deskPage("harbor-lofts", rows, at);
+      page = deskPage("harbor-lofts", rows, at, undefined, undefined, reviews);
+    assert(!row("No car").message.includes("1.8 m"));
     // One of two sentences still stands: it goes into the message, the other doesn't.
     assert(
       row("Van").message.includes("A spot must be booked in advance") &&
@@ -616,20 +651,20 @@ test("changed rules carry before and now, while ordinary arrangements keep their
     assert(
       !cardOf(page, "Van").includes("leaves out what has changed") &&
         row("Van").updates!.changes.some((change) => change.before.includes("2.0 m")) &&
-        cardOf(page, "Van").includes('href="#update-'),
+        cardOf(page, "Van").includes("Update not sent yet"),
     );
-    // Nothing left: no message, but the buttons and a next step.
+    // A changed rule still leaves the arrangement controls in reach.
     assert(row("Early").message.includes("Early check-in costs $20"));
     const early = cardOf(page, "Early");
     assert(
-      early.includes('href="#update-') &&
+      early.includes("Update not sent yet") &&
         early.includes('value="arranged"') &&
         !early.includes("write to the guest yourself"),
     );
     // Somebody who answered right was told the old sentence too.
     assert.notEqual(row("Knew it").state, "contact");
     assert(
-      cardOf(page, "Knew it").includes('href="#update-') &&
+      cardOf(page, "Knew it").includes("Update not sent yet") &&
         !cardOf(page, "Knew it").includes("leaves out what has changed"),
     );
   } finally {
@@ -659,7 +694,7 @@ test("a rules page that cannot be read keeps the desk, names its last read, and 
     const rows = await store.desk("harbor-lofts"),
       page = deskPage("harbor-lofts", rows, "http://127.0.0.1:8813", now);
     assert.equal(rows[0].message, before[0].message);
-    assert(page.includes("1 to contact") && page.includes("Copy message"));
+    assert(page.includes("1 guest needs a message") && page.includes("Copy message"));
     assert(page.includes("Check before sending. Last read Tue, Dec 29, 9:00 AM."));
     assert(!/rules have changed|told them about has changed/.test(page));
     const guest = resultPage(
@@ -685,7 +720,7 @@ test("a rules page that cannot be read keeps the desk, names its last read, and 
   }
 });
 
-test("half past midnight in the house: yesterday stays on the page, open guests first, earlier days in a closed group", async () => {
+test("half past midnight in the house: yesterday stays on the page, open guests first, open messages stay in sight all week", async () => {
   let now = new Date("2026-12-29T17:00:00Z");
   const store = new Store("memory://", undefined, () => now);
   await store.init();
@@ -706,18 +741,20 @@ test("half past midnight in the house: yesterday stays on the page, open guests 
     await book("Due Today", "2026-12-30", true);
     const render = async () => deskPage("harbor-lofts", await store.desk("harbor-lofts"), "http://127.0.0.1:8813", now);
     now = new Date("2026-12-30T04:30:00Z");
-    assert(!(await render()).includes("Yesterday"), "it is still 11:30 PM in New York");
+    assert(!(await render()).includes("Arrived in the last"), "it is still 11:30 PM in New York");
     now = new Date("2026-12-30T05:30:00Z");
     const page = await render();
-    const at = ["<h2>Today", ">Due Today<", "<h2>Yesterday", ">Late Van<", ">Late No Quiz<"].map((text) =>
-      page.indexOf(text),
-    );
+    const at = ["<h2>Today", ">Due Today<", "<h2>Arrived in the last 7 days (2)"].map((text) => page.indexOf(text));
     assert(at.every((i) => i > 0));
     assert.deepEqual(
       at,
       at.toSorted((a, b) => a - b),
     );
-    assert(page.includes("1 to contact, 1 left from yesterday") && !page.includes("Arrived in the last"));
+    for (const name of ["Late Van", "Late No Quiz"]) {
+      assert(page.indexOf(">" + name + "<") > at[2]);
+      assert(cardOf(page, name).includes('value="sent"'));
+    }
+    assert(page.includes("3 guests need a message") && page.includes("Check before sending."));
     assert(
       (await store.desk("harbor-lofts"))
         .find((r) => r.arrival.guestName === "Late Van")!
@@ -725,10 +762,7 @@ test("half past midnight in the house: yesterday stays on the page, open guests 
     );
     now = new Date("2027-01-02T17:00:00Z");
     const later = await render();
-    assert(
-      later.includes('<details class="later"><summary>Arrived in the last 7 days (3)</summary>') &&
-        later.includes(">Late Van<"),
-    );
+    assert(later.includes("<h2>Arrived in the last 7 days (3)</h2>") && later.includes(">Late Van<"));
     now = new Date("2027-01-20T17:00:00Z");
     assert(!(await render()).includes("Late Van"));
   } finally {
@@ -793,7 +827,7 @@ test("good to tell them can be ticked off and undone; both requests of a guest a
       row = async () => (await store.desk("harbor-lofts"))[0],
       card = async () => cardOf(deskPage("harbor-lofts", [await row()], at), "Noise");
     assert.equal((await row()).state, "tell");
-    assert((await card()).includes('value="sent"') && (await card()).includes("Missed (1)"));
+    assert((await card()).includes('value="sent"') && (await card()).includes("Also missed (1)"));
     await store.mark(noise.id, attempt.id, "sent", "", (await row()).actions.revision);
     assert((await card()).includes("Message sent at") && (await card()).includes('value="undo"'));
     await store.reply(noise.token, attempt.id, "", "help");

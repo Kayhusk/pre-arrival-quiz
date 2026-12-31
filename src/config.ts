@@ -6,8 +6,6 @@ export type Topic = {
   name: string;
   drawing: string;
   words: string[];
-  /** Only a dedicated heading for this topic may leave a guest out of an update. */
-  updatesMayExclude?: boolean;
   stay?: { ask: string; says: string; onlyAdds?: boolean; more?: { one: string; more: string; says: string } };
 };
 export type Settings = {
@@ -40,8 +38,6 @@ export type Settings = {
   testCalendar: { days: number[]; months: number[] };
   /** Page views share one reading of the rules address for this long. Making a quiz always reads it again. */
   rulesMemorySeconds: number;
-  /** Inclusive source wording may add readers to an update, never remove them. */
-  updateEveryoneWords: string[];
   selection: { costlyConsequences: string[]; protectedConsequences: string[] };
   generation: GenerationSettings;
 };
@@ -95,13 +91,6 @@ export type Building = {
 export function checkedSettings(input: unknown): Settings {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Settings must be an object.");
   const value = input as Settings;
-  if (
-    !Array.isArray(value.updateEveryoneWords) ||
-    !value.updateEveryoneWords.length ||
-    value.updateEveryoneWords.some((word) => typeof word !== "string" || !word)
-  )
-    throw new Error("Invalid words for inclusive updates.");
-  new RegExp(value.updateEveryoneWords.join("|"), "i");
   for (const key of ["maxPoints", "weightRatio", "minQuestions", "maxQuestions", "maxCorrectOptions"] as const) {
     if (key in value && value[key] !== quizContract[key]) throw new Error("The quiz contract is fixed: " + key);
     Object.defineProperty(value, key, { value: quizContract[key], enumerable: false, configurable: true });

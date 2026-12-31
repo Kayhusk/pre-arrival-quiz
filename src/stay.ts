@@ -55,10 +55,26 @@ export function topicsOf(
 
 /** What goes for every guest is never silenced by a "no", and a question with several topics stays on if one of them applies. Whatever is missing or unclear counts as concerning the guest. */
 export function appliesTo(question: Question, stay: Stay | null, topics: Topic[]): Applies {
+  return tripMatch(
+    topicsOf(question, topics),
+    stay,
+    topics,
+    question.everyone ? undefined : question.applicability?.kind,
+    question.everyone,
+    question.beforeArrival || (question.everyone && question.consequences?.includes("lockout")),
+  );
+}
+
+export function tripMatch(
+  about: string[],
+  stay: Stay | null,
+  topics: Topic[],
+  kind?: string,
+  everyone = false,
+  arrival = false,
+): Applies {
   const said = (id: string) => (stay && Object.hasOwn(stay, id) ? stay[id].answer : null),
     stayOf = (id: string) => topics.find((topic) => topic.id === id)?.stay;
-  const about = topicsOf(question, topics),
-    kind = question.everyone ? undefined : question.applicability?.kind;
   if (kind === "second-car" || kind === "outside-checkin") {
     const second = kind === "second-car",
       topic = topics.find(({ stay }) => (second ? stay?.more : stay?.onlyAdds)),
@@ -68,14 +84,9 @@ export function appliesTo(question: Question, stay: Stay | null, topics: Topic[]
     return isYes(answer) ? "yes" : "unlikely";
   }
   // "I arrive late" says something about getting in, not about leaving late or the deposit, even where they stand under one topic.
-  const reaches = (id: string) =>
-    !stayOf(id)!.onlyAdds ||
-    question.beforeArrival ||
-    (question.everyone && question.consequences?.includes("lockout"));
+  const reaches = (id: string) => !stayOf(id)?.onlyAdds || arrival;
   if (about.some((id) => isYes(said(id)) && reaches(id))) return "yes";
-  return about.length && !question.everyone && about.every((id) => said(id) === "no" && !stayOf(id)?.onlyAdds)
-    ? "no"
-    : "maybe";
+  return about.length && !everyone && about.every((id) => said(id) === "no" && !stayOf(id)?.onlyAdds) ? "no" : "maybe";
 }
 
 /** The questions about arriving outside check-in hours: marked so, or quoting everything the house says about its hours. One sentence alone only says when check-in opens. Any other question on arrival, such as the door code, says nothing about it. */

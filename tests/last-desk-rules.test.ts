@@ -72,7 +72,7 @@ test("a correct car answer still needs arranging after Works, until a desk actio
     assert(!row.message.includes("isn't arranged yet"));
     const page = deskPage("harbor-lofts", [row], "http://127.0.0.1:8813", store.now());
     // The line names the car and the arrival. This set never asked about the arrival, so it can't say "Answered right".
-    assert(page.includes("1 to arrange") && page.includes("Coming by car · Arriving early or late"));
+    assert(page.includes('value="arranged"') && page.includes("Coming by car · Arriving early or late"));
     assert(!page.includes("Answered right"));
     await store.mark(guest.arrival.id, guest.attempt.id, "arranged", "", row.actions.revision);
     row = await guest.row();
@@ -141,7 +141,7 @@ test("whoever arrives outside check-in hours stands under To arrange until someb
         page = await desk();
       assert.deepEqual([row.state, row.arrange], ["quiet", "right"], house);
       assert(row.message.includes(rule) && !/check-out|missing key/i.test(row.message), row.message);
-      assert(page.includes("1 to arrange") && page.includes("Copy message") && !page.includes("Nothing to do"));
+      assert(page.includes('value="arranged"') && page.includes("Copy message") && !page.includes("Nothing to do"));
       assert(page.includes("Answered right, but hasn&#39;t said if it works for them."));
       await store.reply(guest.arrival.token, guest.attempt.id, "check-in", "works");
       row = await guest.row();
@@ -156,7 +156,7 @@ test("whoever arrives outside check-in hours stands under To arrange until someb
       assert(page.includes('value="arranged"') && !page.includes("Good to tell them (1)"));
       await store.mark(guest.arrival.id, guest.attempt.id, "arranged", "", row.actions.revision);
       page = await desk();
-      assert(page.includes("Arranged at") && !page.includes("1 to arrange"));
+      assert(page.includes("Arranged at") && !page.includes('value="arranged"'));
       // What the guest reads: the rule they were asked about, nothing on leaving.
       const read = resultPage(row.arrival, row.attempt!, row.quiz!, row.quiz!, false, store.now()),
         card = read.slice(read.indexOf('id="topic-check-in"')).split("</section>")[0];
@@ -182,7 +182,7 @@ test("a small thing missed doesn't turn a message about something to arrange int
     assert(/good to know/.test(await opens({ "check-in": "no", parking: "no" })));
     for (const trip of [{ "check-in": "yes" }, { parking: "yes" }] as Record<string, StayAnswer>[]) {
       const message = await opens(trip);
-      assert(!/good to know/.test(message) && message.includes("Does this work for you?"), message);
+      assert(!/good to know/.test(message) && message.includes("Does all of this work for you?"), message);
     }
   } finally {
     await store.close();

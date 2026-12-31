@@ -191,7 +191,7 @@ test("npm start serves every desk action with address-backed rules, with and wit
       assert(changed.updates!.changes.some((change) => !change.suppressed));
       const change = changed.updates!.changes.find((change) => change.before && change.after)!;
       assert(change);
-      for (const state of ["nobody", "undo-nobody", "everybody", "undo-everybody"]) {
+      for (const state of ["unchanged", "undo-unchanged", "everybody", "undo-everybody"]) {
         const html = await (await request(`/desk?building=${config.buildings[0].id}`)).text();
         const shown = [...html.matchAll(/<form\b[^>]*action="\/desk\/audience"[^>]*>([\s\S]*?)<\/form>/g)].find(
           (form) => form[1].includes(`value="${state}"`),

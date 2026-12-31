@@ -17,6 +17,11 @@ export const asksForHelp = (row: HelpLine) =>
   !!row.help.length && !row.actions.settledAt && (!row.actions.messageSentAt || row.actions.outcome === "reopened");
 export const helpTopics = (row: Pick<DeskRow, "help">) => row.help.filter(Boolean).map(topicInSentence);
 
+/** Every rule update identifies its stay before quoting the changed words. */
+export function ruleUpdateGreeting(hello: string, arrivalDate: string, today: string) {
+  return `${hello} ${t(arrivalDate < today ? "updates.open.past" : "updates.open", { arriving: arrivalDay(arrivalDate, today) })}`;
+}
+
 export type Told = {
   question: Question;
   result: QuestionResult;
@@ -25,6 +30,7 @@ export type Told = {
   /** Has read the rule since and says it works. */ works: boolean;
 };
 export type MessageFacts = {
+  changed?: boolean;
   arrangementCheck?: boolean;
   advice?: string[];
   adviceRules?: string[];
@@ -73,6 +79,7 @@ export function guestMessage({
   advice = [],
   adviceRules = [],
   arrangementCheck = false,
+  changed = false,
 }: MessageFacts): string {
   const said = new Set<string>(adviceRules),
     asked = help.some(Boolean)
@@ -134,11 +141,21 @@ export function guestMessage({
       ...advice,
       ...(list.length ? [`${t(past ? "message.help.more.past" : "message.help.more")}\n${list.join("\n")}`, all] : []),
     ].join("\n\n");
-  const open = tell ? "message.open.tell" : past ? "message.open.past" : works ? "message.open.works" : "message.open";
+  const open = tell
+    ? "message.open.tell"
+    : past
+      ? "message.open.past"
+      : works
+        ? changed
+          ? null
+          : "message.open.works"
+        : changed
+          ? "message.open.past"
+          : "message.open";
   const reply = tell || works;
-  // Where the rules need no answer, the question about the trip is the only one. Otherwise it comes after "Does this work for you?".
+  // Where the rules need no answer, the question about the trip is the only one. Otherwise it follows the question about the rules.
   return [
-    `${hello} ${t(open, { arriving })}`,
+    open ? `${hello} ${t(open, { arriving })}` : hello,
     ...advice,
     list.join("\n"),
     reply && unsaid.length ? "" : t(reply ? "message.reply" : "message.ask"),
@@ -208,7 +225,9 @@ export function deskMessage(line: Line): string {
     stands = onPage(page);
   const arriving = arrivalDay(arrival.arrivalDate, today),
     past = arrival.arrivalDate < today,
-    hello = t("message.hello", { name: arrival.guestName, desk: building.desk, building: building.name }),
+    changed = !!line.advice?.length,
+    plainHello = t("message.hello", { name: arrival.guestName, desk: building.desk, building: building.name }),
+    hello = changed ? ruleUpdateGreeting(plainHello, arrival.arrivalDate, today) : plainHello,
     rules = `/rules/${building.id}`,
     unsaid = [...line.unsaid.skipped, ...line.unsaid.unsure];
   if (state === "ok") return "";
@@ -218,12 +237,13 @@ export function deskMessage(line: Line): string {
       : `${hello} ${t("message.quiz", { n: quiz!.questions.length, arriving })} /guest/${arrival.token}`;
   if (state === "ask")
     return [
-      `${hello} ${t("message.open.works", { arriving })}`,
+      changed ? hello : `${hello} ${t("message.open.works", { arriving })}`,
       ...(line.advice ?? []),
       asks("message.plans", unsaid),
       `${t("message.all")} ${rules}`,
     ].join("\n\n");
   return guestMessage({
+    changed,
     arrangementCheck: line.arrangementCheck,
     advice: line.advice,
     adviceRules: line.adviceRules,

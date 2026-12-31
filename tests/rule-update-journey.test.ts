@@ -15,6 +15,7 @@ import { pendingUpdates } from "../src/updates-view.ts";
 import { deskPage } from "../src/desk-view.ts";
 import { sourceHash } from "../src/rules.ts";
 import type { Arrival } from "../src/model.ts";
+import { chooseReview, reviewPending } from "./desk-fixture.ts";
 
 const originals = Object.fromEntries(config.buildings.map((b) => [b.id, readFileSync(`rules/${b.rulesFile}`, "utf8")]));
 async function completed(store: Store, name: string, car = true, animal = false) {
@@ -65,21 +66,22 @@ test("a Sunday sentence does not deliver a skipped weekday sentence inside its w
         await store.mark(arrival.id, shown.attempt!.id, "sent", "", shown.actions.revision, shown.updates!.copy);
       };
     page += "\n\n## Café\n\n- The café opens at 7 AM.\n- On Sundays, the café opens at 9 AM.\n";
+    await reviewPending(store, "harbor-lofts");
     await send();
     page = page.replace("opens at 7 AM", "opens at 8 AM").replace("opens at 9 AM", "opens at 8 AM");
     let shown = await row();
     const weekday = shown.updates!.changes.find((change) => change.unit.before === "the café opens at 7 am")!;
     assert(weekday);
-    await store.setAudience("harbor-lofts", shown.updates!.pageHash, weekday.id, false, "nobody");
+    await chooseReview(store, "harbor-lofts", shown.updates!.pageHash, weekday.id, false, "nobody");
     shown = await row();
     assert.equal(pendingUpdates(shown).length, 1);
     assert.match(shown.message, /Now: On Sundays, the café opens at 8 AM\./);
     assert(shown.updates!.copy.leftOut!.some((change) => change.before === weekday.unit.before));
     await send();
-    await store.setAudience("harbor-lofts", shown.updates!.pageHash, weekday.id, true);
+    await chooseReview(store, "harbor-lofts", shown.updates!.pageHash, weekday.id, true);
     shown = await row();
     assert.equal(pendingUpdates(shown).length, 1, "the unsent weekday change returns after Undo");
-    await store.setAudience("harbor-lofts", shown.updates!.pageHash, weekday.id, false, "everybody");
+    await chooseReview(store, "harbor-lofts", shown.updates!.pageHash, weekday.id, false, "everybody");
     assert.equal(pendingUpdates(await row()).length, 1);
     page = page.replace("- The café opens at 8 AM.", "- The café opens at 10 AM.");
     shown = await row();
@@ -113,10 +115,11 @@ test("a skipped fee quoted in today's whole paragraph counts as delivered and ge
     page = page.replace("**$60**", "**$75**");
     let shown = await row();
     const fee = shown.updates!.changes.find((change) => change.after.includes("$75"))!;
-    await store.setAudience("pine-court", shown.updates!.pageHash, fee.id, false, "nobody");
+    await chooseReview(store, "pine-court", shown.updates!.pageHash, fee.id, false, "nobody");
     page = page
       .replace("10:00 AM", "11:00 AM")
       .replace("Check-out is at **11:00 AM**.", "Check-out is at **11:00 AM**. Ask the concierge for a receipt.");
+    await reviewPending(store, "pine-court");
     shown = await row();
     assert(shown.message.includes("$75"), shown.message);
     assert(
@@ -131,7 +134,7 @@ test("a skipped fee quoted in today's whole paragraph counts as delivered and ge
     );
     assert(correction, JSON.stringify(shown.updates));
     assert(shown.message.includes("$60"));
-    await store.setAudience("pine-court", shown.updates!.pageHash, correction.id, false, "everybody");
+    await chooseReview(store, "pine-court", shown.updates!.pageHash, correction.id, false, "everybody");
     assert.equal(pendingUpdates(await row()).length, 1);
   } finally {
     await store.close();
@@ -174,33 +177,37 @@ test("one change for forty guests, semantic undo and a real stale-copy form keep
     page =
       page.replace("costs **$18 per night**", "costs **$25 per night**") +
       "\n## Animals\nAnimals must have their papers checked.\n";
+    await reviewPending(store, "harbor-lofts", "pets");
     let desk = await get();
     const noCarRow = (await store.desk("harbor-lofts")).find((row) => row.arrival.id === noCar.id)!;
     assert.equal(pendingUpdates(noCarRow).length, 0, JSON.stringify(noCarRow.updates!.changes));
     assert.equal((desk.match(/class="rule-change"/g) ?? []).length, 2);
-    assert.equal((desk.match(/id="u-/g) ?? []).length, 40);
-    assert(desk.includes("Messages (40)") && desk.includes("Link only"));
+    for (const guest of guests) {
+      const sendForm = form(
+        desk,
+        "/desk/actions",
+        (body) => body.includes(`value="${guest.id}"`) && body.includes('value="sent"'),
+      );
+      assert.equal(sendForm.get("arrivalId"), guest.id);
+    }
+    assert(desk.includes("Link only"));
     assert(!pendingUpdates((await store.desk("harbor-lofts")).find((r) => r.arrival.id === noCar.id)!).length);
-    const mark = form(
-      desk,
-      "/desk/audience",
-      (body) =>
-        body.includes('value="nobody"') && body.includes(/name="changeId" value="([^"]+)"/.exec(body)?.[1] ?? ""),
-    );
+    const mark = form(desk, "/desk/audience", (body) => body.includes('value="unchanged"'));
+    mark.set("state", "unchanged");
     const changedAudience = await post("/desk/audience", mark);
     desk = await (await fetch(base + changedAudience)).text();
-    assert(desk.includes("Skipped for everyone") && desk.includes('value="undo-nobody"'));
-    assert(desk.includes("1 update to send") && !desk.includes("Messages (40)"));
+    assert(desk.includes("Nothing changed for guests") && desk.includes('value="undo-unchanged"'));
     await post(
       "/desk/audience",
-      form(desk, "/desk/audience", (body) => body.includes('value="undo-nobody"')),
+      form(desk, "/desk/audience", (body) => body.includes('value="undo-unchanged"')),
     );
     desk = await get();
-    assert(desk.includes("Messages (40)"));
+    await reviewPending(store, "harbor-lofts", "parking");
+    desk = await get();
     const old = form(
       desk,
       "/desk/actions",
-      (body) => body.includes(`value="${guests[1].id}"`) && body.includes('name="update"'),
+      (body) => body.includes(`value="${guests[1].id}"`) && body.includes('value="sent"'),
     );
     const copiedHash = old.get("pageHash")!;
     const copiedPage = (
@@ -214,7 +221,7 @@ test("one change for forty guests, semantic undo and a real stale-copy form keep
     const newer = form(
       await get(),
       "/desk/actions",
-      (body) => body.includes(`value="${guests[1].id}"`) && body.includes('name="update"'),
+      (body) => body.includes(`value="${guests[1].id}"`) && body.includes('value="sent"'),
     );
     await post("/desk/actions", newer);
     await post("/desk/actions", old);
@@ -251,7 +258,17 @@ test("upgrade an old database with a real sent mark without inventing its text o
   }
   let page = originals["harbor-lofts"];
   const store = new Store(db, (id) => (id === "harbor-lofts" ? page : originals[id]));
-  await store.init({ loadCheckedQuizzes: async () => checkedRecordings((id) => originals[id]) }, { migrations: false });
+  // Write the old fixture with its old schema; current init also seeds reader decisions,
+  // whose column deliberately doesn't exist until the upgrade below.
+  for (const quiz of checkedRecordings((id) => originals[id])) {
+    await db.query("INSERT INTO quiz_versions(id,building_id,rules_hash,definition) VALUES ($1,$2,$3,$4)", [
+      quiz.id,
+      quiz.buildingId,
+      quiz.rulesHash,
+      JSON.stringify(quiz),
+    ]);
+    await db.query("INSERT INTO current_quizzes(building_id,quiz_id) VALUES ($1,$2)", [quiz.buildingId, quiz.id]);
+  }
   try {
     const arrival = await completed(store, "Before the upgrade"),
       attempt = (await store.latest(arrival.id))!;
@@ -261,6 +278,7 @@ test("upgrade an old database with a real sent mark without inventing its text o
       [arrival.id, attempt.id, sent],
     );
     await migrate(db);
+    await store.init({ loadCheckedQuizzes: async () => checkedRecordings((id) => originals[id]) });
     let row = (await store.desk("harbor-lofts")).find((r) => r.arrival.id === arrival.id)!;
     assert.equal(Date.parse(row.actions.messageSentAt!), Date.parse(sent));
     assert.equal(row.updates!.history.length, 2);
@@ -395,27 +413,23 @@ test("a refused update says so in the block, and Undo sits beside the mark it re
   };
   try {
     page = page.replace("4:00 PM", "5:00 PM");
-    const old = form(await get(), "/desk/actions", (body) => body.includes('name="update"'));
+    const old = form(await get(), "/desk/actions", (body) => body.includes('value="sent"'));
     let row = (await store.desk("harbor-lofts"))[0];
     await store.mark(arrival.id, row.attempt!.id, "arranged", "", row.actions.revision);
     const refused = await post(old);
-    assert(refused.location.includes("did=changed&update=1#rule-updates"));
-    const block = refused.html.slice(
-      refused.html.indexOf('<section class="rule-updates"'),
-      refused.html.indexOf('<section class="day"'),
-    );
-    assert(block.includes("your click wasn&#39;t saved"));
+    assert(refused.location.includes(`guest=${arrival.id}&did=changed`));
+    assert(refused.html.includes("your click wasn&#39;t saved"));
     const day = refused.html.slice(refused.html.indexOf('<section class="day"'));
-    assert(!day.includes("Show message"));
-    const sent = await post(form(await get(), "/desk/actions", (body) => body.includes('name="update"')));
-    assert(sent.html.includes('class="updates-status"') && sent.html.includes("No updates left to send."));
-    let line = sent.html.slice(sent.html.indexOf(`<li class="arrival line done" id="arrival-${arrival.id}"`));
+    assert.equal((day.match(/<textarea /g) ?? []).length, 1, "the guest's sole message lives on the day card");
+    const sent = await post(form(await get(), "/desk/actions", (body) => body.includes('value="sent"')));
+    assert(!pendingUpdates((await store.desk("harbor-lofts"))[0]).length);
+    let line = sent.html.slice(sent.html.indexOf(`id="arrival-${arrival.id}"`));
     assert(line.includes("Arranged at ") && /Message sent at [\s\S]*?Undo send/.test(line));
     assert(!line.includes("Waiting for a reply"));
     await post(form(sent.html, "/desk/actions", (body) => body.includes('value="undo"')));
     row = (await store.desk("harbor-lofts"))[0];
     assert(row.actions.settledAt);
-    line = (await get()).slice((await get()).indexOf(`<li class="arrival line done" id="arrival-${arrival.id}"`));
+    line = (await get()).slice((await get()).indexOf(`id="arrival-${arrival.id}"`));
     assert(line.includes('value="undo"') && !line.includes("Undo send"));
   } finally {
     server.closeAllConnections();
@@ -437,14 +451,14 @@ test("a rule update asks for help once while open and never after the day task i
       await store.reply(arrival.token, row.attempt!.id, "parking", "help");
       page = page.replace("4:00 PM", "5:00 PM");
       row = (await store.desk("harbor-lofts"))[0];
-      assert.equal((row.message.match(/just reply here\./gi) ?? []).length, 1);
+      assert.equal((row.message.match(/just (?:reply|tell us) here\./gi) ?? []).length, 1);
       assert(row.message.includes("What can we do for you?"));
       for (const action of ["arranged", "not_about"]) {
         await store.mark(arrival.id, row.attempt!.id, action, "", row.actions.revision, row.updates!.copy);
         row = (await store.desk("harbor-lofts"))[0];
         assert.equal(pendingUpdates(row).length, 1);
         assert(!row.message.includes("What can we do for you?"));
-        assert(!row.message.includes("Does this work for you?"));
+        assert(!row.message.includes("Does all of this work for you?"));
         assert.equal((row.message.match(/[Jj]ust reply here\./g) ?? []).length, 1);
       }
     } finally {

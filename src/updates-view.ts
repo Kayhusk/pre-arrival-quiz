@@ -1,18 +1,18 @@
+import type { PageCheck } from "./page-checks.ts";
 import type { DeskRow } from "./model.ts";
-import { isDue, ruleKey, sameRule, type RuleChange } from "./rule-changes.ts";
+import { isDue, readerId, readers, ruleKey, sameRule, type RuleChange } from "./rule-changes.ts";
+import type { Review } from "./store-updates.ts";
+import { changeHeading } from "./store-updates.ts";
 import { config, getBuilding } from "./config.ts";
 import { h } from "./view-common.ts";
-import { t, listed } from "./text.ts";
+import { t } from "./text.ts";
 import { hidden, rule, clock, unique } from "./staff-common.ts";
 import { requestId } from "./idempotency.ts";
-import { asksForHelp, helpTopics } from "./message.ts";
-import { changeHeading } from "./store-updates.ts";
 
-type Just = { guest: string; did: string; update?: boolean };
-type When = ReturnType<typeof clock>;
+type Just = { guest: string; did: string; update?: boolean; review?: boolean; change?: string };
 
-/** Marks the words between the same beginning and the same end, without interpreting them. */
-function marked(text: string, other: string) {
+/** Only presentation: the core has already chosen the words and recipients. */
+export function marked(text: string, other: string) {
   const words = text.split(/\s+/),
     compared = other.split(/\s+/);
   let first = 0,
@@ -23,210 +23,262 @@ function marked(text: string, other: string) {
     last--;
     end--;
   }
-  return `<blockquote class="says">${words.map((word, i) => (i >= first && i < last ? `<mark class="word-change">${h(word)}</mark>` : h(word))).join(" ")}</blockquote>`;
+  let at = 0;
+  return `<blockquote class="says">${text
+    .split(/(\s+)/)
+    .map((part) => {
+      if (/^\s+$/.test(part)) return h(part).replaceAll("\n", "<br>");
+      const changed = at >= first && at < last;
+      at++;
+      return changed ? `<mark class="word-change">${h(part)}</mark>` : h(part);
+    })
+    .join("")}</blockquote>`;
 }
 
 export const pendingUpdates = (row: DeskRow) => row.updates?.changes.filter(isDue) ?? [];
 
-/** Who hears of this change, and why the others don't. */
-export function changeAudience(change: RuleChange, rows: DeskRow[]) {
+function ownChange(change: RuleChange, row: DeskRow) {
+  const changes = row.updates?.changes ?? [];
+  return (
+    changes.find((candidate) => candidate.id === change.id) ??
+    changes.find((candidate) => sameRule(candidate.unit, change.unit)) ??
+    changes.find((candidate) => candidate.ruleId === change.ruleId)
+  );
+}
+
+/** Read the core's per-guest result. No audience matching belongs in the view. */
+export function changeAudience(change: RuleChange & Partial<Pick<Review, "excludedFor">>, rows: DeskRow[]) {
   const toTell: DeskRow[] = [],
     leftOut: { row: DeskRow; reasons: string[] }[] = [];
   for (const row of rows) {
-    const reasons = whyNot(change, row);
-    if (reasons.length) leftOut.push({ row, reasons });
-    else toTell.push(row);
+    const own = ownChange(change, row);
+    if (own && isDue(own)) {
+      toTell.push(row);
+      continue;
+    }
+    const reasons = own?.pending
+      ? [t("updates.left.pending")]
+      : own?.blockedBy?.length
+        ? [t("updates.left.waiting")]
+        : own?.suppressed
+          ? [t("updates.left.unchanged")]
+          : own?.excluded.length || change.excludedFor?.[row.arrival.id]?.length
+            ? (own?.excluded.length ? own.excluded : change.excludedFor![row.arrival.id]).map(saidNo)
+            : row.updates?.baselineHash
+              ? [savedReason(change, row)]
+              : [
+                  t(
+                    row.actions.messageSentAt ||
+                      row.updates?.history.some((mark) => !mark.undoneAt && mark.kind === "invite")
+                      ? "updates.left.unknown"
+                      : "updates.left.unsent",
+                  ),
+                ];
+    leftOut.push({ row, reasons });
   }
   return { toTell, leftOut };
 }
 
-function whyNot(change: RuleChange, row: DeskRow) {
-  const changes = row.updates?.changes ?? [],
-    own = changes.find((candidate) => candidate.id === change.id);
-  const omitted = own?.leftOutOfMessage ? [t("updates.left.omitted")] : [];
-  if (own?.suppressed) return [...omitted, t("updates.nobody.marked")];
-  if (own) return own.excluded.length ? [...omitted, ...own.excluded.map(saidNo)] : [];
-  if (!row.updates?.baselineHash) {
-    const linkSent =
-      row.updates?.history.some((mark) => !mark.undoneAt && mark.kind === "invite") ||
-      (!row.attempt?.submittedAt && row.actions.messageSentAt);
-    return [t(linkSent ? "updates.left.unknown" : "updates.left.unsent")];
-  }
-  if (changes.some((candidate) => sameRule(candidate.unit, change.unit))) return [t("updates.left.other")];
-  return [t(change.unit.after ? "updates.left.present" : "updates.left.absent")];
+function savedReason({ unit }: RuleChange, row: DeskRow) {
+  if (!unit.after) return t("updates.left.absent");
+  const { covered, baselineKind } = row.updates!;
+  const lines =
+    unit.members ?? unit.after.split("\n").map((after) => ({ place: unit.place, after, context: unit.context }));
+  if (
+    !lines.every((line) => covered?.has(readerId(line.place, line.after, line.context?.after ?? unit.context?.after)))
+  )
+    return t("updates.left.other");
+  return t(baselineKind === "message" ? "updates.left.told" : "updates.left.present");
 }
 
 function saidNo(topicId: string) {
   const labels = {
     parking: "updates.left.parking",
+    "second-car": "updates.left.second-car",
     pets: "updates.left.pets",
     visitors: "updates.left.visitors",
   } as const;
   const label = labels[topicId as keyof typeof labels];
-  return label ? t(label) : config.topics.find((topic) => topic.id === topicId)!.name;
+  return label ? t(label) : (config.topics.find((topic) => topic.id === topicId)?.name ?? topicId);
 }
 
-export function changesPanel(buildingId: string, rows: DeskRow[], now: Date, just: Just) {
-  const building = getBuilding(buildingId),
-    when = clock(building.timeZone, now),
-    recent = rows.filter((row) => row.arrival.arrivalDate >= when.since);
-  // Guests with different pages in hand can share a change. It gets one card.
-  const changes = new Map<string, RuleChange>();
-  for (const { updates } of recent)
-    for (const change of [...(updates?.observed ?? []), ...(updates?.changes ?? [])])
-      if (!changes.has(change.id)) changes.set(change.id, change);
-  const checks = [
-      ...new Map(rows.flatMap((row) => row.updates?.pageChecks ?? []).map((check) => [check.id, check])).values(),
-    ],
-    places = unique(checks.flatMap((check) => check.places)).filter(Boolean),
-    checkLine = checks.length
-      ? `<div class="page-check"><p>${h(places.length ? t("updates.check.places", { places: places.join(", ") }) : t("updates.check.page"))} <a href="/rules/${h(buildingId)}?from=desk">${h(t("updates.read"))}</a></p><form method="post" action="/desk/page-checks">${hidden("requestId", requestId())}${hidden("buildingId", buildingId)}${hidden("checkIds", JSON.stringify(checks.map((check) => check.id)))}<button class="plain">${h(t("updates.checked"))}</button></form></div>`
-      : "";
-  if (!changes.size && !checks.length) {
-    const answered = just.update && ["sent", "changed"].includes(just.did),
-      says = just.did === "changed" ? "desk.did.changed" : "updates.done";
-    return {
-      count: 0,
-      html: answered ? `<p class="updates-status" id="rule-updates" role="status" tabindex="-1">${h(t(says))}</p>` : "",
-    };
-  }
-  const pending = recent.filter((row) => pendingUpdates(row).length).sort(byArrival),
-    upcoming = pending.filter((row) => row.arrival.arrivalDate >= when.today),
-    past = pending.filter((row) => row.arrival.arrivalDate < when.today);
-  const visible = [...changes.values()].filter((change) => tripExclusions(change, recent).length),
-    other = [...changes.values()].filter((change) => !visible.includes(change)),
-    cards = other.map((change) => changeCard(change, buildingId, recent, when)).join(""),
-    note = `<p class="quiet">${h(t("updates.audience.note", { building: building.name }))}</p>`,
-    review =
-      other.length > 1
-        ? `<details class="change-review"${just.did === "audience" ? " open" : ""}><summary>${h(t("updates.review", { n: other.length }))}</summary>${cards}${note}</details>`
-        : cards + (other.length ? note : "");
-  const count = upcoming.length
-    ? `<p>${h(t(upcoming.length === 1 ? "updates.one" : "updates.many", { n: upcoming.length }))}</p>`
+function comparison(change: RuleChange) {
+  const { before, unit } = change;
+  const after = change.cardAfter ?? change.after;
+  const piece = (text: string) => `<blockquote class="says">${h(text).replaceAll("\n", "<br>")}</blockquote>`;
+  const under = change.removedUnder && ruleKey(after) === ruleKey(change.removedUnder);
+  if (!unit.after && !change.contextRemoval)
+    return `${after ? `<h4>${h(t(under ? "updates.under" : "updates.now"))}</h4>${piece(after)}` : ""}<h4>${h(t("updates.gone"))}</h4>${piece(change.removed ?? before.slice(after.length).trim())}`;
+  if (!before) return `<h4>${h(t("updates.added"))}</h4>${piece(after)}`;
+  return `<div class="rule-pair"><div><h4>${h(t("updates.before"))}</h4>${marked(before, after)}</div><div><h4>${h(t("updates.now"))}</h4>${marked(after, before)}</div></div>`;
+}
+
+function audienceForm(change: Review, buildingId: string) {
+  const choices = [...readers, "unchanged", "metadata"] as const;
+  const added = change.addedInSameSave;
+  const hasCurrent = !!change.unit.after || change.contextRemoval;
+  return `<form method="post" action="/desk/audience" class="audience-form" novalidate>${hidden("requestId", requestId())}${hidden("buildingId", buildingId)}${hidden("pageHash", change.pageHash)}${hidden("changeId", change.id)}${hidden("revision", change.revision)}${added.length && !change.unit.after ? `<p>${h(t("updates.added.same"))}</p>${added.map(rule).join("")}` : ""}<fieldset><legend>${h(t(hasCurrent ? "updates.question" : "updates.question.removed"))}</legend>${choices
+    .map((choice) => {
+      const label = t(
+        choice === "unchanged"
+          ? !hasCurrent
+            ? "updates.choice.still"
+            : !change.unit.before
+              ? "updates.choice.irrelevant"
+              : "updates.choice.unchanged"
+          : `updates.choice.${choice}`,
+      );
+      const count = readers.includes(choice as (typeof readers)[number])
+        ? ` · ${h(guestCount(change.arrivals[choice as (typeof readers)[number]].length))}`
+        : "";
+      const note =
+        choice === (change.currentAudience ?? change.previousAudience)
+          ? t("updates.last")
+          : choice === change.proposal
+            ? t("updates.proposal")
+            : "";
+      return `<label class="reader-choice"><input type="radio" name="state" value="${choice}" required><span>${h(label)}${count}${note ? ` <small>${h(note)}</small>` : ""}</span></label>`;
+    })
+    .join(
+      "",
+    )}</fieldset>${change.previousAudience && change.previousAudience !== "metadata" ? `<p class="quiet">${h(t("updates.former"))}</p>` : ""}<p class="quiet">${h(t("updates.save.note"))}</p><button class="main">${h(t("updates.save"))}</button></form>`;
+}
+
+const guestCount = (n: number) =>
+  t(n === 0 ? "updates.choice.none" : n === 1 ? "updates.choice.one" : "updates.choice.count", { n });
+
+function undoChoice(change: Review, buildingId: string) {
+  const decision = change.decision;
+  return decision
+    ? `<form method="post" action="/desk/audience">${hidden("requestId", requestId())}${hidden("buildingId", buildingId)}${hidden("pageHash", change.pageHash)}${hidden("changeId", decision.id)}${hidden("revision", change.revision)}<button class="plain" name="state" value="undo-${decision.audience === "nobody" ? "unchanged" : decision.audience}">${h(t("desk.undo"))}</button></form>`
     : "";
-  const arrived = past.length
-    ? `<details><summary>${h(t("updates.past", { d: config.pastDays, n: past.length }))}</summary><p>${h(t("updates.past.note"))}</p>${messageList(past, buildingId, when, just)}</details>`
-    : "";
-  return {
-    count: upcoming.length,
-    html: `<section class="rule-updates" id="rule-updates"><h2>${h(t("updates.title"))}</h2>${count}${feedback(rows, pending, just)}${checkLine}${visible.map((change) => changeCard(change, buildingId, recent, when)).join("")}${review}${upcomingMessages(upcoming, buildingId, when, just)}${arrived}</section>`,
-  };
 }
 
-const byArrival = (a: DeskRow, b: DeskRow) =>
-  a.arrival.arrivalDate.localeCompare(b.arrival.arrivalDate) || a.arrival.guestName.localeCompare(b.arrival.guestName);
-
-/** Count only this edit's current trip exclusions, never old copies or a desk choice to tell nobody. */
-function tripExclusions(change: RuleChange, rows: DeskRow[]) {
-  return rows.flatMap((row) => {
-    const own = row.updates?.changes.find((candidate) => candidate.id === change.id);
-    return own && !own.suppressed && own.excluded.length ? [own] : [];
-  });
+function reviewCard(change: Review, buildingId: string) {
+  return `<article class="rule-change" id="review-${h(change.id)}"><h3>${h(changeHeading(change))}</h3>${comparison(change)}${audienceForm(change, buildingId)}</article>`;
 }
 
-/** One change: the old and the new text, who hears of it, who doesn't and why, and the two buttons. */
-function changeCard(change: RuleChange, buildingId: string, rows: DeskRow[], when: When) {
+function decidedCard(change: Review, buildingId: string, rows: DeskRow[], when: ReturnType<typeof clock>) {
   const { toTell, leftOut } = changeAudience(change, rows);
-  const excluded = tripExclusions(change, rows),
-    exclusion = excluded.length
-      ? `<p class="trip-exclusions">${h(t("updates.trip.left", { n: excluded.length }))} · ${h(unique(excluded.flatMap((own) => own.excluded.map(saidNo))).join(" · "))}</p>`
-      : "";
-  // "Tell everybody" isn't the whole truth if the same rule was skipped for guests with an older wording.
-  const skippedForSome = rows.some((row) =>
-      row.updates?.changes.some((other) => other.suppressed && sameRule(other.unit, change.unit)),
+  const informed = leftOut.filter(({ reasons }) => reasons.includes(t("updates.left.told")));
+  const uncertain = leftOut.filter(({ reasons }) =>
+    reasons.some((reason) =>
+      [t("updates.left.unknown"), t("updates.left.other"), t("updates.left.waiting")].includes(reason),
     ),
-    pressed = change.decision?.audience === "everybody" && skippedForSome ? undefined : change.decision;
-  const button = (audience: "everybody" | "nobody") => {
-    const active = pressed?.audience === audience,
-      label = active ? "desk.undo" : audience === "everybody" ? "updates.everybody" : "updates.nobody";
-    return `<form method="post" action="/desk/audience">${hidden("requestId", requestId())}${hidden("buildingId", buildingId)}${hidden("pageHash", rows[0].updates!.pageHash)}${hidden("changeId", active ? pressed.id : change.id)}<button class="plain" name="state" value="${active ? `undo-${audience}` : audience}">${h(t(label))}</button></form>`;
-  };
-  const coming = toTell.filter((row) => row.arrival.arrivalDate >= when.today).length,
-    past = toTell.length - coming;
+  );
+  const unnecessary = leftOut.filter((item) => !informed.includes(item) && !uncertain.includes(item));
   const count = [
-    t(coming ? (coming === 1 ? "updates.to.one" : "updates.to.many") : "updates.to.none", { n: coming }),
-    past ? t("updates.guest.past", { n: past }) : "",
+    t(toTell.length === 1 ? "updates.to.one" : toTell.length ? "updates.to.many" : "updates.to.none", {
+      n: toTell.length,
+    }),
+    unnecessary.length
+      ? t(unnecessary.length === 1 ? "updates.dont.need.one" : "updates.dont.need", { n: unnecessary.length })
+      : "",
+    informed.length
+      ? t(informed.length === 1 ? "updates.informed.one" : "updates.informed", { n: informed.length })
+      : "",
+    uncertain.length
+      ? t(uncertain.length === 1 ? "updates.need.check.one" : "updates.need.check", { n: uncertain.length })
+      : "",
   ]
     .filter(Boolean)
     .join(" · ");
-  const marks = pressed ? ` · ${h(t(`updates.${pressed.audience}.marked`))}` : "",
-    heading = `${h(changeHeading(change))} <small>${h(count)}</small>${marks}`,
-    body = `${comparison(change)}${exclusion}${audienceLists(toTell, leftOut, when)}<div class="do">${button("everybody")}${button("nobody")}</div>`;
-  if (excluded.length && (change.suppressed || !toTell.length)) {
-    const label = change.wordingOnly ? "updates.wording.earlier" : "updates.removed",
-      wording = `${change.unit.after ? "" : `<span>${h(t(label))}</span>`}${change.unit.after ? marked(change.after, change.before) : marked(change.before.slice(change.after.length).trim(), "")}`;
-    return `<details class="rule-change trip-review"><summary>${wording}${exclusion}<span>${h(t("updates.trip.review"))}</span></summary><h3>${heading}</h3>${body}</details>`;
-  }
-  return change.suppressed || !toTell.length
-    ? `<details class="rule-change"><summary>${heading}</summary>${body}</details>`
-    : `<article class="rule-change"><h3>${heading}</h3>${body}</article>`;
+  const name = (row: DeskRow, reason: string) =>
+    `<li><a href="#arrival-${h(row.arrival.id)}">${h(row.arrival.guestName)}</a>${reason ? ` · ${h(reason)}` : ""}</li>`;
+  const names =
+    toTell.map((row) => name(row, "")).join("") +
+    leftOut
+      .map(({ row, reasons }) =>
+        name(
+          row,
+          reasons.join(" · ") +
+            (informed.some((item) => item.row === row) && row.actions.messageSentAt
+              ? ` · ${when.full(row.actions.messageSentAt)}`
+              : ""),
+        ),
+      )
+      .join("");
+  const blocked =
+    !!change.blockedBy?.length ||
+    rows.some((row) => ownChange(change, row)?.pending || ownChange(change, row)?.blockedBy?.length);
+  return `<article class="rule-change"><h3>${h(changeHeading(change))}</h3>${comparison(change)}<p>${h(blocked ? t("updates.left.waiting") : count)}</p>${!toTell.length && !blocked && !uncertain.length ? `<p class="quiet">${h(t("updates.done.all"))}</p>` : ""}<ul class="audience-names">${names}</ul><div class="do">${undoChoice(change, buildingId)}</div><details><summary>${h(t("updates.edit"))}</summary>${audienceForm(change, buildingId)}</details></article>`;
 }
 
-function comparison({ before, after, unit, wordingOnly }: RuleChange) {
-  const was = `<h4>${h(t(wordingOnly ? "updates.wording.earlier" : "updates.before"))}</h4>${marked(before, after)}`,
-    now = `<h4>${h(t(wordingOnly ? "updates.wording.current" : "updates.now"))}</h4>${marked(after, before)}`;
-  if (!before || !after)
-    return `<h4>${h(t(wordingOnly ? (after ? "updates.wording.current" : "updates.wording.earlier") : after ? "updates.added" : "updates.removed"))}</h4>${rule(after || before)}`;
-  return unit.before ? `<div class="rule-pair"><div>${was}</div><div>${now}</div></div>` : now;
-}
-
-function audienceLists(toTell: DeskRow[], leftOut: { row: DeskRow; reasons: string[] }[], when: When) {
-  const names = (some: DeskRow[], target: "update" | "arrival") =>
-    `<ul>${some.map(({ arrival }) => `<li><a href="#${target}-${h(arrival.id)}">${h(arrival.guestName)} · ${h(when.date(arrival.arrivalDate))}</a></li>`).join("")}</ul>`;
-  const byReason = new Map<string, DeskRow[]>();
-  for (const { row, reasons } of leftOut) {
-    const why = reasons.join(" · ");
-    byReason.set(why, [...(byReason.get(why) ?? []), row]);
-  }
-  const reasons = [...byReason].map(([why, some]) => `<p>${h(why)}</p>${names(some, "arrival")}`).join("");
-  return `${toTell.length ? `<details><summary>${h(t("updates.to.list", { n: toTell.length }))}</summary>${names(toTell, "update")}</details>` : ""}${leftOut.length ? `<details><summary>${h(t("updates.left.list", { n: leftOut.length }))}</summary>${reasons}</details>` : ""}`;
-}
-
-/** The guests with a finished quiz first. Whoever only has the link waits in a closed list until shortly before arrival. */
-function upcomingMessages(upcoming: DeskRow[], buildingId: string, when: When, just: Just) {
-  const list = (some: DeskRow[]) => messageList(some, buildingId, when, just, upcoming[0]),
-    fold = (label: "updates.messages" | "updates.links" | "updates.later", some: DeskRow[], open = false) =>
-      `<details${open ? " open" : ""}><summary>${h(t(label, { n: some.length }))}</summary>${list(some)}</details>`;
-  const finished = upcoming.filter((row) => row.attempt?.submittedAt),
-    linked = upcoming.filter((row) => !row.attempt?.submittedAt),
-    near = linked.filter((row) => row.arrival.arrivalDate <= when.soon),
-    later = linked.filter((row) => row.arrival.arrivalDate > when.soon);
-  const open = just.did === "sent" || finished.some((row) => row.arrival.id === just.guest),
-    first = finished.length > 1 ? fold("updates.messages", finished, open) : list(finished);
-  if (!near.length) return first + (linked.length ? fold("updates.links", linked) : "");
-  return `${first}<div class="link-updates"><h3>${h(t("updates.links", { n: linked.length }))}</h3>${list(near)}${later.length ? fold("updates.later", later) : ""}</div>`;
-}
-
-function messageList(some: DeskRow[], buildingId: string, when: When, just: Just, next?: DeskRow) {
-  const message = (row: DeskRow) => {
-    const { arrival, attempt, actions, updates } = row,
-      name = arrival.guestName,
-      topics = helpTopics(row),
-      headings = listed(unique(pendingUpdates(row).map(changeHeading))),
-      maybe = pendingUpdates(row).some((change) => change.conditional.length) ? ` · ${h(t("updates.maybe"))}` : "";
-    const asks = asksForHelp(row)
-      ? `<br><span class="asks-help">${h(t(topics.length ? "updates.asks.help" : "updates.asks.help.any", { topics: listed(topics) }))}</span>`
-      : "";
-    const lines = row.message
-      .split("\n")
-      .reduce((n, line) => n + Math.max(1, Math.ceil(line.length / config.messageLineLength)), 1);
-    const button = (label: "desk.copy" | "desk.sent", attributes: string) =>
-      `<button ${attributes} aria-label="${h(t("desk.for", { label: t(label), name }))}">${h(t(label))}</button>`;
-    const form = `<form method="post" action="/desk/actions">${hidden("requestId", requestId())}${hidden("buildingId", buildingId)}${hidden("arrivalId", arrival.id)}${hidden("attemptId", attempt?.submittedAt ? attempt.id : "")}${hidden("revision", actions.revision)}${hidden("pageHash", updates!.copy.pageHash ?? "")}${hidden("messageKind", updates!.copy.kind)}${hidden("draftId", updates!.copy.draftId ?? "")}${hidden("update", "1")}${button("desk.copy", `type="button" data-copy="u-${h(arrival.id)}" data-draft-id="${h(updates!.copy.pageHash ? (updates!.copy.draftId ?? "") : "")}" hidden`)}${button("desk.sent", 'name="state" value="sent"')}</form>`;
-    const open = arrival.id === just.guest || (just.did === "sent" && row === next);
-    return `<li class="arrival brief" id="update-${h(arrival.id)}"><details${open ? " open" : ""}><summary><strong>${h(name)}</strong> · ${h(when.date(arrival.arrivalDate))}<br>${h(headings)}${maybe}${asks}</summary><textarea class="field message" aria-label="${h(t("desk.message", { name }))}" id="u-${h(arrival.id)}" rows="${lines}" readonly>${h(row.message)}</textarea><div class="do">${form}</div></details></li>`;
+function checkDetails(buildingId: string, { places, details, anchor }: PageCheck) {
+  details ??= {
+    before: [t("updates.check.earlier.unknown")],
+    after: [t("updates.check.current.unknown")],
+    historical: false,
   };
-  return `<ul class="arrivals">${some.map(message).join("")}</ul>`;
+  const names = places.filter(Boolean).join(", ");
+  const side = (title: string, lines: string[]) =>
+    `<div><h4>${h(title)}</h4>${
+      lines.length
+        ? lines.map((line) => `<blockquote class="says">${h(line)}</blockquote>`).join("")
+        : `<p>${h(t("updates.not.on.page"))}</p>`
+    }</div>`;
+  const pair = details
+    ? `<div class="rule-pair">${side(t("updates.before"), details.before)}${side(t(details.historical ? "updates.afterEdit" : "updates.now"), details.after)}</div>`
+    : "";
+  return `<div class="check-detail"><p>${h(names ? t("updates.check.places", { places: names }) : t("updates.check.page"))} <a href="/rules/${h(buildingId)}?from=desk${anchor ? "#" + h(anchor) : ""}">${h(t("updates.read"))}</a></p>${pair}</div>`;
 }
 
-/** What the last press did. */
-function feedback(rows: DeskRow[], pending: DeskRow[], just: Just) {
-  const says = (text: string, style = "") => `<p${style} role="status" tabindex="-1">${h(text)}</p>`,
-    guest = rows.find((row) => row.arrival.id === just.guest),
-    stillPending = pending.some((row) => row.arrival.id === just.guest);
-  if (just.did === "changed" && just.update) return says(t("desk.did.changed"));
-  if (just.did !== "sent") return "";
-  if (just.update && !pending.length) return says(t("updates.done"), ' class="updates-status"');
-  if (!just.guest || (!just.update && !stillPending)) return "";
-  return says(t(stillPending ? "updates.recorded.earlier" : "updates.sent", { name: guest?.arrival.guestName ?? "" }));
+export function changesPanel(
+  buildingId: string,
+  rows: DeskRow[],
+  now: Date,
+  just: Just,
+  reviews: Review[] = [],
+  buildingChecks?: PageCheck[],
+) {
+  const when = clock(getBuilding(buildingId).timeZone, now),
+    recent = rows.filter((row) => row.arrival.arrivalDate >= when.since);
+  const waiting = reviews.filter((change) => change.pending),
+    decided = reviews.filter((change) => !change.pending);
+  const due = recent.filter((row) => pendingUpdates(row).length);
+  const nextIds = new Set(waiting.flatMap((change) => change.arrivals.everybody));
+  const next = recent
+    .filter((row) => row.arrival.arrivalDate >= when.today && nextIds.has(row.arrival.id))
+    .sort((a, b) => a.arrival.arrivalDate.localeCompare(b.arrival.arrivalDate))[0];
+  const feedback =
+    just.did === "pick"
+      ? t("updates.pick")
+      : just.did === "audience_undo"
+        ? t("desk.did.undo")
+        : just.did === "review_changed"
+          ? t("updates.stale")
+          : just.did === "audience"
+            ? t(due.length === 0 ? "updates.saved.none" : due.length === 1 ? "updates.saved.one" : "updates.saved", {
+                n: due.length,
+              })
+            : "";
+  const saved =
+    just.change &&
+    reviews.find(
+      (change) =>
+        change.id === just.change || change.decision?.edit === just.change || change.decision?.id === just.change,
+    );
+  const result = feedback
+    ? `<div class="review-saved"><p role="status" tabindex="-1">${h(feedback)}</p>${just.did === "audience" && saved ? undoChoice(saved, buildingId) : ""}</div>`
+    : "";
+  const notice = waiting.length
+    ? `<section class="review-notice"><p>${h(t(waiting.length === 1 ? "updates.waiting.one" : "updates.waiting.many", { n: waiting.length }))}${next ? ` ${h(t("updates.next", { name: next.arrival.guestName, day: when.day(next.arrival.arrivalDate).toLowerCase() }))}` : ""}</p><a class="button main" href="/desk?building=${h(buildingId)}&review=1#rule-questions" data-review-toggle data-open="${h(t("updates.choose"))}" data-close="${h(t("updates.close"))}" aria-expanded="${!!just.review}" aria-controls="rule-questions">${h(t(just.review ? "updates.close" : "updates.choose"))}</a><div id="rule-questions"${just.review ? "" : " hidden"}>${waiting.map((change) => reviewCard(change, buildingId)).join("")}</div></section>`
+    : due.length
+      ? `<p class="review-notice">${h(t("updates.notice.due", { topics: unique(due.flatMap((row) => pendingUpdates(row).map(changeHeading))).join(", "), count: t(due.length === 1 ? "updates.to.one" : "updates.to.many", { n: due.length }) }))} <a href="#rule-updates">${h(t("updates.read.changes"))}</a></p>`
+      : "";
+  const checks = buildingChecks ?? [
+    ...new Map(recent.flatMap((row) => row.updates?.pageChecks ?? []).map((check) => [check.id, check])).values(),
+  ];
+  const checkLine = checks.length
+    ? `<div class="page-check">${checks.map((check) => checkDetails(buildingId, check)).join("")}<form method="post" action="/desk/page-checks">${hidden("requestId", requestId())}${hidden("buildingId", buildingId)}${hidden("checkIds", JSON.stringify(checks.map((check) => check.id)))}<button class="plain">${h(t("updates.checked"))}</button></form></div>`
+    : "";
+  return {
+    count: due.length,
+    pending: waiting.length,
+    notice: result + notice,
+    html:
+      decided.length || checks.length
+        ? `<section class="rule-updates" id="rule-updates"><h2>${h(t("updates.title"))}</h2>${checkLine}${decided.map((change) => decidedCard(change, buildingId, recent, when)).join("")}</section>`
+        : "",
+  };
 }

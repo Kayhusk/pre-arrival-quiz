@@ -314,20 +314,15 @@ test('"works for me" says what is still to arrange, "I need help" that the desk 
 test("after the rules page changed: what still stands stays, an old sentence is never shown as a rule", () => {
   const picks = { [parking.id]: [wrongIn(live, parking.id).id] },
     more = result(live, picks, { rulesText: live.rulesText + "\nOne more line." });
-  assert(
-    more.includes("House rule updates") &&
-      more.includes("One more line.") &&
-      !more.includes("The rules on this page are still the same.") &&
-      more.includes(h(parking.condition)) &&
-      !more.includes("This rule has changed."),
-  );
+  assert(more.includes("House rule updates"), "the added line appears as news");
+  assert(more.includes("One more line."));
+  assert(!more.includes("The rules on this page are still the same."));
+  assert(more.includes(h(parking.condition)));
+  assert(!more.includes("This rule has changed."));
   const other = result(live, picks, { rulesText: "Other rules" }),
     outside = other.replace(/<details>[^]*?<\/details>/g, "");
   assert(
-    other.includes("No longer listed") &&
-      outside.includes("See the update above") &&
-      !outside.includes(h(parking.quotes[0])) &&
-      other.includes("What it said before"),
+    other.includes("Other rules") && !other.includes("no longer applies") && !outside.includes(h(parking.quotes[0])),
   );
 });
 

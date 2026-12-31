@@ -10,6 +10,7 @@ import type { CopyReference } from "./store-updates.ts";
 import { rememberRules } from "./store-updates.ts";
 import { checkPages } from "./page-checks.ts";
 import type { RuleChange } from "./rule-changes.ts";
+import { readers } from "./rule-changes.ts";
 
 function shownCopy(data: Record<string, unknown>): CopyReference {
   if (typeof data.draftId !== "string" || !data.draftId) throw new AppError(409, "desk_changed", t("updates.reload"));
@@ -37,13 +38,24 @@ export async function deskRoutes(
   const method = req.method === "HEAD" ? "GET" : req.method;
   if (method === "GET" && url.pathname === "/desk") {
     const id = url.searchParams.get("building") ?? config.buildings[0].id;
+    const desk = await store.deskWithReviews(id, undefined, origin);
     html(
       res,
-      deskPage(id, await store.desk(id, undefined, origin), origin, store.now(), {
-        guest: url.searchParams.get("guest") ?? "",
-        did: url.searchParams.get("did") ?? "",
-        update: url.searchParams.get("update") === "1",
-      }),
+      deskPage(
+        id,
+        desk.rows,
+        origin,
+        store.now(),
+        {
+          guest: url.searchParams.get("guest") ?? "",
+          did: url.searchParams.get("did") ?? "",
+          update: url.searchParams.get("update") === "1",
+          review: url.searchParams.get("review") === "1",
+          change: url.searchParams.get("change") ?? "",
+        },
+        desk.reviews,
+        desk.pageChecks,
+      ),
     );
     return true;
   }
@@ -70,19 +82,33 @@ export async function deskRoutes(
     const data = await formBody(req),
       building = getBuilding(data.get("buildingId") ?? "").id;
     const state = data.get("state") ?? "";
-    if (!["everybody", "nobody", "undo-everybody", "undo-nobody"].includes(state))
-      throw new AppError(400, "invalid_audience", "Choose who should receive this change.");
-    await once(store, "desk", url.pathname, data.get("requestId") ?? "", Object.fromEntries(data), async (scoped) => {
-      await scoped.setAudience(
-        building,
-        data.get("pageHash") ?? "",
-        data.get("changeId") ?? "",
-        state.startsWith("undo-"),
-        state.endsWith("everybody") ? "everybody" : "nobody",
-      );
+    const audience = state.replace(/^undo-/, "");
+    if (![...readers, "unchanged", "metadata"].includes(audience)) {
+      redirect(res, `/desk?building=${building}&review=1&did=pick#rule-questions`);
       return true;
-    });
-    redirect(res, `/desk?building=${building}&did=audience#rule-updates`);
+    }
+    if (!data.get("revision")) throw new AppError(409, "review_changed", t("updates.stale"));
+    try {
+      await once(store, "desk", url.pathname, data.get("requestId") ?? "", Object.fromEntries(data), async (scoped) => {
+        await scoped.setAudience(
+          building,
+          data.get("pageHash") ?? "",
+          data.get("changeId") ?? "",
+          state.startsWith("undo-"),
+          audience as Parameters<Store["setAudience"]>[4],
+          data.get("revision")!,
+        );
+        return true;
+      });
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== "review_changed") throw error;
+      redirect(res, `/desk?building=${building}&review=1&did=review_changed#rule-questions`);
+      return true;
+    }
+    redirect(
+      res,
+      `/desk?building=${building}&did=${state.startsWith("undo-") ? "audience_undo" : "audience"}&change=${encodeURIComponent(data.get("changeId") ?? "")}#content`,
+    );
     return true;
   }
   if (method !== "POST" || url.pathname !== "/desk/actions") return false;
@@ -111,7 +137,8 @@ export async function deskRoutes(
       return true;
     });
   } catch (error) {
-    if (error instanceof AppError && ["desk_changed", "new_attempt", "request_id_reused"].includes(error.code))
+    if (error instanceof AppError && error.code === "rules_unread") did = "unread";
+    else if (error instanceof AppError && ["desk_changed", "new_attempt", "request_id_reused"].includes(error.code))
       did = "changed";
     else throw error;
   }
@@ -152,7 +179,6 @@ const changeOut = ({
   excluded,
   decision,
   suppressed,
-  leftOutOfMessage,
 }: RuleChange) => ({
   id,
   heading,
@@ -165,7 +191,6 @@ const changeOut = ({
   conditional,
   excluded,
   suppressed,
-  leftOutOfMessage,
   decision: decision && {
     id: decision.id,
     edit: decision.edit,

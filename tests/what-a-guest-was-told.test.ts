@@ -25,7 +25,7 @@ const checkOutAt10: Edit = ["Check-out is at **11:00 AM**", "Check-out is at **1
   quietFrom9: Edit = ["Quiet hours are **10:00 PM", "Quiet hours are **9:00 PM"],
   price = (from: number, to: number): Edit => [`**$${from} per night**`, `**$${to} per night**`],
   under = (heading: string, line: string): Edit => [`## ${heading}\n`, `## ${heading}\n- ${line}\n`];
-// Both stand under Parking, so a guest who said they have no car is left out of them.
+// The clerk decides who should hear these additions, even under Parking.
 const gate = (code: number) => `The garage gate code is now ${code}.`,
   drill = "During a fire drill, meet in the parking lot.";
 
@@ -96,13 +96,16 @@ async function building(house = harbor, days = 0) {
         const { rows, all } = await cards(),
           row = rows.filter((one) => one.arrival.id === arrival.id);
         for (const change of all.filter((one) => some.some(({ id }) => id === one.id)))
-          assert.doesNotMatch(changeAudience(change, row).leftOut[0].reasons.join(), /Already in their copy/);
+          assert.doesNotMatch(
+            changeAudience(change, row).leftOut[0].reasons.join(),
+            /Already informed|Already in their copy/,
+          );
       },
       /** They have today's words: nothing is due, and they aren't listed as left out. */
       hasIt: async (words: string) => assert.deepEqual(await own(words), [], `${guestName} has "${words}"`),
     };
   };
-  const press = async (words: string, audience: "everybody" | "nobody", undo = false) => {
+  const press = async (words: string, audience: "everybody" | "nobody" | "parking", undo = false) => {
     const found = (await cards()).all.filter(about(words)).filter((change) => !undo || change.decision);
     assert(found.length, `The desk should have a card about "${words}"`);
     const id = undo ? found[0].decision!.id : found[0].id;
@@ -118,6 +121,7 @@ async function building(house = harbor, days = 0) {
     },
     nextWeek: () => void (offset += 7),
     tomorrow: () => void (offset += 1),
+    tellDrivers: (words: string) => press(words, "parking"),
     tellEverybody: (words: string) => press(words, "everybody"),
     tellNobody: (words: string) => press(words, "nobody"),
     undoEverybody: (words: string) => press(words, "everybody", true),
@@ -344,6 +348,8 @@ test("told by Tell everybody, then the rule changes twice: Before is what she re
   await ana.isSent();
   house.nextWeek();
   house.changes(["4417", "5520"]);
+  assert.deepEqual(await ana.due("gate code"), [], "A code change needs the clerk's decision");
+  await house.tellEverybody("5520");
   assert.deepEqual(await ana.due("gate code"), [[gate(4417), gate(5520)]]);
   await ana.isSent();
   house.nextWeek();
@@ -373,20 +379,27 @@ test("one press of Tell everybody, two guests with different copies: each reads 
   await house.closes();
 });
 
-test("a rule for drivers moves, word for word, to where it's for everybody: only who never had it hears of it", async () => {
+test("a move to another section reaches both readers once, with the right history for each", async () => {
   const { house, ana } = await anaWithoutACar(),
     sam = await house.guest("Sam");
   await sam.finishesQuiz({ parking: "yes" });
   await sam.isSent();
   house.changes(under("Parking", drill), checkOutAt10);
+  await house.tellDrivers("fire drill");
   assert.doesNotMatch(await ana.message(), /fire drill/);
   assert.match(await sam.message(), /fire drill/);
   await ana.isSent();
   await sam.isSent();
   house.tomorrow();
   house.changes([`- ${drill}\n`, ""], under("Emergencies", drill));
+  await house.tellEverybody("fire drill");
   assert.deepEqual(await ana.due("fire drill"), [["", drill]]);
-  assert.match(await ana.message(), /Emergencies\nThere's a new rule\. During a fire drill/);
+  const notice = await ana.message();
+  assert.match(notice, /House rules\nThere's a new rule\. During a fire drill/);
+  assert.match(notice, /From the section "Emergencies"/);
+  assert.equal(times(notice, drill), 1);
+  assert.deepEqual(await sam.due("fire drill"), [[`Parking:\n${drill}`, `Emergencies:\n${drill}`]]);
+  await sam.isSent();
   await sam.hasIt("fire drill");
   await house.closes();
 });

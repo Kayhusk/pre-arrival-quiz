@@ -4,15 +4,26 @@ import type { Queries } from "./database.ts";
 import { sourceHash } from "./rules.ts";
 import {
   dependsOnTrip,
+  tripTopic,
+  readerUnion,
+  readers,
   forStay,
   isDue,
-  newest,
+  holdIncompleteQuotes,
   movedPlace,
+  editId,
+  pageRules,
+  contextOf,
+  placeOf,
+  readerId,
+  quoteLines,
   ruleChanges,
+  ruleKey,
   sameRule,
   type Edit,
   type RuleChange,
   type RuleDecision,
+  type Reader,
 } from "./rule-changes.ts";
 import type { DeskRow, Quiz } from "./model.ts";
 import type { Store } from "./store.ts";
@@ -20,7 +31,9 @@ import { addDays, dayInZone } from "./dates.ts";
 import { listed, t } from "./text.ts";
 import type { DeskRecord } from "./store-queries.ts";
 import { demoArrival } from "./demo-date.ts";
-import { asksForHelp, helpTopics } from "./message.ts";
+import { asksForHelp, helpTopics, ruleUpdateGreeting } from "./message.ts";
+import { audienceDecisions, saveDecision } from "./rule-readers.ts";
+export { audienceDecisions };
 import { isYes } from "./stay.ts";
 import type { RulesState } from "./rule-source.ts";
 import { rememberPageCheck, pendingPageChecks, type PageCheck } from "./page-checks.ts";
@@ -45,23 +58,34 @@ export type MessageCopy = {
   draftId?: string;
 };
 export type CopyReference = { draftId: string };
+export type Review = RuleChange & {
+  pageHash: string;
+  arrivals: Record<Reader, string[]>;
+  /** Trip exclusions still apply when a guest's copy already matches today's page. */
+  excludedFor: Record<string, string[]>;
+  addedInSameSave: string[];
+};
 export type Updates = {
   changes: RuleChange[];
   observed?: RuleChange[];
   baselineHash: string | null;
+  /** Sentences in the guest's saved version, excluding anything left out. */
+  covered?: ReadonlySet<string>;
+  baselineKind?: "message" | "invite" | "quiz";
   pageHash: string;
   copy: MessageCopy;
   history: MessageRecord[];
   arrangementNeedsCheck?: boolean;
   pageChecks?: PageCheck[];
 };
-type Page = { hash: string; body: string; seenAt: string; decisions: RuleDecision[] };
+type Waiting = LeftOut & { addedInSameSave?: string[] };
+type Page = { hash: string; body: string; seenAt: string; waiting: Waiting[]; decisions: RuleDecision[] };
 const columns = `id,page_hash AS "pageHash",kind,context,prior_outcome AS "priorOutcome",left_out AS "leftOut",recorded_at::text AS "recordedAt",recorded_by AS "recordedBy",undone_at::text AS "undoneAt"`;
 
 export async function rememberPage(db: Queries, buildingId: string, body: string, now: Date) {
   const hash = sourceHash(body);
   await db.query(
-    `INSERT INTO rule_pages(building_id,hash,body,seen_at) VALUES ($1,$2,$3,$4) ON CONFLICT(building_id,hash) DO UPDATE SET seen_at=EXCLUDED.seen_at`,
+    `INSERT INTO rule_pages(building_id,hash,body,seen_at) VALUES ($1,$2,$3,$4) ON CONFLICT(building_id,hash) DO UPDATE SET seen_at=EXCLUDED.seen_at,reading_order=EXCLUDED.reading_order`,
     [buildingId, hash, body, now.toISOString()],
   );
   return hash;
@@ -76,7 +100,7 @@ export async function rememberRules(db: Queries, buildingId: string, page: Rules
 
 /** Something was arranged with this guest, and a rule about what they bring has changed since. */
 export function checksArrangement(row: DeskRow, changes: RuleChange[]) {
-  const brings = (topicId: string) => dependsOnTrip(topicId) && isYes(row.attempt?.stay?.[topicId]?.answer);
+  const brings = (topicId: string) => dependsOnTrip(topicId) && isYes(row.attempt?.stay?.[tripTopic(topicId)]?.answer);
   return (
     row.actions.outcome === "arranged" &&
     !!row.actions.settledAt &&
@@ -84,16 +108,18 @@ export function checksArrangement(row: DeskRow, changes: RuleChange[]) {
   );
 }
 
-export function updateMessage(row: DeskRow, changes: RuleChange[]) {
+export function updateMessage(row: DeskRow, changes: RuleChange[], today: string) {
   const building = getBuilding(row.arrival.buildingId),
     onlyHasLink = !row.attempt?.submittedAt,
     paragraphs = changeParagraphs(changes, onlyHasLink);
   if (!paragraphs.length) return row.message;
-  const help = helpTopics(row),
-    toldBefore = row.updates!.history.filter((mark) => !mark.undoneAt && mark.pageHash).length > 1;
+  const help = helpTopics(row);
   return [
-    t("message.hello", { name: row.arrival.guestName, desk: building.desk, building: building.name }),
-    onlyHasLink ? t(toldBefore ? "updates.link.again" : "updates.link.changed") : "",
+    ruleUpdateGreeting(
+      t("message.hello", { name: row.arrival.guestName, desk: building.desk, building: building.name }),
+      row.arrival.arrivalDate,
+      today,
+    ),
     ...paragraphs,
     `${t("updates.read")}\n/rules/${building.id}`,
     asksForHelp(row)
@@ -108,51 +134,100 @@ export function updateMessage(row: DeskRow, changes: RuleChange[]) {
 export function changeParagraphs(changes: RuleChange[], onlyHasLink = false) {
   const texts = new Map<string, RuleChange[]>();
   for (const change of changes.filter(isDue)) {
-    const label = changeLabel(change);
+    const label = JSON.stringify([changeLabel(change), change.heading]);
     texts.set(label, [...(texts.get(label) ?? []), change]);
   }
-  return [...texts].map(([label, some]) => {
-    const added = some.filter((change) => !change.unit.before && change.unit.after),
-      removed = some.filter((change) => !change.unit.after),
-      changed = some.filter((change) => change.unit.before && change.unit.after),
-      describe = (change: RuleChange) => changeText(change, onlyHasLink);
-    const paragraphs =
-      added.length && removed.length
-        ? [
-            ...changed.map(describe),
-            [t("updates.now"), ...added.map((change) => change.after)].join("\n"),
-            ...removed.map(describe),
-          ]
-        : some.map(describe);
-    return `${label}\n${paragraphs.join("\n\n")}`;
+  return [...texts.values()].map((some) => {
+    const current = quoteLines(some.flatMap((change) => change.quotedNow));
+    const source = current.startsWith(some[0].heading + ":\n") ? undefined : some[0];
+    return [changeLabel(some[0]), pieceText(some, onlyHasLink), source && changeSource(source)]
+      .filter(Boolean)
+      .join("\n");
   });
 }
 
-function changeText({ before, after, unit, earlier, conditional, wordingOnly }: RuleChange, onlyHasLink: boolean) {
-  // A removal's surviving context is the same prefix in both quotes; only its suffix was removed.
-  if (!unit.after)
-    return [
-      after,
-      t(wordingOnly ? "updates.earlier" : after ? "updates.removed.part" : "updates.removed.message", {
-        before: before.slice(after.length).trim(),
-      }),
+function pieceText(changes: RuleChange[], onlyHasLink: boolean) {
+  const removed = changes.filter((change) => !change.unit.after || (onlyHasLink && change.replaced));
+  const before = !onlyHasLink
+    ? quoteLines(changes.filter((c) => c.unit.after && c.before && !c.wordingOnly).flatMap((c) => c.beforeLines))
+    : "";
+  const shown = changes.flatMap((change) =>
+    !change.unit.after && change.removedUnder && ruleKey(change.after) === ruleKey(change.removedUnder)
+      ? []
+      : change.quotedNow,
+  );
+  const after = quoteLines(shown);
+  const gone = removed.map((change) =>
+    t(change.removedUnder ? "updates.removed.under" : "updates.removed.message", {
+      before: change.removed ?? change.replaced ?? change.before,
+      under: change.removedUnder ?? "",
+    }),
+  );
+  const context = after.includes("\n") || changes.some((change) => !!change.unit.context);
+  const added = changes.every((change) => change.newListItem);
+  const newList =
+    changes.every((change) => !change.unit.before && !!change.unit.after && !change.wordingOnly) &&
+    changes.some((change) => change.lists.length);
+  const current = !after
+    ? ""
+    : added
+      ? `${t("updates.new")}:\n${after}`
+      : newList && !onlyHasLink
+        ? `${t("updates.added.message", { after: "" }).trim()}\n${after}`
+        : removed.length || before || (!onlyHasLink && context)
+          ? `${t("updates.now")}:${after.includes("\n") || removed.length ? "\n" : " "}${after}`
+          : onlyHasLink || context || changes.some((c) => c.conditional.length || c.wordingOnly)
+            ? after
+            : t("updates.added.message", { after });
+  const earlier = onlyHasLink
+    ? [...new Set(changes.map((change) => change.earlier).filter(Boolean))].map((before) =>
+        t("updates.earlier", { before: before! }),
+      )
+    : [];
+  const rest = changes
+    .flatMap((change) => change.lists)
+    .some((list) =>
+      list.items.some((paragraph) => !shown.some((line) => line.list === list.id && line.paragraph === paragraph)),
+    )
+    ? t("updates.list.rest")
+    : "";
+  if (rest && !current && gone.length) gone[gone.length - 1] += "\n" + rest;
+  return [
+    ...gone,
+    [
+      before && `${t("updates.before")}:${before.includes("\n") ? "\n" : " "}${before}`,
+      current && [current, rest].filter(Boolean).join("\n"),
     ]
       .filter(Boolean)
-      .join("\n");
-  // Nobody knows whether this guest read the old rule behind the link, so they only read what holds now.
-  if (onlyHasLink && after)
-    return [after, earlier && t("updates.earlier", { before: earlier })].filter(Boolean).join("\n");
-  if (before && !wordingOnly) return `${t("updates.before")}: ${before}\n${t("updates.now")}: ${after}`;
-  return conditional.length || wordingOnly ? after : t("updates.added.message", { after });
+      .join("\n"),
+    ...earlier,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
+
+export const changeText = (change: RuleChange, onlyHasLink: boolean) => pieceText([change], onlyHasLink);
 
 export const changeHeading = (change: RuleChange) => change.heading || t("updates.house");
 /** The heading, and "If you come by car" for somebody who hasn't said so. */
 export const changeLabel = (change: RuleChange) =>
-  [changeHeading(change), change.conditional.map(conditionLabel).join(" / ")].filter(Boolean).join(" · ");
+  change.currentAudience === "everybody"
+    ? t("updates.house")
+    : [changeHeading(change), change.conditional.map(conditionLabel).join(" / ")].filter(Boolean).join(" - ");
+
+// Keep the location of a line such as "Closed on Mondays" after the news.
+export const changeSource = (change: RuleChange) =>
+  change.currentAudience === "everybody" && change.heading && change.heading !== t("updates.house")
+    ? t("updates.source", { heading: change.heading })
+    : "";
 
 function conditionLabel(topicId: string) {
-  const labels = { parking: "updates.if.parking", pets: "updates.if.pets", visitors: "updates.if.visitors" } as const;
+  const labels = {
+    "second-car": "updates.if.second-car",
+    parking: "updates.if.parking",
+    pets: "updates.if.pets",
+    visitors: "updates.if.visitors",
+  } as const;
   return t(labels[topicId as keyof typeof labels] ?? "updates.if.unknown");
 }
 
@@ -170,10 +245,10 @@ export async function withUpdates(
     comparable = source.confirmed !== false,
     now = store.now(),
     hash = sourceHash(current);
-  if (records.length) await rememberRules(store.db, buildingId, source, now);
+  await rememberRules(store.db, buildingId, source, now);
   const pages = (
     await store.db.query<Page>(
-      `SELECT hash,body,seen_at::text AS "seenAt",decisions FROM rule_pages WHERE building_id=$1 ORDER BY seen_at DESC`,
+      `SELECT hash,body,seen_at::text AS "seenAt",waiting FROM rule_pages WHERE building_id=$1 ORDER BY seen_at DESC,reading_order DESC`,
       [buildingId],
     )
   ).rows;
@@ -183,20 +258,96 @@ export async function withUpdates(
       [buildingId],
     )
   ).rows;
-  const decisions = pages.flatMap((page) => page.decisions),
+  const decisions = await audienceDecisions(store.db, buildingId),
     bodies = new Map(pages.map((page) => [page.hash, page.body]));
   for (const quiz of quizzes.values()) bodies.set(quiz.rulesHash, quiz.rulesText);
 
   const changesSince = comparison(bodies, current, decisions),
     lastWeek = addDays(dayInZone(getBuilding(buildingId).timeZone, now), -config.pastDays),
     houseQuiz = [...quizzes.values()].find((quiz) => quiz.buildingId === buildingId),
-    observed = comparable ? changesSince(pages.find((page) => page.hash !== hash)?.hash ?? houseQuiz?.rulesHash) : [];
-  const earlier = pages.find((page) => page.hash !== hash),
+    earlier = pages.find((page) => page.hash !== hash),
     previous = earlier?.body ?? houseQuiz?.rulesText;
+  // The building also has a baseline, independent of the number of arrivals.
+  // Carry unanswered edits exactly like omissions on a guest's copy.
+  const outstanding = earlier?.waiting.filter((item) => !decisions.some((d) => d.edit === editId(item))) ?? [];
+  const previousHash = earlier?.hash ?? houseQuiz?.rulesHash;
+  const comparisons = comparable ? changesInHand(previousHash, outstanding, changesSince, bodies, current) : [];
+  const observed = comparisons.map(({ change }) => change);
+  // A removed sentence can still apply inside another, rewritten line.
+  const replacements = comparable
+    ? [
+        ...new Set(
+          changesSince(previousHash)
+            .filter((c) => c.unit.after && c.unit.before !== c.unit.after)
+            .map((c) => (c.unit.before ? c.after : c.after.slice(c.before.length).trim())),
+        ),
+      ]
+    : [];
+  const addedInSameSave = ({ unit, decision }: RuleChange) => {
+    if (unit.after) return [];
+    if (decision) return decision.addedInSameSave ?? [];
+    const carried = outstanding.find((item) => !item.after && item.place === unit.place && item.before === unit.before);
+    return carried ? (carried.addedInSameSave ?? []) : replacements;
+  };
+  const waiting = comparisons.flatMap(({ page, change }) =>
+    change.pending
+      ? [{ page, ...change.unit, addedInSameSave: change.unit.after ? undefined : addedInSameSave(change) }]
+      : [],
+  );
+  if (comparable)
+    await store.db.query("UPDATE rule_pages SET waiting=$3 WHERE building_id=$1 AND hash=$2 AND waiting<>$3::jsonb", [
+      buildingId,
+      hash,
+      JSON.stringify(waiting),
+    ]);
   if (comparable && previous !== undefined)
     await rememberPageCheck(store.db, buildingId, previous, current, earlier?.seenAt);
-  const pageChecks = await pendingPageChecks(store.db, buildingId);
+  const pageChecks = await pendingPageChecks(store.db, buildingId, pages, houseQuiz?.rulesText);
+  // An upgraded send has a real time but no saved page. Preserve that uncertainty:
+  // offer current, reviewed changes without pretending any known page was delivered.
+  // Keep earlier unsent edits when a later save changes the building comparison.
+  let unknownChanges: ReturnType<typeof changesInHand> | undefined;
+  const changesWithoutPage = () => {
+    if (unknownChanges) return unknownChanges;
+    const distinct = new Map<string, (typeof comparisons)[number]>();
+    for (const one of [
+      ...comparisons,
+      ...pages.flatMap((page) => changesSince(page.hash).map((change) => ({ page: page.hash, change }))),
+    ]) {
+      const key = JSON.stringify([
+        one.change.unit.place,
+        one.change.unit.after || one.change.unit.before,
+        one.change.unit.context?.after,
+      ]);
+      if (!distinct.has(key)) distinct.set(key, one);
+    }
+    return (unknownChanges = [...distinct.values()]);
+  };
   const updates = new Map<string, Updates>();
+  const coverage = new Map<string, Set<string>>();
+  function coveredBy(page: string | null, omitted: LeftOut[] = []) {
+    if (!page) return;
+    if (!coverage.has(page)) {
+      coverage.set(
+        page,
+        new Set(
+          pageRules(bodies.get(page) ?? "").flatMap((s) => [
+            readerId(placeOf(s), s.key),
+            readerId(placeOf(s), s.key, contextOf(s)),
+          ]),
+        ),
+      );
+    }
+    const all = coverage.get(page)!;
+    if (!omitted.length) return all;
+    const included = new Set(all);
+    for (const item of omitted) {
+      for (const line of item.members ?? [item])
+        for (const key of line.after.split("\n"))
+          included.delete(readerId(line.place, key, line.context?.after ?? item.context?.after));
+    }
+    return included;
+  }
   for (const { arrival, attempt } of records) {
     const messages = history.filter((record) => record.arrivalId === arrival.id),
       finished = attempt?.submittedAt
@@ -204,14 +355,47 @@ export async function withUpdates(
         : null,
       inHand = messageInHand(messages, finished),
       baselineHash = inHand?.pageHash ?? finished?.page ?? null,
+      unknownCopy =
+        !baselineHash && messages.some((mark) => !mark.undoneAt && ["message", "invite"].includes(mark.kind)),
       stillShown = demoArrival(arrival, now).arrivalDate >= lastWeek;
-    const open = stillShown && comparable ? stillOpen(messages, finished, inHand, changesSince, bodies, current) : [],
-      changes = open.map(({ change }) => forStay(change, finished ? attempt!.stay : null));
+    const open =
+        stillShown && comparable
+          ? unknownCopy
+            ? changesWithoutPage()
+            : stillOpen(finished, inHand, changesSince, bodies, current)
+          : [],
+      changes = open.map(({ change }) => {
+        // The clerk answers once, even when a guest never saw the intermediate wording.
+        // Preserve this guest's own Before and omission keys.
+        const review = observed.find((c) => c.pending && sameRule(c.unit, change.unit));
+        return forStay(
+          review
+            ? {
+                ...change,
+                pending: true,
+                id: review.id,
+                ruleId: review.ruleId,
+                previousAudience: review.previousAudience,
+                revision: review.revision,
+              }
+            : change,
+          finished ? attempt!.stay : null,
+        );
+      });
+    if (!baselineHash && !unknownCopy && stillShown) {
+      for (const one of comparisons.filter((o) => o.change.pending)) {
+        open.push(one);
+        changes.push(one.change);
+      }
+    }
+    holdIncompleteQuotes(changes);
     updates.set(arrival.id, {
       changes,
       observed,
       pageChecks,
       baselineHash,
+      covered: coveredBy(baselineHash, inHand?.leftOut),
+      baselineKind: inHand ? (inHand.kind === "message" ? "message" : "invite") : finished ? "quiz" : undefined,
       pageHash: hash,
       copy: {
         kind: finished ? "message" : "invite",
@@ -231,11 +415,17 @@ export async function withUpdates(
       (omitted) =>
         !omitted.after ||
         !delivered.some((change) =>
-          omitted.after
-            .split("\n")
-            .every((key) =>
-              change.quotedNow.some((sentence) => sentence.place === omitted.place && sentence.key === key),
+          (
+            omitted.members ??
+            omitted.after.split("\n").map((after) => ({ place: omitted.place, after, context: omitted.context }))
+          ).every((line) =>
+            change.quotedNow.some(
+              (sentence) =>
+                sentence.place === line.place &&
+                sentence.key === line.after &&
+                (!omitted.context || sentence.context === (line.context?.after ?? omitted.context.after)),
             ),
+          ),
         ),
     );
     copy.draftId = sourceHash(JSON.stringify([row.arrival.id, row.actions.revision, row.attempt?.id, copy]));
@@ -244,7 +434,7 @@ export async function withUpdates(
       then = arranged?.pageHash ? bodies.get(arranged.pageHash) : undefined;
     // Without the desk's presses: whoever needn't be told may still have an arrangement to check.
     row.updates!.arrangementNeedsCheck =
-      then !== undefined && checksArrangement(row, ruleChanges(then, current, row.attempt?.stay ?? null));
+      then !== undefined && checksArrangement(row, ruleChanges(then, current, row.attempt?.stay ?? null, decisions));
     if (origin) row.message = row.message.replaceAll(/(?<=\s)\/(guest|rules)\//g, `${origin}/$1/`);
   }
   if (rows.length) {
@@ -254,7 +444,60 @@ export async function withUpdates(
       drafts,
     );
   }
-  return rows;
+  // An unrelated save must not hide a choice that still affects a guest.
+  // Use the guest's open edits, including omissions from intervening messages.
+  // A building card must never inherit a particular guest's trip answers.
+  // A guest's older copy can reveal a pending edit absent from the latest
+  // page comparison. Every such edit needs a card the clerk can answer.
+  const key = (change: RuleChange) => (change.pending ? change.id : (change.decision?.id ?? change.id));
+  const cards = new Map(observed.map((c) => [key(c), c]));
+  for (const row of rows) {
+    for (const change of row.updates!.changes) {
+      if ((!change.decision && !change.pending) || cards.has(key(change))) continue;
+      cards.set(key(change), { ...change, conditional: [], excluded: [] });
+    }
+  }
+  const reviews: Review[] = [...cards.values()].map((change) => {
+    const arrivals = Object.fromEntries(
+      readers.map((choice) => {
+        const topics = readerUnion(change.previousAudience, choice);
+        const affected = rows.filter((row) =>
+          row.updates!.changes.some(
+            (other) =>
+              (other.id === change.id || other.ruleId === change.ruleId || sameRule(other.unit, change.unit)) &&
+              !forStay({ ...other, topics }, row.attempt?.submittedAt ? row.attempt.stay : null).excluded.length,
+          ),
+        );
+        return [choice, affected.map((row) => row.arrival.id)];
+      }),
+    ) as Record<Reader, string[]>;
+    return {
+      ...change,
+      proposal: quizProposal(change, houseQuiz),
+      pageHash: hash,
+      arrivals,
+      excludedFor: Object.fromEntries(
+        rows.map(({ arrival, attempt }) => [
+          arrival.id,
+          change.pending ? [] : forStay(change, attempt?.submittedAt ? attempt.stay : null).excluded,
+        ]),
+      ),
+      addedInSameSave: addedInSameSave(change),
+    };
+  });
+  return { rows, reviews, ...(pageChecks.length ? { pageChecks } : {}) };
+}
+
+/** Only suggest a reader the quiz actually names for this sentence. Never use it to release a message. */
+function quizProposal(change: RuleChange, quiz?: Quiz): Reader | null {
+  if (!quiz) return null;
+  const question = quiz.questions.find((q) =>
+    q.quotes.some((quote) => [change.unit.before, change.unit.after].includes(ruleKey(quote))),
+  );
+  if (!question) return null;
+  if (question.everyone || question.applicability?.kind === "always") return "everybody";
+  if (question.applicability?.kind === "second-car") return "second-car";
+  return question.topics?.length === 1 ? (readers.find((r) => r === question.topics![0]) ?? null) : null;
 }
 
 /** Everything that changed since a page, compared once however many guests have that page in hand. */
@@ -272,23 +515,21 @@ function comparison(bodies: Map<string, string>, current: string, decisions: Rul
 type Finished = { from: string; at: string; page: string } | null;
 
 /** What changed since the page in hand, except that a rule the last message left out counts from the page before. */
-function stillOpen(
-  messages: MessageRecord[],
-  finished: Finished,
-  inHand: MessageRecord | undefined,
+function changesInHand(
+  pageHash: string | undefined,
+  left: LeftOut[],
   changesSince: (page: string) => RuleChange[],
   bodies: Map<string, string>,
   current: string,
 ) {
   const share = (a: string, b: string) => !!a && a.split("\n").some((key) => b.split("\n").includes(key)),
     since = (page: string) => changesSince(page).map((change) => ({ change, page })),
-    left = inHand?.leftOut ?? [],
     // This guest never had the wording that such a rule was changed from.
     follows = (rule: LeftOut, change: RuleChange) =>
-      rule.place === change.unit.place &&
+      (rule.place === change.unit.place || rule.place === change.unit.from) &&
       (share(rule.after, change.unit.before) || (!rule.after && share(rule.before, change.unit.after))),
     unknown = ({ change }: { change: RuleChange }) => left.some((rule) => follows(rule, change)),
-    base = since(inHand?.pageHash ?? finished?.page ?? "");
+    base = since(pageHash ?? "");
   const open = base.filter((one) => !unknown(one));
   const add = (one: (typeof open)[number]) => {
     if (!open.some(({ change }) => change.id === one.change.id)) open.push(one);
@@ -296,22 +537,33 @@ function stillOpen(
   for (const rule of left) {
     const next = base.find(({ change }) => follows(rule, change)),
       today = next ? next.change.unit.after : rule.after,
-      place = movedPlace(bodies.get(inHand!.pageHash!) ?? "", current, rule);
+      place = movedPlace(bodies.get(pageHash ?? "") ?? "", current, rule);
     since(rule.page)
       .filter(
         ({ change }) =>
           change.unit.place === place &&
           (share(today, change.unit.after) || (!change.unit.after && share(rule.before, change.unit.before))),
       )
-      .map((one) => ({ ...one, change: { ...one.change, leftOutOfMessage: true } }))
       .forEach(add);
   }
+  return open;
+}
+
+function stillOpen(
+  finished: Finished,
+  inHand: MessageRecord | undefined,
+  changesSince: (page: string) => RuleChange[],
+  bodies: Map<string, string>,
+  current: string,
+) {
+  const open = changesInHand(inHand?.pageHash ?? finished?.page, inHand?.leftOut ?? [], changesSince, bodies, current);
   // A message sent while they still answered a quiz made from an older page: they have read both.
   const during = inHand && finished && Date.parse(inHand.recordedAt!) < Date.parse(finished.at);
   if (during)
-    since(finished.page)
+    changesSince(finished.page)
+      .map((change) => ({ change, page: finished.page }))
       .filter((one) => !open.some(({ change }) => sameRule(change.unit, one.change.unit)))
-      .forEach(add);
+      .forEach((one) => open.push(one));
   return open;
 }
 
@@ -395,7 +647,7 @@ export async function recordMessage(
   return null;
 }
 
-/** Keeps a press of "Tell everybody" or "Tell nobody". Undo takes that press away, and the one before it holds again. */
+/** Serialize choices on the stored page, without reading a rules address inside the transaction. */
 export async function setAudience(
   this: Store,
   buildingId: string,
@@ -403,65 +655,79 @@ export async function setAudience(
   id: string,
   undo = false,
   audience: RuleDecision["audience"] = "nobody",
+  revision?: string,
 ) {
   getBuilding(buildingId);
+  if (![...readers, "metadata", "unchanged", "nobody"].includes(audience))
+    throw new AppError(400, "unknown_audience", "Choose who needs to know.");
   await this.db.transaction(async (tx) => {
     const pages = (
-      await tx.query<Page>("SELECT hash,body,decisions FROM rule_pages WHERE building_id=$1 FOR UPDATE", [buildingId])
+      await tx.query<Page>(
+        "SELECT hash,body,decisions,waiting FROM rule_pages WHERE building_id=$1 ORDER BY seen_at DESC,reading_order DESC FOR UPDATE",
+        [buildingId],
+      )
     ).rows;
-    const save = (page: Page, decisions: RuleDecision[]) =>
-      tx.query("UPDATE rule_pages SET decisions=$3 WHERE building_id=$1 AND hash=$2", [
-        buildingId,
-        page.hash,
-        JSON.stringify(decisions),
-      ]);
-    const unknown = new AppError(400, "unknown_change", "That rule comparison is not available.");
-    if (undo) {
-      const meant = (press: RuleDecision) => press.id === id || (press.edit === id && press.audience === audience),
-        press = newest(pages.flatMap((page) => page.decisions.filter(meant)));
-      if (!press) throw unknown;
-      const page = pages.find((page) => page.decisions.includes(press))!;
-      return save(
-        page,
-        page.decisions.filter((other) => other !== press),
-      );
-    }
+    const stale = new AppError(409, "review_changed", t("updates.reload"));
+    if (pages[0]?.hash !== pageHash) throw stale;
+    const decisions = await audienceDecisions(tx, buildingId);
     const quizzes = (
-      await tx.query<{ definition: Quiz }>("SELECT definition FROM quiz_versions WHERE building_id=$1", [buildingId])
+      await tx.query<{ body: string }>(
+        "SELECT definition->>'rulesText' AS body FROM quiz_versions WHERE building_id=$1",
+        [buildingId],
+      )
     ).rows;
-    const copies = new Set([...pages.map((page) => page.body), ...quizzes.map((row) => row.definition.rulesText)]);
-    const page = pages.find((page) => page.hash === pageHash);
-    const found =
-      page &&
-      findEdit(
-        [...copies],
-        page.body,
-        id,
-        pages.flatMap((page) => page.decisions),
-      );
-    if (!found) throw unknown;
-    const press = { ...found, id: randomUUID(), edit: id, audience, at: this.now().toISOString() };
-    await save(page, [press, ...page.decisions]);
+    const copies = [...new Set([...pages, ...quizzes].map((p) => p.body))];
+    const press = undo ? decisions.find((d) => d.id === id) : undefined;
+    const today = pages[0].body;
+    const changes = copies.flatMap((body) => ruleChanges(body, today, null, decisions, true));
+    // A price change can carry a choice whose original comparison is no longer on the page.
+    const found = changes.find((c) => (press ? c.decision?.id === press.id : c.id === id));
+    if (!found && press) throw stale;
+    if (!found) throw new AppError(400, "unknown_change", "That rule comparison is not available.");
+    if (revision !== undefined ? found.revision !== revision : !!found.decision && !undo) throw stale;
+    if (undo) {
+      const chosen = found.decision;
+      if (!chosen || (chosen.id !== id && (id !== chosen.edit || chosen.audience !== audience))) throw stale;
+      if (chosen.ruleId) {
+        const result = await tx.query(
+          `UPDATE building_rules SET reader_history=reader_history - 0 WHERE building_id=$1 AND id=$2 AND reader_history->0->>'id'=$3 RETURNING id`,
+          [buildingId, chosen.ruleId, chosen.id],
+        );
+        if (!result.rows.length) throw stale;
+      } else
+        for (const page of pages.filter((p) => p.decisions.some((d) => d.id === chosen.id)))
+          await tx.query("UPDATE rule_pages SET decisions=$3 WHERE building_id=$1 AND hash=$2", [
+            buildingId,
+            page.hash,
+            JSON.stringify(page.decisions.filter((d) => d.id !== chosen.id)),
+          ]);
+      return;
+    }
+    const { unit, ruleId, previousAudience } = found;
+    const before = new Set([unit.before]);
+    // All page versions can be in guests' hands. Keep the older wording with the decision.
+    for (const other of changes) if (sameRule(other.unit, unit)) before.add(other.unit.before);
+    await saveDecision(
+      tx,
+      buildingId,
+      {
+        ...unit,
+        before: [...before].join("\n"),
+        id: randomUUID(),
+        edit: id,
+        ruleId,
+        audience,
+        readers: audience === "unchanged" || audience === "nobody" ? previousAudience : audience,
+        previousAudience,
+        addedInSameSave: !unit.after
+          ? (found.decision?.addedInSameSave ??
+            pages[0].waiting.find((item) => !item.after && item.place === unit.place && item.before === unit.before)
+              ?.addedInSameSave)
+          : undefined,
+        at: this.now().toISOString(),
+        by: null,
+      },
+      found.heading,
+    );
   });
-}
-
-/** The edit behind a change, with every older wording of the rule that a guest may still have. */
-function findEdit(copies: string[], today: string, id: string, decisions: RuleDecision[]): Edit | undefined {
-  for (const copy of copies) {
-    const edit = ruleChanges(copy, today, null, decisions).find((change) => change.id === id)?.unit;
-    if (!edit) continue;
-    // A rule that is gone today had its last wording in this copy.
-    const newestPage = edit.after ? today : copy;
-    const older = copies
-      .flatMap((other) => ruleChanges(other, newestPage, null, decisions))
-      .filter((change) => sameRule(change.unit, edit))
-      .map((change) => change.unit.before);
-    return { ...edit, before: [edit.before, ...older].join("\n") };
-  }
-}
-
-export async function audienceDecisions(db: Queries, buildingId: string) {
-  return (
-    await db.query<{ decisions: RuleDecision[] }>("SELECT decisions FROM rule_pages WHERE building_id=$1", [buildingId])
-  ).rows.flatMap((row) => row.decisions);
 }

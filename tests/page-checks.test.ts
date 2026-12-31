@@ -16,8 +16,12 @@ test("page checks ignore commas, emphasis and bullet order, but keep moves, sign
   const cosmetic = "# Rules\n## Gym\n- **Bring a towel.**\n- Open, all day.\n## Roof\n- Closed for repairs.\n";
   assert.equal(pageCheckKey(before), pageCheckKey(cosmetic));
   assert.deepEqual(unexplainedPlaces(before, cosmetic), []);
-  assert(unexplainedPlaces(before, before.replace("Gym", "Wellness")).length);
-  assert.deepEqual(unexplainedPlaces(before, before.replace("Gym", "Wellness")).sort(), ["Gym", "Wellness"]);
+
+  assert.deepEqual(
+    unexplainedPlaces(before, before.replace("Gym", "Wellness")),
+    [],
+    "the heading card already asks about this",
+  );
   assert.deepEqual(
     unexplainedPlaces(before, before.replace("# Rules", "# Rules 2027")),
     [""],
@@ -26,11 +30,14 @@ test("page checks ignore commas, emphasis and bullet order, but keep moves, sign
   const moved = before
     .replace("Open all day.", "Closed for repairs.")
     .replace(/Closed for repairs\.\n$/, "Open all day.\n");
-  assert(unexplainedPlaces(before, moved).length, "swapped sentences need a check even when there is no draft");
+  assert.deepEqual(unexplainedPlaces(before, moved), [], "the moved lines have their own cards");
+  const start = "Allowed here.\n\n- Plants.\n- Candles.\n\nNot allowed here.\n\n- Grills.";
+  assert(unexplainedPlaces(start, start.replace("- Candles.\n", "") + "\n- Candles.").length);
   for (const [a, b] of [
     ["## Pool hours\n", "## Pool hours: until 8 PM\n"],
     ["## Symbols\nUse # for the gate.\n", "## Symbols\nUse * for the gate.\n"],
     ["## Access\n    gate 123\n", "## Access\n    gate 456\n"],
+    ["## Roof\nNo glass.\n", "## Roof\n> No glass.\n"],
     ["## Access\n```\ngate 123\n```\n", "## Access\n```\ngate 456\n```\n"],
     ["## Directions\n[Map](https://example.test/old)\n", "## Directions\n[Map](https://example.test/new)\n"],
   ])
@@ -40,6 +47,54 @@ test("page checks ignore commas, emphasis and bullet order, but keep moves, sign
     [],
     "a sentence card already shows an ordinary edit",
   );
+});
+
+test("an older manual check without its page pair shows current words and names the missing copy", async () => {
+  const building = "harbor-lofts";
+  const current = "## Arrival\nFees at check-out:\n- Missing key: $60\n- Broken glass: $15\n";
+  const store = new Store("memory://", (id) => (id === building ? current : originals[id]));
+  try {
+    await store.init({ loadCheckedQuizzes: async () => [] });
+    await store.db.query("INSERT INTO page_checks(id,building_id,places) VALUES ($1,$2,$3)", [
+      "older-check",
+      building,
+      JSON.stringify(["Arrival"]),
+    ]);
+    const desk = await store.deskWithReviews(building);
+    const html = deskPage(building, desk.rows, "", new Date(), undefined, desk.reviews, desk.pageChecks);
+    assert.match(
+      html,
+      /class="page-check"[^]*Before[^]*earlier copy is unavailable[^]*Now[^]*Missing key: \$60[^]*Broken glass: \$15/,
+    );
+    assert.doesNotMatch(html, /Before<\/h4>\s*<\/div>/);
+    assert.doesNotMatch(html, /## Arrival|\*\*|\n- Missing/);
+  } finally {
+    await store.close();
+  }
+});
+
+test("a regrouped fee paragraph shows complete plain sections on both sides of its check", async () => {
+  const building = "pine-court";
+  const before = "## Arrival\nCheck-in is at **3:00 PM**. Leave both keys on the counter. A missing key costs $60.\n";
+  const after =
+    "## Arrival\nCheck-in is at **3:00 PM**. Leave both keys on the counter. Fees at check-out:\n- Missing key: $90\n- Lock change: $40\n";
+  let page = before;
+  const store = new Store("memory://", (id) => (id === building ? page : originals[id]));
+  try {
+    await store.init({ loadCheckedQuizzes: async () => [] });
+    await store.deskWithReviews(building);
+    page = after;
+    const desk = await store.deskWithReviews(building);
+    const html = deskPage(building, desk.rows, "", new Date(), undefined, desk.reviews, desk.pageChecks);
+    const hint = html.split('class="page-check"')[1]?.split("</form>")[0];
+    if (hint) {
+      assert.match(hint, /Before[^]*Check-in is at 3:00 PM[^]*missing key costs \$60/);
+      assert.match(hint, /Now[^]*Check-in is at 3:00 PM[^]*Missing key: \$90[^]*Lock change: \$40/);
+      assert.doesNotMatch(hint, /Not on the page|##|\*\*/);
+    }
+  } finally {
+    await store.close();
+  }
 });
 
 const originals = Object.fromEntries(
@@ -86,30 +141,33 @@ async function world() {
   };
 }
 
-test("trip exclusions lead with the changed sentence outside the other changes' fold", async () => {
+test("a settled change shows the price and trip reason before its reader controls, a removal asks separately", async () => {
   const w = await world();
   try {
     w.set(
       w.page().replace("$18 per night", "$25 per night").replace("4:00 PM", "5:00 PM").replace("8:00 AM", "7:00 AM"),
     );
-    const rows = await w.rows(),
-      row = rows[0];
-    let html = deskPage("harbor-lofts", rows, "", w.now());
-    const trip = html.match(/<details class="rule-change trip-review">[^]*?<\/summary>/)?.[0];
-    assert(trip, html);
-    assert(
-      trip.includes("$25") && trip.includes("1 left out") && trip.includes("No car") && trip.includes("Review"),
-      trip,
-    );
-    assert(
-      html.indexOf(trip) < html.indexOf('class="change-review"'),
-      "trip exclusions must be outside and before the outer fold",
-    );
-    assert(html.includes("Review 2 changes and who&#39;s left out"), html);
-    const excluded = row.updates!.changes.find((change) => change.excluded.length)!;
-    await w.store.setAudience("harbor-lofts", row.updates!.pageHash, excluded.id, false, "nobody");
-    html = deskPage("harbor-lofts", await w.rows(), "", w.now());
-    assert(!html.includes('class="trip-exclusions"'), "a Tell nobody choice is not a trip exclusion");
+    const desk = async () => {
+      const { rows, reviews } = await w.store.deskWithReviews("harbor-lofts");
+      return {
+        reviews,
+        html: deskPage("harbor-lofts", rows, "", w.now(), { guest: "", did: "", review: true }, reviews),
+      };
+    };
+    const { reviews, html } = await desk();
+    const cards = [...html.matchAll(/<article class="rule-change">([^]*?)<\/article>/g)].map((m) => m[1]);
+    assert.equal(cards.length, 3);
+    const trip = cards.find((c) => c.includes("No car"))!;
+    const visible = trip.split("<details>")[0];
+    assert.match(visible, /\$25/);
+    assert.match(visible, /1 doesn&#39;t need this change/);
+    assert.match(visible, /Eli<\/a> · No car/);
+    assert.match(trip, /Change who this is for/);
+    const price = reviews.find((c) => c.after.includes("$25"))!;
+    await w.store.setAudience("harbor-lofts", price.pageHash, price.id, false, "unchanged", price.revision);
+    const wording = (await desk()).html;
+    assert.match(wording, /Eli<\/a> · Nothing changed for guests/);
+    assert(!wording.includes("Eli</a> · No car"));
     w.set(
       w
         .page()
@@ -118,14 +176,36 @@ test("trip exclusions lead with the changed sentence outside the other changes' 
           "",
         ),
     );
-    html = deskPage("harbor-lofts", await w.rows(), "", w.now());
-    const removal = html.match(/<details class="rule-change trip-review">[^]*?<\/summary>/)?.[0];
+    const removal = (await desk()).html.split("Gone from the page</h4>")[1]?.split("<form")[0];
     assert(
-      removal && removal.includes("$18") && !removal.includes("spots"),
-      "the visible removal must show the omitted price, not the unchanged sentence before it",
+      removal && removal.includes("$25") && !removal.includes("spots"),
+      "show only the deleted sentence from the previous save",
     );
   } finally {
     await w.store.close();
+  }
+});
+
+test("Even without guests the desk shows both versions of a door code and links to the section", async () => {
+  let current = originals["harbor-lofts"] + "\n## Front door\n\n```\n4417\n```\n";
+  const store = new Store("memory://", (id) => (id === "harbor-lofts" ? current : originals[id]));
+  try {
+    await store.init({ loadCheckedQuizzes: async () => checkedRecordings((id) => originals[id]) });
+    const desk = async () => {
+      const d = await store.deskWithReviews("harbor-lofts");
+      return deskPage("harbor-lofts", d.rows, "", new Date(), undefined, d.reviews, d.pageChecks);
+    };
+    await desk();
+    current = current.replace("4417", "5521");
+    const html = await desk();
+    assert.match(html, /class="page-check"[^]*Before[^]*4417[^]*Now[^]*5521/);
+    assert.match(html, /href="\/rules\/harbor-lofts\?from=desk#part-\d+"/);
+    current += "\n## Hall\nDo not leave bags here.";
+    const later = await desk();
+    assert.match(later, /Before[^]*4417[^]*Now[^]*5521/);
+    assert.doesNotMatch(later.split('class="page-check"')[1].split("</form>")[0], /leave bags/);
+  } finally {
+    await store.close();
   }
 });
 
@@ -140,13 +220,18 @@ test("page checks survive a cosmetic edit and a send, and Checked acknowledges o
     serve = handler(w.store, base);
   try {
     const original = w.page();
-    w.set(original.replace("## Parking", "## Car parking").replace("4:00 PM", "5:00 PM"));
-    const rows = await w.rows(),
+    w.set(original.replace("## Parking", "## Parking\n\n    Call the desk\n").replace("4:00 PM", "5:00 PM"));
+    const { rows, reviews } = await w.store.deskWithReviews("harbor-lofts"),
       shown = rows[0].updates!.pageChecks!;
     assert(shown.length);
-    const first = deskPage("harbor-lofts", rows, "", w.now());
+    const first = deskPage("harbor-lofts", rows, "", w.now(), undefined, reviews);
     assert(first.includes("Check changes in") && first.includes('action="/desk/page-checks"'));
-    assert(first.indexOf('class="page-check"') < first.indexOf('id="update-'), "the check is visible before drafts");
+    const panel = first.slice(first.indexOf('id="rule-updates"'));
+    assert(
+      panel.includes('class="page-check"') &&
+        panel.indexOf('class="page-check"') < panel.indexOf('class="rule-change"'),
+      "the check leads the changes section",
+    );
     const row = rows[0];
     await w.store.mark(row.arrival.id, row.attempt!.id, "sent", "", row.actions.revision, row.updates!.copy);
     w.set(w.page().replace("every day", ", every day"));
@@ -182,7 +267,7 @@ test("page checks survive a cosmetic edit and a send, and Checked acknowledges o
       reverse.map((check) => check.id),
       w.now(),
     );
-    w.set(original.replace("## Parking", "## Car parking").replace("4:00 PM", "5:00 PM"));
+    w.set(original.replace("## Parking", "## Parking\n\n    Call the desk\n").replace("4:00 PM", "5:00 PM"));
     const repeated = (await w.rows())[0].updates!.pageChecks!;
     assert(repeated.length, "the third occurrence must not reuse the first occurrence's acknowledgement");
     assert(!shown.some((check) => repeated.some((again) => again.id === check.id)));
