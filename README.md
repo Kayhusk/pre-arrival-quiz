@@ -24,19 +24,21 @@ All guests and bookings are made up; use invented names. My AI key runs until 28
 3. **Locally, live AI:** Set the keys for Claude and Jev from `.env.example` (18 to 34 cents per set). I had credit for both, and with a separate checker Claude doesn't grade its own questions.
 
 ```sh
-git clone https://github.com/Kayhusk/pre-arrival-quiz.git
+git clone --branch change-1 --single-branch https://github.com/Kayhusk/pre-arrival-quiz.git
 cd pre-arrival-quiz
 npm ci && npm run build && npm start   # Node 24
 ```
 
-Open `http://127.0.0.1:8813`; `npm run seed:demo` in a second terminal adds sample guests. For another rules page, change `rulesUrl` in `config.json`, restart, and open **Manager > Questions**.
+Open `http://127.0.0.1:8813`; `npm run seed:demo` in a second terminal adds sample guests. Both sample buildings read the rules files in this folder by default, so local edits appear without changing settings or calling GitHub. For another rules page, change `rulesUrl` in `config.json`, restart, and open **Manager > Questions**.
 
 **See a rule change reach the front desk** (local, no keys)
 
-1. In `config.json`, set the `rulesUrl` of Harbor Lofts to `"/rules/harbor-lofts"`. The app then reads the rules file in this folder. Run `npm start`.
+1. Run `npm start`. Harbor Lofts and Pine Court already use the local rules files; no key or settings change is needed.
 2. In a second terminal, run `npm run seed:demo` for sample guests. Open `http://127.0.0.1:8813/desk?building=harbor-lofts` and press **Mark as sent** for Sam Rivera, who comes by car. Sam now has the pre-arrival message.
-3. In `rules/house-rules-harbor-lofts.md`, change `$18` to `$25` and save. Wait 30 seconds and reload the desk. **Rule changes** shows both prices and a draft for Sam only. Mia Grant and Paul Shaw have no car and are left out.
-4. Go to Sam's update and press **Mark as sent**. The app sends nothing itself. Change the price back to `$18`, wait and reload. Only Sam needs a correction.
+3. In `rules/house-rules-harbor-lofts.md`, change `$18` to `$25` and save. Return to the desk and press **Refresh**, or reload it. Local files are read on the next view. Sam's card has one draft; **Rule changes this week**, below the guests, shows both prices and why Mia Grant and Paul Shaw, who have no car, are left out.
+4. On Sam's card, press **Copy message**, send it yourself, then **Mark as sent**. The app sends nothing itself. Change the price back to `$18` and reload. Only Sam needs a correction.
+
+If you change words, add a rule or take one out, press **Choose who needs to know**. Pick its readers and **Save**. A price or clock-time change keeps the saved readers; a new meaning waits for the desk. The sample rules have sample reader choices, not choices checked by a hotel employee. An internet rules address keeps the refresh interval in `config.json` so an unavailable site doesn't delay every click.
 
 How it works: [the approach in five lines](docs/change-1.md) and [its limits](docs/change-1-limits.md).
 
@@ -66,7 +68,7 @@ How it works: [the approach in five lines](docs/change-1.md) and [its limits](do
 - New questions go live once checked, with no preview or switch back to the old set.
 - Personal logins, outbound messages, booking sync, deleting guest data. One visitor can use up the day's 100 sample stays.
 - External tracing, browser topic editing, full non-English support, background rule checks, retakes.
-- Still open from my audit ([details](CHANGELOG.md)): the app tells by English words whether a rule is about a second car or an early or late arrival, a correction can be too short to explain itself, and guests don't give an arrival time.
+- Still open from my audit ([details](CHANGELOG.md)): a correction can be too short to explain itself, and guests don't give an arrival time.
 
 ## AI LOG
 
