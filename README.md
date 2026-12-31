@@ -55,7 +55,7 @@ How it works: [the approach in five lines](docs/change-1.md) and [its limits](do
 **Questions, scoring, and fallback**
 
 - **Your stay** asks four trip facts (car, animal, visitors, early or late arrival) before Question 1 so staff skip rules that do not apply.
-- **Scoring** departs from the brief: wrong picks subtract, or ticking everything would earn full points (guests are told). With one right answer it's 4 or 0; with two it's `4 * max(0, right / 2 - wrong / 2)`. "I'm not sure" is 0; weights grow 10% per question, cheapest to costliest.
+- **Scoring** departs from the brief: wrong picks subtract, or ticking everything would earn full points (guests read that ticking everything doesn't help). With one right answer it's 4 or 0; with two it's `4 * max(0, right / 2 - wrong / 2)`. "I'm not sure" is 0; weights grow 10% per question, cheapest to costliest.
 - **Timeouts and fallback:** If a link is bad or the AI times out, guests keep the questions they had. A draft without a required topic waits for the manager. Any edit of the rules page pauses the old questions, because a new sentence can overturn an old answer. Until new ones are written, guests get the rules to read.
 
 <picture>
