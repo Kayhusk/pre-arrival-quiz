@@ -95,6 +95,80 @@ const card = (html: string, id: string) =>
     .split('<li class="arrival')[0]
     .split("</section>")[0];
 
+test("renaming a section cannot retire an unsent price or ask about it again", async () => {
+  const w = await world();
+  try {
+    const sam = await w.add("Sam", true);
+    const mia = await w.add("Mia", false);
+    await w.send(sam.id);
+    await w.send(mia.id);
+    w.edit("$18 per night", "$25 per night");
+    await w.desk();
+    const list =
+      "Before you arrive, drivers must send the front desk:\n- the license plate of the car\n- the height of the vehicle\n";
+    w.edit("expense.\n", "expense.\n" + list);
+    await w.desk();
+    w.edit(list, "\n" + list);
+    await reviewPending(w.store, "harbor-lofts", "parking");
+    w.edit(
+      "Vehicles taller than **2.0 m** do not fit in the garage.",
+      "The garage cannot take vehicles taller than **2.0 m**.",
+    );
+    await reviewPending(w.store, "harbor-lofts", "unchanged");
+    const price = async () => {
+      const { rows } = await w.desk();
+      assert.match(
+        rows.find((r) => r.arrival.id === sam.id)!.message,
+        /Before:[^]*\$18 per night[^]*Now:[^]*\$25 per night/,
+      );
+      assert.doesNotMatch(rows.find((r) => r.arrival.id === mia.id)!.message, /\$25 per night/);
+    };
+    await price();
+    w.edit("## Parking", "## Cars and garage");
+    const questions = (await w.desk()).reviews.filter((c) => c.pending);
+    assert.deepEqual(
+      questions.map((c) => c.labelChange?.kind),
+      ["heading"],
+    );
+    await price();
+    const [heading] = questions;
+    await w.store.setAudience("harbor-lofts", heading.pageHash, heading.id, false, "unchanged", heading.revision);
+    assert.deepEqual(
+      (await w.desk()).reviews.filter((c) => c.pending).map((c) => c.after),
+      [],
+    );
+    await price();
+    const row = (await w.desk()).rows.find((r) => r.arrival.id === sam.id)!;
+    const guest = await (await fetch(w.base + "/guest/" + sam.token + "/attempts/" + row.attempt!.id)).text();
+    assert.match(guest, /\$25 per night[^]*What it said before[^]*\$18 per night/);
+    assert.doesNotMatch(guest, /no longer applies/);
+    const today = row.issues.flatMap((issue) => issue.says).join(" ");
+    assert.match(today, /\$25 per night/);
+    assert.doesNotMatch(today, /no longer in the house rules|\$18 per night/);
+    await w.send(sam.id);
+    assert.equal((await w.desk()).rows.find((r) => r.arrival.id === sam.id)!.message, "");
+  } finally {
+    await w.close();
+  }
+});
+
+test("the desk names the missing line instead of casting doubt on every rule on the guest card", async () => {
+  const w = await world();
+  try {
+    await w.add("Sam", true);
+    const height = "Vehicles taller than **2.0 m** do not fit in the garage.";
+    w.edit("- " + height + "\n", "");
+    const [row] = (await w.desk()).rows;
+    const words = row.issues.flatMap((issue) => issue.says);
+    assert(
+      words.includes("No longer in the house rules: Vehicles taller than 2.0 m do not fit in the garage."),
+      JSON.stringify(words),
+    );
+  } finally {
+    await w.close();
+  }
+});
+
 test("each question about a new list shows the line its answer decides", async () => {
   const w = await world();
   try {
@@ -235,6 +309,25 @@ test("the building asks about an edit with no bookings", async () => {
     assert(!html.includes(" arrives "));
     assert.match(html, /No guests/);
     assert.match(html, /No bookings yet\./);
+  } finally {
+    await w.close();
+  }
+});
+
+test("explain the group counts only when they include an unanswered trip question", async () => {
+  const w = await world();
+  try {
+    const mia = await w.add("Mia", false);
+    await w.send(mia.id);
+    w.edit("## Parking", "## Cars and parking");
+    const note = "Guests who haven&#39;t told us yet count in every group they might belong to.";
+    const answered = await w.get();
+    assert.match(answered, /The heading changed/);
+    assert(!answered.includes(note));
+    await w.store.createArrival({ buildingId: "harbor-lofts", guestName: "Ana", arrivalDate: "2026-12-31" });
+    const withAna = await w.get();
+    assert.match(withAna, /Guests with a car · 1 guest/);
+    assert(withAna.includes(note));
   } finally {
     await w.close();
   }

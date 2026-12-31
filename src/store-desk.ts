@@ -46,9 +46,10 @@ export async function deskWithReviews(this: Store, buildingId: string, today?: s
     rows,
     currentRules,
     quizzes,
-    (updates) =>
+    (updates, changesSince) =>
       deskRows(rows, {
         building,
+        changesSince,
         currentQuiz,
         quizzes,
         currentRules,

@@ -41,9 +41,21 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
 }
+/* Keep the list immediately below its current heading on wide screens too. */
+.rule-pair:has(+ .review-lines) {
+  display: block;
+}
 .rule-pair h4 {
   margin: 0.75rem 0 0.25rem;
   font: 550 0.875rem var(--sans);
+}
+.rule-change .review-lines {
+  margin: 0.75rem 0;
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+}
+.review-lines li + li {
+  margin-top: 0.25rem;
 }
 .rule-change > h4 {
   margin: 0.75rem 0 0.25rem;

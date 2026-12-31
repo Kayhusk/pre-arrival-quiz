@@ -20,7 +20,11 @@ New or reworded rules need a decision even without bookings. Drafts omit undecid
 
 Unrelated lines replacing each other in one spot can share a card. Include everyone affected by either. Read separate cards together before confirming a removal. If the rule still stands, in other words or in a table, choose **Nobody. It still applies**. Otherwise a guest can think a fee is gone. Removing a ban doesn't necessarily grant permission.
 
-If you move a rule and change its wording or heading at the same time, compare the draft with the new page before sending.
+Send waiting messages before you move, delete or swap a section. Otherwise the desk may ask about a price again.
+
+If a price and its heading change between checks, the desk can show the old price as gone and the new one as a separate rule. Check both cards and send the new price to everyone who needs it.
+
+If you move a rule and change its wording at the same time, compare the draft with the new page before sending.
 
 Check the wording when a rule moves. "Closed on Mondays" can mean something different under a new heading. If the meaning stays the same, choose **Only the wording changed**.
 

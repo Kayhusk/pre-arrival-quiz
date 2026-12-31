@@ -10,13 +10,14 @@ import { demoArrival } from "./demo-date.ts";
 import type { DeskRow, Issue, Question, Quiz } from "./model.ts";
 import type { RulesState } from "./rule-source.ts";
 import type { DeskRecord } from "./store-queries.ts";
-import { isDue, ruleChanges, ruleKey, type RuleChange } from "./rule-changes.ts";
+import { isDue, ruleKey, type RuleChange } from "./rule-changes.ts";
 import { updateMessage, changeParagraphs, checksArrangement, type Updates } from "./store-updates.ts";
 import type { Line } from "./message.ts";
 import { t } from "./text.ts";
 
 /** What stands for the whole house at this moment. */
 export type HouseNow = {
+  changesSince: (hash: string) => RuleChange[];
   updates?: Map<string, Updates>;
   building: Building;
   /** null: a house without a checked quiz still has guests. */ currentQuiz: Quiz | null;
@@ -32,7 +33,6 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
     { topics } = config;
   const stands = onPage(currentRules.text),
     named = stayQuestions(topics, currentRules.text);
-  const comparisons = new Map<string, RuleChange[]>();
   const quizPaused = currentQuiz?.rulesHash !== currentRules.hash;
   // Marks on a sample guest count on the day they were made, or the sample desk is empty after one visitor.
   const isToday = (at: string | null) => at !== null && dayInZone(building.timeZone, new Date(at)) === today;
@@ -73,15 +73,13 @@ export function deskRows(records: DeskRecord[], house: HouseNow): DeskRow[] {
             : wholeRules(quiz!.rulesText, question.quotes);
         const says = evidence.flatMap((rule) => {
           if (stands(rule)) return [rule];
-          if (!comparisons.has(quiz!.id))
-            comparisons.set(quiz!.id, ruleChanges(quiz!.rulesText, currentRules.text, null));
-          return comparisons
-            .get(quiz!.id)!
+          return house
+            .changesSince(quiz!.rulesHash)
             .filter(
               (c) =>
                 c.before && (ruleKey(c.before).includes(ruleKey(rule)) || ruleKey(rule).includes(ruleKey(c.before))),
             )
-            .map((c) => (c.unit.after ? c.after : t("updates.removed.card")));
+            .map((c) => (c.unit.after ? c.after : t("updates.removed.card", { line: c.removed ?? c.before })));
         });
         return { question, result, knew: !isMissed(result) && !isHalf(result), applies, place, works, says };
       })

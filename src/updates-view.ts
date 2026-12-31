@@ -102,7 +102,28 @@ function saidNo(topicId: string) {
   return label ? t(label) : (config.topics.find((topic) => topic.id === topicId)?.name ?? topicId);
 }
 
+function comparisonTitle(change: RuleChange) {
+  return change.pending && change.labelChange ? t(`updates.label.${change.labelChange.kind}`) : changeHeading(change);
+}
+
 function comparison(change: RuleChange) {
+  if (change.labelChange) {
+    const { before, after, lines, kind } = change.labelChange;
+    const section =
+      change.pending && kind !== "heading" && change.heading ? `<p class="quiet">${h(change.heading)}</p>` : "";
+    const visible = config.reviewLinesShown;
+    const more = lines.length - visible;
+    const list = (items: string[]) =>
+      `<ul class="review-lines">${items.map((line) => `<li>${h(line)}</li>`).join("")}</ul>`;
+    return (
+      section +
+      pair(before, after) +
+      list(lines.slice(0, visible)) +
+      (more > 0
+        ? `<details><summary>${h(t(more === 1 ? "updates.label.one" : "updates.label.more", { n: more }))}</summary>${list(lines.slice(visible))}</details>`
+        : "")
+    );
+  }
   const { unit } = change;
   const before = change.cardBefore ?? change.before;
   const after = change.cardAfter ?? change.after;
@@ -111,6 +132,10 @@ function comparison(change: RuleChange) {
   if (!unit.after && !change.contextRemoval)
     return `${after ? `<h4>${h(t(under ? "updates.under" : "updates.now"))}</h4>${piece(after)}` : ""}<h4>${h(t("updates.gone"))}</h4>${piece(change.removed ?? before.slice(after.length).trim())}`;
   if (!before) return `<h4>${h(t("updates.added"))}</h4>${piece(after)}`;
+  return pair(before, after);
+}
+
+function pair(before: string, after: string) {
   return `<div class="rule-pair"><div><h4>${h(t("updates.before"))}</h4>${marked(before, after)}</div><div><h4>${h(t("updates.now"))}</h4>${marked(after, before)}</div></div>`;
 }
 
@@ -119,14 +144,17 @@ function audienceForm(change: Review, buildingId: string) {
   const added = change.addedInSameSave;
   const hasCurrent = !!change.unit.after || change.contextRemoval;
   return `<form method="post" action="/desk/audience" class="audience-form" novalidate>${hidden("requestId", requestId())}${hidden("buildingId", buildingId)}${hidden("pageHash", change.pageHash)}${hidden("changeId", change.id)}${hidden("revision", change.revision)}${added.length && !change.unit.after ? `<p>${h(t("updates.added.same"))}</p>${added.map(rule).join("")}` : ""}<fieldset><legend>${h(t(hasCurrent ? "updates.question" : "updates.question.removed"))}</legend>${choices
+    .filter((choice) => !change.labelChange || choice !== "metadata")
     .map((choice) => {
       const label = t(
         choice === "unchanged"
-          ? !hasCurrent
-            ? "updates.choice.still"
-            : !change.unit.before
-              ? "updates.choice.irrelevant"
-              : "updates.choice.unchanged"
+          ? change.labelChange?.kind === "heading"
+            ? "updates.label.same"
+            : !hasCurrent
+              ? "updates.choice.still"
+              : !change.unit.before
+                ? "updates.choice.irrelevant"
+                : "updates.choice.unchanged"
           : `updates.choice.${choice}`,
       );
       const count = readers.includes(choice as (typeof readers)[number])
@@ -142,7 +170,7 @@ function audienceForm(change: Review, buildingId: string) {
     })
     .join(
       "",
-    )}</fieldset>${change.previousAudience && change.previousAudience !== "metadata" ? `<p class="quiet">${h(t("updates.former"))}</p>` : ""}<p class="quiet">${h(t("updates.save.note"))}</p><button class="main">${h(t("updates.save"))}</button></form>`;
+    )}</fieldset>${change.includesUnanswered ? `<p class="quiet">${h(t("updates.unanswered"))}</p>` : ""}${change.previousAudience && change.previousAudience !== "metadata" ? `<p class="quiet">${h(t("updates.former"))}</p>` : ""}<p class="quiet">${h(t("updates.save.note"))}</p><button class="main">${h(t("updates.save"))}</button></form>`;
 }
 
 const guestCount = (n: number) =>
@@ -156,7 +184,7 @@ function undoChoice(change: Review, buildingId: string) {
 }
 
 function reviewCard(change: Review, buildingId: string) {
-  return `<article class="rule-change" id="review-${h(change.id)}"><h3>${h(changeHeading(change))}</h3>${comparison(change)}${audienceForm(change, buildingId)}</article>`;
+  return `<article class="rule-change" id="review-${h(change.id)}"><h3>${h(comparisonTitle(change))}</h3>${comparison(change)}${audienceForm(change, buildingId)}</article>`;
 }
 
 function decidedCard(change: Review, buildingId: string, rows: DeskRow[], when: ReturnType<typeof clock>) {
@@ -202,7 +230,7 @@ function decidedCard(change: Review, buildingId: string, rows: DeskRow[], when: 
   const blocked =
     !!change.blockedBy?.length ||
     rows.some((row) => ownChange(change, row)?.pending || ownChange(change, row)?.blockedBy?.length);
-  return `<article class="rule-change"><h3>${h(changeHeading(change))}</h3>${comparison(change)}<p>${h(blocked ? t("updates.left.waiting") : count)}</p>${!toTell.length && !blocked && !uncertain.length ? `<p class="quiet">${h(t("updates.done.all"))}</p>` : ""}<ul class="audience-names">${names}</ul><div class="do">${undoChoice(change, buildingId)}</div><details><summary>${h(t("updates.edit"))}</summary>${audienceForm(change, buildingId)}</details></article>`;
+  return `<article class="rule-change"><h3>${h(comparisonTitle(change))}</h3>${comparison(change)}<p>${h(blocked ? t("updates.left.waiting") : count)}</p>${!toTell.length && !blocked && !uncertain.length ? `<p class="quiet">${h(t("updates.done.all"))}</p>` : ""}<ul class="audience-names">${names}</ul><div class="do">${undoChoice(change, buildingId)}</div><details><summary>${h(t("updates.edit"))}</summary>${audienceForm(change, buildingId)}</details></article>`;
 }
 
 function checkDetails(buildingId: string, { places, details, anchor }: PageCheck) {

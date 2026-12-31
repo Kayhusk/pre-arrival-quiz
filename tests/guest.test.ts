@@ -195,7 +195,14 @@ test("the animal and car come first with a single confirmation and the correctio
     ),
   );
   assert(!both.includes(h(wrongIn(live, smoking.id).text)));
-  assert.equal(both.match(/I need help with this/g)?.length, 2);
+  assert.equal(both.match(/>I need help with this<\/button>/g)?.length, 2);
+  assert(
+    both.includes(
+      h('If one of these rules is a problem for you, press "I need help with this". The front desk will see it.'),
+    ),
+  );
+  const asked = result(live, {}, { stay, replies: { parking: "help", pets: "help" } });
+  assert(!asked.includes("If one of these rules is a problem"));
   assert.equal(both.match(/Yes, that all works/g)?.length, 1);
   const car = result(live, wrong(parking.id), { stay });
   assert(!car.includes("You also missed"));

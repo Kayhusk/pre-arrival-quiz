@@ -30,6 +30,7 @@ export type Settings = {
   soonDays: number;
   pastDays: number;
   /** Number of other missed rules shown before the fold on the result page. */ partsShown: number;
+  /** Unchanged lines visible before expanding a heading review. */ reviewLinesShown: number;
   messageLineLength: number;
   topics: Topic[];
   buildings: Building[];
@@ -151,6 +152,7 @@ export function checkedSettings(input: unknown): Settings {
     "soonDays",
     "pastDays",
     "partsShown",
+    "reviewLinesShown",
     "messageLineLength",
   ] as const)
     if (!Number.isFinite(value[key]) || value[key] <= 0) throw new Error(`Invalid settings: ${key}`);
@@ -175,6 +177,7 @@ export function checkedSettings(input: unknown): Settings {
     "soonDays",
     "pastDays",
     "partsShown",
+    "reviewLinesShown",
     "messageLineLength",
   ] as const)
     if (!Number.isSafeInteger(value[key])) throw new Error(`Invalid integer setting: ${key}`);

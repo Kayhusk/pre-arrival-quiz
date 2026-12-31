@@ -92,6 +92,8 @@ export type RuleChange = {
   revision: string;
   id: string;
   heading: string;
+  /** A desk comparison can show the unchanged lines just once. */
+  labelChange?: { kind: "heading" | "list" | "table"; before: string; after: string; lines: string[] };
   /** What a guest reads: the sentences as they stand on the page, with the context they need. */
   before: string;
   after: string;
@@ -377,6 +379,34 @@ function changedParts(
   return together;
 }
 
+/** Follow a heading through the pages actually read since this copy. One
+ * unchanged line must connect a disappearing section to exactly one new one.
+ * Keep the displayed headings intact so their meaning still gets reviewed. */
+function followHeadings(old: Sentence[], current: Sentence[], between: string[], decisions: RuleDecision[]) {
+  const present = new Set(current.map((s) => s.under));
+  if (!between.length || old.every((s) => present.has(s.under))) return decisions;
+  const moves = new Map<string, string>();
+  let newer = current;
+  for (const older of [...between.map(pageRules), old]) {
+    const added = newer.filter((s) => s.under && !older.some((p) => p.under === s.under));
+    const lost = older.filter((s) => s.under && !newer.some((n) => n.under === s.under));
+    const pairs = lost.flatMap((a) => added.filter((b) => a.key === b.key).map((b) => [a.under, b.under] as const));
+    for (const [from, to] of new Map(pairs)) {
+      if (present.has(from) || pairs.some(([a, b]) => (a === from) !== (b === to))) continue;
+      const target = moves.get(to) ?? to;
+      if (present.has(target)) moves.set(from, target);
+    }
+    newer = older;
+  }
+  for (const line of old) line.under = moves.get(line.under) ?? line.under;
+  // Retain the old address as well. A saved heading choice follows it back.
+  const places = new Map([...moves].map(([from, to]) => [ruleKey(from), ruleKey(to)]));
+  return decisions.flatMap((d) => {
+    const place = !d.members && places.get(d.place);
+    return place ? [d, { ...d, place }] : [d];
+  });
+}
+
 /** What changed between two versions of the rules page, for one guest. */
 export function ruleChanges(
   before: string,
@@ -384,9 +414,13 @@ export function ruleChanges(
   stay: Stay | null,
   decisions: RuleDecision[] = [],
   includeExcluded = false,
+  history: string[] = [],
 ): RuleChange[] {
   const old = pageRules(before),
     current = pageRules(after);
+  const index = history.indexOf(before);
+  const between = history.slice(0, index < 0 ? history.length : index).filter((s) => s !== after);
+  decisions = followHeadings(old, current, between, decisions);
   findPartners(old, current);
   // A replacement can share no words. Only pair a unique replacement in the
   // same list position, table row or position beside unchanged text.
@@ -548,9 +582,45 @@ function identifyEdit(was: Sentence[], now: Sentence[], decisions: RuleDecision[
   return { anchor, edit, id, decision };
 }
 
+/** Only call it a label change when the section still has the same lines in the same order. */
+function changedLabel(was: Sentence[], now: Sentence[]): RuleChange["labelChange"] {
+  const old = was[0],
+    current = now[0];
+  if (!old || !current || old.section.length !== current.section.length) return;
+  const heading = old.heading !== current.heading;
+  const headingNumbers = (label: string) =>
+    ruleKey(label)
+      .split(" ")
+      .filter((word) => /\d/.test(word))
+      .join(" ");
+  if (heading && headingNumbers(old.heading) !== headingNumbers(current.heading)) return;
+  if (!heading && (was.length !== 1 || now.length !== 1)) return;
+  if (
+    !old.section.every(
+      (line, i) =>
+        line.partner === current.section[i] && (line.text === line.partner.text || (!heading && line === old)),
+    )
+  )
+    return;
+  const children = heading ? current.section : current.section.filter((line) => line.parents.includes(current));
+  if (!children.length || (heading && (!old.heading || !current.heading))) return;
+  const previous = children[0].partner!;
+  if (!heading && !previous.parents.includes(old)) return;
+  const paragraphs = new Set(children.map((line) => line.paragraph));
+  return {
+    kind: heading ? "heading" : children[0].columns ? "table" : "list",
+    before: heading ? old.heading : previous.intro,
+    after: heading ? current.heading : children[0].intro,
+    lines: [...paragraphs].map((parts) => parts.map((line) => line.text).join(" ")),
+  };
+}
+
 function describe(was: Sentence[], now: Sentence[], decisions: RuleDecision[], { old, current }: Pages): RuleChange {
   const { anchor, edit, id } = identifyEdit(was, now, decisions),
-    changedHeading = !!was.length && !!now.length && was[0].heading !== now[0].heading,
+    readers = readersFor(edit, id, was.length ? placeOf(was[0]) : edit.place, decisions),
+    changedHeading =
+      (!!was.length && !!now.length && was[0].heading !== now[0].heading) ||
+      (!was.length && readers.decision && headingPriceFor(readers.decision, edit)),
     listEdit =
       [...was, ...now].some((line) => line.parents.length) ||
       [...old, ...current].some((line) => line.parents.some((parent) => was.includes(parent) || now.includes(parent))),
@@ -602,7 +672,8 @@ function describe(was: Sentence[], now: Sentence[], decisions: RuleDecision[], {
   const quotedBefore = proof(previousQuote, old),
     quotedNow = proof(currentQuote, current);
   const cardNow = quoted(now, current, false);
-  const cardWas = [...quoted(was, old, false), ...cardNow.filter(isUnchanged).map((line) => line.partner!)];
+  const cardWas = quoted(was, old, false);
+  if (!edit.context) cardWas.push(...cardNow.filter(isUnchanged).map((line) => line.partner!));
   const beforeLines = edit.context || !listEdit || !now.length ? quotedBefore : proof(was, old);
   const replaced =
     now.length &&
@@ -625,8 +696,9 @@ function describe(was: Sentence[], now: Sentence[], decisions: RuleDecision[], {
   );
   return {
     id,
-    ...readersFor(edit, id, was.length ? placeOf(was[0]) : edit.place, decisions),
+    ...readers,
     heading: anchor.heading,
+    labelChange: changedLabel(was, now),
     before: quoteLines(beforeLines),
     after: quoteLines(quotedNow),
     cardBefore: was.length ? quoteLines(proof(cardWas, old)) : undefined,
@@ -803,6 +875,14 @@ function contextReaders(edit: Edit, id: string, decisions: RuleDecision[]) {
   };
 }
 
+/** A price or time in a heading changed, with the same lines below it. */
+export const headingRateLines = (edit: Edit) =>
+  edit.from && edit.from !== edit.place && terms(edit.from) === terms(edit.place) ? edit.members : undefined;
+
+// An edit to the line's own price still goes to that line's readers.
+const headingPriceFor = (d: RuleDecision, edit: Edit) =>
+  headingRateLines(d)?.some((line) => line.after === edit.after && terms(line.place) === terms(edit.place));
+
 function readersFor(edit: Edit, id: string, priorPlace: string, decisions: RuleDecision[]) {
   const { place, before, after } = edit;
   if (edit.members) return contextReaders(edit, id, decisions);
@@ -812,39 +892,41 @@ function readersFor(edit: Edit, id: string, priorPlace: string, decisions: RuleD
     !!prior && !!after && (prior === "metadata" ? figures(before) === figures(after) : terms(before) === terms(after));
   // The same approved wording can be seen from several older guest copies.
   // A sample supplies readers for its original text, never approval of a rewrite.
-  const decision = newest(
-    decisions.filter((d) => {
-      if (d.by === "sample") return false;
-      // A guest who was left out sees the line for the first time.
-      // The choice covers this wording only, never its next price.
-      if (d.members)
-        return !before && d.members.some((m) => terms(m.place) === terms(place) && terms(m.after) === terms(after));
-      return (
-        d.edit === id ||
-        // Keep the actual choice available for correction when just the price or time changes.
-        (carries && d === previous) ||
-        // A guest who already had a neighbouring sentence sees only the
-        // changed line of a grouped edit. Require both exact endpoints.
-        (!carries &&
-          edit.from === undefined &&
-          !!before &&
-          !!after &&
-          d.place === place &&
-          d.after.includes("\n") &&
-          d.before.split("\n").includes(before) &&
-          d.after.split("\n").includes(after)) ||
-        (!carries &&
-          edit.from === undefined &&
-          terms(d.place) === terms(place) &&
-          !!after &&
-          !!d.after &&
-          (d.readers === "metadata" ? figures(d.after) === figures(after) : terms(d.after) === terms(after)) &&
-          (!before ||
-            terms(d.before) === terms(before) ||
-            d.before.split("\n").some((line) => terms(line) === terms(before))))
-      );
-    }),
-  );
+  const choices = decisions.filter((d) => {
+    if (d.by === "sample") return false;
+    // A guest who was left out sees the line for the first time.
+    // The choice covers this wording only, never its next price.
+    if (d.members)
+      return !before && d.members.some((m) => terms(m.place) === terms(place) && terms(m.after) === terms(after));
+    return (
+      d.edit === id ||
+      // Keep the actual choice available for correction when just the price or time changes.
+      (carries && d === previous) ||
+      // A guest who already had a neighbouring sentence sees only the
+      // changed line of a grouped edit. Require both exact endpoints.
+      (!carries &&
+        edit.from === undefined &&
+        !!before &&
+        !!after &&
+        d.place === place &&
+        d.after.includes("\n") &&
+        d.before.split("\n").includes(before) &&
+        d.after.split("\n").includes(after)) ||
+      (!carries &&
+        edit.from === undefined &&
+        terms(d.place) === terms(place) &&
+        !!after &&
+        !!d.after &&
+        (d.readers === "metadata" ? figures(d.after) === figures(after) : terms(d.after) === terms(after)) &&
+        (!before ||
+          terms(d.before) === terms(before) ||
+          d.before.split("\n").some((line) => terms(line) === terms(before))))
+    );
+  });
+  // For a guest who never saw any of the lines, the heading's new price
+  // can be their first update. A rename alone leaves each line's readers intact.
+  const decision =
+    newest(choices.filter((d) => !d.members || (d.readers && headingPriceFor(d, edit)))) ?? newest(choices);
   const currentAudience = decision
     ? (decision.readers ?? (decision.audience === "everybody" ? "everybody" : prior))
     : carries

@@ -169,6 +169,7 @@ export function resultPage(
   _now = new Date(),
   replies: Record<string, Reply> = {},
   decisions: import("./rule-changes.ts").RuleDecision[] = [],
+  history: string[] = [],
 ) {
   const b = getBuilding(arrival.buildingId),
     desk = sentenceStart(b.desk),
@@ -180,7 +181,7 @@ export function resultPage(
     .join(" ");
   const stands = (rule: string) => currentWords.includes(ruleKey(rule)),
     stay = attempt.stay ?? {};
-  const allChanges = ruleChanges(quiz.rulesText, current.rulesText, attempt.stay, decisions, true);
+  const allChanges = ruleChanges(quiz.rulesText, current.rulesText, attempt.stay, decisions, true, history);
   // The guest can already read today's published text. A pending decision
   // controls outgoing messages and cannot establish that a rule stopped applying.
   const changes = allChanges.filter((change) => (change.pending ? !!change.unit.after : isDue(change)));
@@ -313,6 +314,7 @@ export function resultPage(
 
   // Send exactly the cards the guest saw. Help requests stay independent.
   const remaining = visible.filter((id) => replies[id] !== "help");
+  const helpNote = remaining.length ? `<p>${h(t("guest.done.help", { button: t("guest.reply.help"), desk }))}</p>` : "";
   const confirmed = remaining.every((id) => replies[id] === "works");
   const all = remaining.length === visible.length;
   const prompt = confirmed
@@ -369,7 +371,7 @@ export function resultPage(
     <h1>${h(t("guest.done.title", { name: arrival.guestName }))}</h1>
     <p class="quiet">${h(t("guest.done.sent", { desk }))}${quiz.questions.every(right) ? " " + h(t("guest.done.allright")) : ""}</p>
     ${late ? `<p class="notice" role="status">${h(t("guest.done.late", { desk: b.desk }))}</p>` : ""}${news}
-    ${mine ? `<section class="section stay-result"><h2>${h(t("guest.done.before"))}</h2>${mine}${confirm}</section>` : ""}
+    ${mine ? `<section class="section stay-result"><h2>${h(t("guest.done.before"))}</h2>${helpNote}${mine}${confirm}</section>` : ""}
     ${otherRules}
     <section class="section" id="topic-"><h2>${h(t("guest.ask.title"))}</h2>${b.deskContact ? `<a class="button" href="${h(b.deskContact)}">${h(t("guest.ask.call", { desk: b.desk }))}</a>` : ""}${ask}</section>
     ${current.rulesText !== quiz.rulesText ? `<p class="quiet">${h(t("guest.done.oldquiz"))}</p>` : ""}

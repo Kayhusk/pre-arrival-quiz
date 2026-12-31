@@ -56,6 +56,7 @@ export const guestText = {
   "guest.done.alsoMissed": "You also missed",
   "guest.done.missed": "What you missed",
   "guest.done.before": "For your stay",
+  "guest.done.help": 'If one of these rules is a problem for you, press "{button}". {desk} will see it.',
   // The house rule stands right below these four.
   "guest.done.picked": "You picked {options}, but:",
   "guest.done.unsure": "You weren't sure",

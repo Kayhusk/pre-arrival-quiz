@@ -10,6 +10,7 @@ import {
   forStay,
   isDue,
   holdIncompleteQuotes,
+  headingRateLines,
   movedPlace,
   editId,
   pageRules,
@@ -61,6 +62,7 @@ export type CopyReference = { draftId: string };
 export type Review = RuleChange & {
   pageHash: string;
   arrivals: Record<Reader, string[]>;
+  includesUnanswered?: boolean;
   /** Trip exclusions still apply when a guest's copy already matches today's page. */
   excludedFor: Record<string, string[]>;
   addedInSameSave: string[];
@@ -80,6 +82,13 @@ export type Updates = {
 };
 type Waiting = LeftOut & { addedInSameSave?: string[] };
 type Page = { hash: string; body: string; seenAt: string; waiting: Waiting[]; decisions: RuleDecision[] };
+export async function savedRules(db: Queries, buildingId: string) {
+  const pages = await db.query<{ body: string }>(
+    "SELECT body FROM rule_pages WHERE building_id=$1 ORDER BY seen_at DESC,reading_order DESC",
+    [buildingId],
+  );
+  return pages.rows.map((page) => page.body);
+}
 const columns = `id,page_hash AS "pageHash",kind,context,prior_outcome AS "priorOutcome",left_out AS "leftOut",recorded_at::text AS "recordedAt",recorded_by AS "recordedBy",undone_at::text AS "undoneAt"`;
 
 export async function rememberPage(db: Queries, buildingId: string, body: string, now: Date) {
@@ -257,7 +266,7 @@ export async function withUpdates(
   records: DeskRecord[],
   source: RulesState,
   quizzes: Map<string, Quiz>,
-  render: (updates: Map<string, Updates>) => DeskRow[],
+  render: (updates: Map<string, Updates>, changesSince: (hash: string) => RuleChange[]) => DeskRow[],
   origin = "",
 ) {
   const current = source.text,
@@ -281,7 +290,12 @@ export async function withUpdates(
     bodies = new Map(pages.map((page) => [page.hash, page.body]));
   for (const quiz of quizzes.values()) bodies.set(quiz.rulesHash, quiz.rulesText);
 
-  const changesSince = comparison(bodies, current, decisions),
+  const changesSince = comparison(
+      bodies,
+      current,
+      decisions,
+      pages.map((p) => p.body),
+    ),
     lastWeek = addDays(dayInZone(getBuilding(buildingId).timeZone, now), -config.pastDays),
     houseQuiz = [...quizzes.values()].find((quiz) => quiz.buildingId === buildingId),
     earlier = pages.find((page) => page.hash !== hash),
@@ -424,7 +438,7 @@ export async function withUpdates(
       history: messages,
     });
   }
-  const rows = render(updates);
+  const rows = render(updates, changesSince);
   const drafts: unknown[] = [];
   for (const row of rows) {
     const copy = row.updates!.copy;
@@ -449,11 +463,14 @@ export async function withUpdates(
     );
     copy.draftId = sourceHash(JSON.stringify([row.arrival.id, row.actions.revision, row.attempt?.id, copy]));
     drafts.push(copy.draftId, row.arrival.id, buildingId, JSON.stringify(copy));
-    const arranged = row.updates!.history.find((mark) => !mark.undoneAt && mark.kind === "arranged"),
-      then = arranged?.pageHash ? bodies.get(arranged.pageHash) : undefined;
+    const arranged = row.updates!.history.find((mark) => !mark.undoneAt && mark.kind === "arranged");
     // Without the desk's presses: whoever needn't be told may still have an arrangement to check.
     row.updates!.arrangementNeedsCheck =
-      then !== undefined && checksArrangement(row, ruleChanges(then, current, row.attempt?.stay ?? null, decisions));
+      !!arranged?.pageHash &&
+      checksArrangement(
+        row,
+        changesSince(arranged.pageHash).map((change) => forStay(change, row.attempt?.stay ?? null)),
+      );
     if (origin) row.message = row.message.replaceAll(/(?<=\s)\/(guest|rules)\//g, `${origin}/$1/`);
   }
   if (rows.length) {
@@ -477,16 +494,19 @@ export async function withUpdates(
     }
   }
   const reviews: Review[] = [...cards.values()].map((change) => {
+    let includesUnanswered = false;
     const arrivals = Object.fromEntries(
       readers.map((choice) => {
         const topics = readerUnion(change.previousAudience, choice);
-        const affected = rows.filter((row) =>
-          row.updates!.changes.some(
-            (other) =>
-              (other.id === change.id || other.ruleId === change.ruleId || sameRule(other.unit, change.unit)) &&
-              !forStay({ ...other, topics }, row.attempt?.submittedAt ? row.attempt.stay : null).excluded.length,
-          ),
-        );
+        const affected = rows.filter((row) => {
+          const relevant = row.updates!.changes.some(
+            (other) => other.id === change.id || other.ruleId === change.ruleId || sameRule(other.unit, change.unit),
+          );
+          if (!relevant) return false;
+          const match = forStay({ ...change, topics }, row.attempt?.submittedAt ? row.attempt.stay : null);
+          if (match.conditional.length) includesUnanswered = true;
+          return !match.excluded.length;
+        });
         return [choice, affected.map((row) => row.arrival.id)];
       }),
     ) as Record<Reader, string[]>;
@@ -495,6 +515,7 @@ export async function withUpdates(
       proposal: quizProposal(change, houseQuiz),
       pageHash: hash,
       arrivals,
+      includesUnanswered,
       excludedFor: Object.fromEntries(
         rows.map(({ arrival, attempt }) => [
           arrival.id,
@@ -520,12 +541,12 @@ function quizProposal(change: RuleChange, quiz?: Quiz): Reader | null {
 }
 
 /** Everything that changed since a page, compared once however many guests have that page in hand. */
-function comparison(bodies: Map<string, string>, current: string, decisions: RuleDecision[]) {
+function comparison(bodies: Map<string, string>, current: string, decisions: RuleDecision[], history: string[]) {
   const compared = new Map<string, RuleChange[]>();
   return (pageHash = "") => {
     const body = bodies.get(pageHash);
     if (body === undefined) return [];
-    const changes = compared.get(pageHash) ?? ruleChanges(body, current, null, decisions, true);
+    const changes = compared.get(pageHash) ?? ruleChanges(body, current, null, decisions, true, history);
     compared.set(pageHash, changes);
     return changes;
   };
@@ -544,18 +565,20 @@ function changesInHand(
   const share = (a: string, b: string) => !!a && a.split("\n").some((key) => b.split("\n").includes(key)),
     since = (page: string) => changesSince(page).map((change) => ({ change, page })),
     // This guest never had the wording that such a rule was changed from.
-    follows = (rule: LeftOut, change: RuleChange) =>
-      (rule.place === change.unit.place || rule.place === change.unit.from) &&
-      (share(rule.after, change.unit.before) || (!rule.after && share(rule.before, change.unit.after))),
-    unknown = ({ change }: { change: RuleChange }) => left.some((rule) => follows(rule, change)),
+    follows = (rule: LeftOut, edit: Edit) =>
+      (rule.place === edit.place || rule.place === edit.from) &&
+      (share(rule.after, edit.before) || (!rule.after && share(rule.before, edit.after))),
+    // A guest who got even one line under a heading has the old heading.
+    unknown = ({ change }: { change: RuleChange }) =>
+      (headingRateLines(change.unit) ?? [change.unit]).every((line) => left.some((rule) => follows(rule, line))),
     base = since(pageHash ?? "");
   const open = base.filter((one) => !unknown(one));
   const add = (one: (typeof open)[number]) => {
     if (!open.some(({ change }) => change.id === one.change.id)) open.push(one);
   };
   for (const rule of left) {
-    const next = base.find(({ change }) => follows(rule, change)),
-      today = next ? next.change.unit.after : rule.after,
+    const next = base.find(({ change }) => follows(rule, change.unit)),
+      today = next && !headingRateLines(next.change.unit) ? next.change.unit.after : rule.after,
       place = movedPlace(bodies.get(pageHash ?? "") ?? "", current, rule);
     since(rule.page)
       .filter(
@@ -698,7 +721,8 @@ export async function setAudience(
     const copies = [...new Set([...pages, ...quizzes].map((p) => p.body))];
     const press = undo ? decisions.find((d) => d.id === id) : undefined;
     const today = pages[0].body;
-    const changes = copies.flatMap((body) => ruleChanges(body, today, null, decisions, true));
+    const history = pages.map((p) => p.body);
+    const changes = copies.flatMap((body) => ruleChanges(body, today, null, decisions, true, history));
     // A price change can carry a choice whose original comparison is no longer on the page.
     const found = changes.find((c) => (press ? c.decision?.id === press.id : c.id === id));
     if (!found && press) throw stale;

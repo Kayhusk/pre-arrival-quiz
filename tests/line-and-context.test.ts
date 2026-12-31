@@ -20,6 +20,33 @@ for (const [before, after, words] of [
     assert(changes.some((c) => c.unit.before && c.before.includes(before.split("\n")[0].replace(/^- /, ""))));
   });
 
+test("a second-car price follows observed heading changes, not a similar fee in another section", () => {
+  const before = "## Cars\nA second car costs $12 per night.";
+  const priced = before.replace("$12", "$15");
+  const renamed = priced.replace("Cars", "Parking");
+  const today = renamed.replace("Parking", "Garage");
+  const [seed] = ruleChanges("", before, null);
+  const readers: RuleDecision = {
+    ...seed.unit,
+    id: "sample",
+    edit: seed.id,
+    by: "sample",
+    audience: "second-car",
+    readers: "second-car",
+  };
+  const changes = ruleChanges(before, today, null, [readers], true, [today, renamed, priced, before]);
+  assert.equal(changes.length, 1);
+  assert(isDue(changes[0]));
+  assert.deepEqual(changes[0].topics, ["second-car"]);
+  const text = changeParagraphs(changes).join("\n");
+  assert.match(text, /Before:[^]*\$12[^]*Now:[^]*\$15/);
+  assert.doesNotMatch(text, /no longer applies/);
+  const pool = "## Pool\nEntry costs $12.";
+  const gym = "## Gym\nEntry costs $15.";
+  const independent = ruleChanges(pool, gym, null, [], true, [gym, pool + "\n## Arrival\nRing twice.", pool]);
+  assert(!independent.some((c) => c.before.includes("$12") && c.after.includes("$15")));
+});
+
 test("a sentence before an introduction remains a rule when it is removed", () => {
   const before = "## Garden\nThe dog run is closed this week. Bring these:\n- A lead\n- Water\n";
   const after = "## Garden\nBring these:\n- A lead\n- Water\n";

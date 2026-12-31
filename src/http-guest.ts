@@ -12,7 +12,7 @@ import { once, onceIfAsked } from "./once.ts";
 import { json, html, redirect, revision, formBody, objectBody } from "./http-common.ts";
 import { becauseOf } from "./request-log.ts";
 import { confirmStay } from "./store-attempts.ts";
-import { audienceDecisions } from "./store-updates.ts";
+import { audienceDecisions, savedRules } from "./store-updates.ts";
 
 /** Where "Go on" leads: the trip questions, the first question not seen yet, the first one left open, then the page before sending. */
 function goOn(quiz: Quiz, attempt: Attempt): string {
@@ -113,20 +113,23 @@ export async function guestRoutes(
   if (step === "answer" || step === "submit" || step === "reply") return false;
   if (attempt.submittedAt) {
     if (step) redirect(res, base);
-    else
+    else {
+      const rulesText = (await store.rules(arrival.buildingId)).text;
       html(
         res,
         resultPage(
           arrival,
           attempt,
           quiz,
-          { rulesText: (await store.rules(arrival.buildingId)).text },
+          { rulesText },
           note === "late",
           store.now(),
           await store.replies(id),
           await audienceDecisions(store.db, arrival.buildingId),
+          rulesText === quiz.rulesText ? [] : await savedRules(store.db, arrival.buildingId),
         ),
       );
+    }
   } else if (step === "stay")
     html(
       res,

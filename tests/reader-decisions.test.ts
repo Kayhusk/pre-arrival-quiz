@@ -243,6 +243,45 @@ test("a fixed word sends nothing, and the rule still reaches its readers when it
     assert.match(await w.draft("Mia"), /11:00 PM/);
   }));
 
+for (const readers of ["parking", "everybody", "unchanged"])
+  test(`the heading's price goes to ${readers} independently of the two rules below`, () =>
+    world(HARBOR, async (w) => {
+      await w.add("Sam", { parking: "yes" });
+      await w.add("Ana", { pets: "yes" });
+      await w.add("Mia");
+      await w.add("Lia", { link: true });
+      const names = ["Sam", "Ana", "Mia", "Lia"];
+      const heading = (price: number) => `Extras at $${price} per night`;
+      const lines = "- Drivers use level B1.\n- Animals need a lead.";
+      const end = "## Trash and recycling";
+      w.edit(end, `## ${heading(18)}\n\n${lines}\n\n${end}`);
+      await w.answer(/Drivers use/, "parking");
+      await w.answer(/Animals need/, "pets");
+      for (const name of names) if ((await w.row(name)).message) await w.send(name);
+      for (const [from, to] of [
+        [18, 25],
+        [25, 18],
+      ]) {
+        w.edit(heading(from), heading(to));
+        const questions = (await w.store.deskWithReviews(HARBOR)).reviews.filter((c) => c.pending);
+        assert.equal(questions.length, from === 18 ? 1 : 0);
+        if (questions.length) await w.press(questions[0], readers);
+        assert.equal((await w.waiting()).length, 0);
+        const drafts = await Promise.all(names.map((name) => w.draft(name)));
+        const recipients = names.filter((_, i) => drafts[i]);
+        assert.deepEqual(recipients, readers === "everybody" ? names : readers === "parking" ? ["Sam", "Lia"] : []);
+        for (const name of recipients) {
+          const draft = drafts[names.indexOf(name)];
+          assert(!draft.includes("There's a new rule"), draft);
+          assert(draft.includes(`${heading(to)}:\n${lines}`), draft);
+          if (name !== "Lia" && !(name === "Mia" && from === 18)) {
+            assert(draft.includes(`Before:\n${heading(from)}:\n${lines}\nNow:\n${heading(to)}:\n${lines}`), draft);
+          } else assert(!draft.includes("Before:"), draft);
+          await w.send(name);
+        }
+      }
+    }));
+
 test("the second-car fee reaches only who has two cars, without a question", () =>
   world(PINE, async (w) => {
     await w.add("Mia");
